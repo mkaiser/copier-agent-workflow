@@ -29,6 +29,52 @@ todo list, wiki, recurring tasks.
 Update later with the skill **method-update** (`copier update` in a temporary worktree,
 because copier refuses a dirty tree). CHANGELOG.md lists what each version needs by hand.
 
+## Prompts
+
+Paste one into the coding agent, in the project's root.
+
+### Migrate a project
+
+```text
+Migrate this repository to the working method copier-agent-workflow
+(https://github.com/mkaiser/copier-agent-workflow). Read its README and CHANGELOG first.
+
+1. Prerequisites: git, Python 3, Node.js, copier >= 9, the Backlog.md CLI (npm `backlog.md`).
+   Install what is missing, pinned in the project's install script if it has one.
+2. Survey the repo before copying anything: existing AGENTS.md / CLAUDE.md, the todo list,
+   backlog or issue list, the docs folder, the gate (the full check command). Then propose the
+   copier answers to me and wait for my OK: project_name; topic_labels (5-12 subjects the
+   work falls into); actor_labels (default: agent, agent-live, person); cross_labels;
+   docs_dir; gate_command.
+3. If the worktree is not clean, work in a temporary worktree (`git worktree add --detach`)
+   and fast-forward afterwards; never stash or commit my uncommitted changes.
+4. Run `copier copy gh:mkaiser/copier-agent-workflow . --data <key>=<value> ...` with the
+   agreed answers. An existing AGENTS.md is not overwritten: merge it in step 1 of the next
+   point.
+5. Follow `.agents/skills/port-method/SKILL.md` step by step with me (AGENTS.md, tools, gate
+   and precommit, migrating the existing backlog without dropping anything, wiki, recurring
+   tasks). Commit after each step; push only when I say so.
+6. Report what is done, what is left for me, and any decision you had to guess.
+```
+
+### Update to a newer version
+
+```text
+Update this repository's working method to the latest copier-agent-workflow release, following
+`.agents/skills/method-update/SKILL.md`.
+
+1. Current version: `_commit` in `.copier-answers.yml`. Latest: the newest tag of
+   https://github.com/mkaiser/copier-agent-workflow (`git ls-remote --tags`).
+2. Read CHANGELOG.md for every version in between and show me the manual steps and any new
+   copier questions before changing anything.
+3. Update in a temporary worktree (copier refuses a dirty tree), resolve conflicts keeping
+   this project's adaptations, run `python3 backlog/tools/stubs.py`,
+   `python3 backlog/tools/derive.py`, the CHANGELOG's manual steps and the gate.
+4. Commit there, fast-forward the main worktree, remove the temporary worktree. Push only
+   when I say so.
+5. Report: old -> new version, manual steps done, conflicts and how you resolved them.
+```
+
 ## Requirements
 
 Python 3, git, Node.js (Backlog.md CLI), copier ≥ 9.
