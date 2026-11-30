@@ -13,13 +13,17 @@ step:
    git rules, code rules, where docs live, where knowledge goes). Move rules from an older
    CLAUDE.md/AGENTS.md in; delete what AGENTS.workflow.md already says; merge back the
    project specifics of any skill copier overwrote. Keep it short and itemized.
-2. **Tools**, pinned in the project's install script (the newest release at least two weeks
-   old): Node.js, Backlog.md (npm `backlog.md`), copier, llmwiki, the VS Code extension
-   `ysamlan.vscode-backlog-md`. llmwiki is not on npm: clone github.com/microsoft/llmwiki at a
-   tag (v1.1.0 or later for `wiki_fix`), `npm ci`, `npm run build --workspace=packages/core`,
-   link `packages/core/dist/mcp/bin.js` as `llmwiki-mcp` on PATH. Registering its MCP server
-   is the maintainer's call (Claude Code: `.mcp.json`,
-   `{"mcpServers": {"llmwiki": {"command": "llmwiki-mcp", "args": [".wiki"]}}}`).
+2. **Tools**, in the project's install script: Node.js, Backlog.md (npm `backlog.md`) and
+   copier pinned (the newest release at least two weeks old); llmwiki not pinned, its newest
+   release (the skill tool-updates moves the wiki along); the VS Code extension
+   `ysamlan.vscode-backlog-md`. llmwiki is not on npm: clone github.com/microsoft/llmwiki at
+   its newest `v*` tag (v1.1.0 or later for `wiki_fix`), `npm ci`,
+   `npm run build --workspace=packages/core`, link `packages/core/dist/mcp/bin.js` as
+   `llmwiki-mcp` on PATH. Registering its MCP server is the maintainer's call (Claude Code:
+   `.mcp.json`, `{"mcpServers": {"llmwiki": {"command": "llmwiki-mcp", "args": [".wiki"]}}}`;
+   in `.claude/settings.json`, `permissions.allow` the read-only tools
+   `mcp__llmwiki__wiki_{status,query,lint,list_pages,list_sources,read_page,read_index}`,
+   each written out; the writing ones keep asking).
    Project skills that live only in `.claude/skills/` move to `.agents/skills/` (`git mv`);
    then `python3 backlog/tools/stubs.py` writes every stub.
 3. **Gate and precommit**: the gate runs `python3 backlog/tools/check.py` (without the

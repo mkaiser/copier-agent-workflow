@@ -42,8 +42,13 @@ through the skill method-update. The project's AGENTS.md outranks this file.
 
 ## LLM wiki
 - `.wiki/` is the agents' knowledge store: findings (traps, measured behaviour, answers),
-  linked to the docs and the code (schema: `.wiki/AGENTS.md`; MCP tools `wiki_query`,
-  `wiki_read_page`, …). Docs are for people; one fact, one place. Query it first.
+  linked to the docs and the code (schema: `.wiki/AGENTS.md`). Docs are for people; one
+  fact, one place. Query it first.
+- Through llmwiki's MCP server: `wiki_query`, `wiki_read_page`, `wiki_read_index` to read
+  (allowed without asking); `wiki_lint` before committing a wiki change; the tools that
+  write (`wiki_create_*`, `wiki_update_*`, `wiki_write_page`, `wiki_fix`, `wiki_delete_page`)
+  ask each time. The server hands `.wiki/AGENTS.md` to the agent at session start, so it
+  stays short. Without the server, read the files.
 - After a doc OR code change, update the `.wiki/` pages that cover it (summary, entity,
   concept) in the same commit; precommit warns when a named file changes without them.
 

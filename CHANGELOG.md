@@ -3,6 +3,18 @@
 Per version: what changed, and what a project must do by hand on `copier update`
 (skill method-update).
 
+## v0.2.1
+
+- AGENTS.workflow.md, *LLM wiki*: how to use llmwiki's MCP server: which tools read (allowed
+  without asking), `wiki_lint` before a wiki commit, the writing ones ask; the server hands
+  `.wiki/AGENTS.md` over at session start.
+- port-method: llmwiki is not pinned (its newest release); the read-only MCP tools go in
+  Claude Code's `permissions.allow`.
+
+Manual: where the server is registered, allow its read-only tools in
+`.claude/settings.json` (port-method step 2); an install script that pins llmwiki may
+switch to its newest release.
+
 ## v0.2.0
 
 From the first migration of a large project (63 items, 29 plans, a wiki, project skills):
