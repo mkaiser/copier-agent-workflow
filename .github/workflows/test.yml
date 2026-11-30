@@ -1,0 +1,14 @@
+name: test
+on: [push, pull_request]
+jobs:
+  template:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: pip install "copier==9.19.1" && npm install -g "backlog.md@1.57.4"
+      - run: bash tests/test_template.sh

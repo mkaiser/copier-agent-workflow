@@ -1,0 +1,20 @@
+project_name: "{{ project_name }}"
+default_status: "Ready"
+statuses: ["Blocked", "Ready", "WIP", "Built", "Done"]
+labels: [{% for l in topic_labels + actor_labels + cross_labels %}"{{ l }}"{% if not loop.last %}, {% endif %}{% endfor %}]
+date_format: "yyyy-mm-dd"
+max_column_width: 20
+auto_open_browser: false
+default_port: 6420
+browser_hostname: "127.0.0.1"
+remote_operations: false
+auto_commit: false
+filesystem_only: false
+zero_padded_ids: 3
+bypass_git_hooks: false
+check_active_branches: false
+active_branch_days: 30
+task_prefix: "T"
+topic_labels: [{% for l in topic_labels %}"{{ l }}"{% if not loop.last %}, {% endif %}{% endfor %}]
+actor_labels: [{% for l in actor_labels %}"{{ l }}"{% if not loop.last %}, {% endif %}{% endfor %}]
+docs_dir: "{{ docs_dir }}"
