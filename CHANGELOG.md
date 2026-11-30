@@ -3,6 +3,32 @@
 Per version: what changed, and what a project must do by hand on `copier update`
 (skill method-update).
 
+## v0.2.0
+
+From the first migration of a large project (63 items, 29 plans, a wiki, project skills):
+
+- `AGENTS.general.md` is `AGENTS.workflow.md`, and says it is never edited in a project.
+  "No backwards compatibility" is about the code; users' data stays the project's call.
+- `.agents/AGENTS.skeleton.md`: the AGENTS.md skeleton, written even where AGENTS.md exists.
+- `stubs.py` writes Claude Code stubs for every skill in `.agents/skills/`, a project's own
+  included; `check.py` skips `backlog doctor` where the Backlog.md CLI is missing (CI).
+- port-method: the llmwiki build and MCP registration, moving Claude-only skills, excluding
+  the template's tools from the project's linters, how plans, section heads and dated runs
+  migrate, proving nothing was dropped, a wiki schema split instead of cut.
+- README: `copier copy --vcs-ref --defaults --overwrite`, and what each flag does here.
+- Leftovers of the template's origin project removed from the Release milestone, review-code
+  and doc-round; wiki-cleanup says `wiki_fix` needs llmwiki v1.1.0.
+- `backlog/AGENTS.md`: a doc a skill names by path keeps that filename.
+- `copier.yml`: `_skip_if_exists` anchors `/AGENTS.md`. Unanchored, it matched
+  `backlog/AGENTS.md` too, so an update never refreshed the backlog's rules; this update does.
+
+Manual:
+- `git grep -l AGENTS.general.md` and change each reference to `AGENTS.workflow.md` (the
+  root AGENTS.md's `@` include first); `git rm AGENTS.general.md` if copier left it.
+- `python3 backlog/tools/stubs.py`: rewrites the Claude Code stubs of `.agents/skills/`.
+- The Release milestone is never overwritten: if it still names `make prepare-release`,
+  replace its description.
+
 ## v0.1.0
 
 First version: AGENTS.general.md; backlog/ on Backlog.md (rules, tools, skills

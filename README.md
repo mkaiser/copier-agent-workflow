@@ -3,7 +3,8 @@
 A working method for coding agents (Claude Code, Codex, Cursor, …), as a
 [copier](https://copier.readthedocs.io) template:
 
-- **AGENTS.general.md**: portable rules (style, git in a shared worktree, docs, verifying).
+- **AGENTS.workflow.md**: portable rules (style, git in a shared worktree, docs, verifying),
+  never edited in a project: a change goes upstream.
 - **backlog/**: a [Backlog.md](https://github.com/MrLesk/Backlog.md) backlog with its own
   rules, a generated index (`SUMMARY.md`), a validator, ready/blocked as Kanban columns,
   who-can-do-it labels, dependency counters, epics and events, and its skills.
@@ -19,8 +20,15 @@ Per project you answer: topic labels, actor labels, cross-cutting labels, docs f
 
 ```bash
 pipx install copier            # or: pip install copier
-copier copy gh:mkaiser/copier-agent-workflow .
+copier copy --vcs-ref <tag> --defaults --overwrite gh:mkaiser/copier-agent-workflow . \
+    --data project_name=<name> --data 'topic_labels=[...]'   # the questions: copier.yml
 ```
+
+In a git repository with a clean tree: `--defaults` answers what `--data` leaves open,
+`--overwrite` replaces a file the project already has (each shows in `git diff`, and
+port-method merges its project specifics back), except `AGENTS.md`, `backlog/config.yml`, the
+milestones and `.wiki/AGENTS.md`, which are never overwritten. The AGENTS.md skeleton is
+written to `.agents/AGENTS.skeleton.md` either way.
 
 Then let an agent run the skill **port-method** with you: AGENTS.md, tools (Backlog.md,
 llmwiki, the VS Code extension `ysamlan.vscode-backlog-md`), gate wiring, migrating the existing
@@ -48,9 +56,10 @@ Migrate this repository to the working method copier-agent-workflow
    docs_dir; gate_command.
 3. If the worktree is not clean, work in a temporary worktree (`git worktree add --detach`)
    and fast-forward afterwards; never stash or commit my uncommitted changes.
-4. Run `copier copy gh:mkaiser/copier-agent-workflow . --data <key>=<value> ...` with the
-   agreed answers. An existing AGENTS.md is not overwritten: merge it in step 1 of the next
-   point.
+4. Run `copier copy --vcs-ref <newest tag> --defaults --overwrite
+   gh:mkaiser/copier-agent-workflow . --data <key>=<value> ...` with the agreed answers.
+   An existing AGENTS.md is not overwritten: merge it with `.agents/AGENTS.skeleton.md` in
+   step 1 of the next point; a file copier did overwrite shows in `git diff`.
 5. Follow `.agents/skills/port-method/SKILL.md` step by step with me (AGENTS.md, tools, gate
    and precommit, migrating the existing backlog without dropping anything, wiki, recurring
    tasks). Commit after each step; push only when I say so.

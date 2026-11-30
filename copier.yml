@@ -5,7 +5,7 @@ _min_copier_version: "9.0.0"
 _subdirectory: template
 _answers_file: .copier-answers.yml
 _skip_if_exists:
-  - AGENTS.md
+  - /AGENTS.md
   - backlog/config.yml
   - "backlog/milestones/*.md"
   - ".wiki/AGENTS.md"

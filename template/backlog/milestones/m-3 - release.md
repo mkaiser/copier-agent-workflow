@@ -5,4 +5,4 @@ title: "Release"
 
 ## Description
 
-What the next release needs. Nothing planned: `make prepare-release` builds an anonymized public copy on demand.
+What the next release needs, and what follows it.

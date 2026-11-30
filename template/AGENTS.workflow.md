@@ -1,13 +1,16 @@
-# General agent rules
+# Agent workflow rules
 
-Portable, copied verbatim between projects. The project's AGENTS.md outranks this file.
+Portable, copied verbatim between projects by copier-agent-workflow (version:
+`.copier-answers.yml`). Never edited in a project: a change goes upstream and arrives
+through the skill method-update. The project's AGENTS.md outranks this file.
 
 ## Style
 - Terse; no filler. Say so when the maintainer is wrong. Tools first, results, stop.
 - Before a long command: the time and the expected wait; then a timestamp ≥ every 5 min.
 
 ## Code
-- Open source only. No backwards compatibility: delete unused or duplicate code; ask if unsure.
+- Open source only. No backwards compatibility in the code: delete unused or duplicate code;
+  ask if unsure. What users already have (data, settings, ids) is the project's call (AGENTS.md).
 - Ask a service, not its config file (`getent hosts x`, not a regex over /etc/hosts).
 - Enumerate a set at runtime from the store that makes an entry real, never a hand-kept
   literal; a source with a known failure gets a second one failing the other way.
