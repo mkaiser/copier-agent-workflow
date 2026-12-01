@@ -18,3 +18,4 @@ task_prefix: "T"
 topic_labels: [{% for l in topic_labels %}"{{ l }}"{% if not loop.last %}, {% endif %}{% endfor %}]
 actor_labels: [{% for l in actor_labels %}"{{ l }}"{% if not loop.last %}, {% endif %}{% endfor %}]
 docs_dir: "{{ docs_dir }}"
+skill_dirs: [{% for d in skill_dirs %}"{{ d }}"{% if not loop.last %}, {% endif %}{% endfor %}]

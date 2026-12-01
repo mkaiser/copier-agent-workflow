@@ -9,7 +9,8 @@ the skill copier-agent-workflow-method-update. The project's AGENTS.md outranks 
 - Before a long command: the time and the expected wait; then a timestamp ≥ every 5 min.
 
 ## Code
-- Open source only. No backwards compatibility in the code: delete unused or duplicate code;
+- Open source for what the project adds (libraries, tools); a proprietary toolchain the
+  project is built with is AGENTS.md's call. No backwards compatibility in the code: delete unused or duplicate code;
   ask if unsure. What users already have (data, settings, ids) is the project's call (AGENTS.md).
 - Ask a service, not its config file (`getent hosts x`, not a regex over /etc/hosts).
 - Enumerate a set at runtime from the store that makes an entry real, never a hand-kept
@@ -35,7 +36,7 @@ the skill copier-agent-workflow-method-update. The project's AGENTS.md outranks 
 
 ## Docs
 - Current state only: no history, dates or phase numbers (a credential's last-rotation date
-  excepted); no versions (name the pinning file) unless the version is the constraint.
+  and a decision log AGENTS.md names excepted); no versions (name the pinning file) unless the version is the constraint.
 - Roles or labels, never replaceable hosts. Every doc has a reader.
 - Act, don't note: fix comments contradicting the code, delete ones about removed things.
 - Generated files are never hand-edited.
@@ -49,6 +50,9 @@ the skill copier-agent-workflow-method-update. The project's AGENTS.md outranks 
   write (`wiki_create_*`, `wiki_update_*`, `wiki_write_page`, `wiki_fix`, `wiki_delete_page`)
   ask each time. The server hands `.wiki/AGENTS.md` to the agent at session start, so it
   stays short. Without the server, read the files.
+- A wiki of a layer vendored into the repo (a shared subtree or submodule, its own `.wiki/`) is
+  read through its own MCP server name, read-only here; findings for it go to its repository.
+  AGENTS.md names such wikis and which kind of finding goes where.
 - After a doc OR code change, update the `.wiki/` pages that cover it (summary, entity,
   concept) in the same commit; precommit warns when a named file changes without them.
 

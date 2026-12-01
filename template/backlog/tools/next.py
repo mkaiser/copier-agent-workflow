@@ -22,6 +22,7 @@ import backlog_files as bf  # noqa: E402
 
 
 def main(argv):
+    bf.chdir_root()
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--actor")
     ap.add_argument("--all", action="store_true", help="also Ready tasks outside Next")

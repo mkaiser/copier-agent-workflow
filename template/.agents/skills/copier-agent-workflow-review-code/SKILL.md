@@ -7,6 +7,8 @@ description: Code review round, one unit of the project's code per session, long
 
 Project data (units, per-file checklist, traps, *Last executed* dates): the project's code
 review doc, here `backlog/docs/review-code.md`. Rules: AGENTS.md, AGENTS.workflow.md.
+"Code" is what AGENTS.md *Code* names: source, but also a CAD design, configs or scripts;
+the review doc's units and checklist say what a review means there.
 
 1. Unit: the one named, else the oldest *Last executed*. One unit per session.
 2. Every file of the unit, by the doc's checklist; always also:

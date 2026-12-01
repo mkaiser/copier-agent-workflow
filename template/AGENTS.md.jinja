@@ -7,9 +7,9 @@ copier-agent-workflow-port-method skill with the maintainer; keep it short and i
 
 ## Project
 - What it is, stack, where it runs. Overview: README.md.
-- Gate: `{{ gate_command }}` (runs `backlog/tools/check.py`); precommit runs
-  `backlog/tools/summary.py --staged`, `backlog/tools/check.py --staged`,
-  `.wiki/tools/check.py --staged`.
+- Gate: `{{ gate_command }}` (runs `backlog/tools/check.py`); precommit `.githooks/pre-commit`
+  (`git config core.hooksPath .githooks`) runs `backlog/tools/summary.py --staged`,
+  `backlog/tools/check.py --staged`, `.wiki/tools/check.py --staged`.
 - Issues: <tracker>.
 - Git: <branching and push rules beyond AGENTS.workflow.md>.
 - Install script (pins of the agent tooling): <path>.

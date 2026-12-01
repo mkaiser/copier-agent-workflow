@@ -10,6 +10,20 @@ import re
 import subprocess
 
 BACKLOG = "backlog"
+# The repository (or nested copy) this backlog belongs to: backlog/tools/.. /.. . Every tool
+# chdirs there first, so it checks its own copy from any working directory, also a copy
+# vendored in a subfolder of a larger repository (subtree, submodule).
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def chdir_root():
+    os.chdir(ROOT)
+
+
+def git_prefix():
+    """ROOT relative to the git toplevel ('' at the top, 'sub/' in a nested copy): paths
+    git takes from the toplevel (update-index --cacheinfo) need it."""
+    return _git("rev-parse", "--show-prefix").strip()
 SECTION = re.compile(r"<!-- SECTION:DESCRIPTION:BEGIN -->\n(.*?)\n<!-- SECTION:DESCRIPTION:END -->", re.S)
 
 
@@ -118,7 +132,7 @@ def load(subdir, staged=False):
 
 def config(staged=False):
     path = f"{BACKLOG}/config.yml"
-    text = _git("show", f":{path}") if staged else open(path, encoding="utf-8").read()
+    text = _git("show", f":./{path}") if staged else open(path, encoding="utf-8").read()
     cfg = {}
     for line in text.splitlines():
         kv = re.match(r"^([a-z_]+):\s*(.*)$", line)
@@ -126,6 +140,34 @@ def config(staged=False):
             v = kv.group(2)
             cfg[kv.group(1)] = _flow_list(v) if v.startswith("[") else _scalar(v)
     return cfg
+
+
+STUB_BODY = re.compile(r"\A---\n.*?\n---\n\s*(?:Claude Code stub|Stub): follow `[^`]+`[^\n]*\s*\Z", re.S)
+
+
+def is_stub(text):
+    """True for a discovery stub (frontmatter plus one 'Stub: follow `...`' line)."""
+    return bool(STUB_BODY.match(text or ""))
+
+
+def skill_canons(files, skill_dirs):
+    """{name: canonical SKILL.md} of the skills that get stubs in .agents/skills and
+    .claude/skills. files: {path: text} holding backlog/skills, .agents/skills and the
+    skill_dirs folders. Order: backlog/skills, then each skill_dirs folder; a skill_dirs
+    entry is skipped when it is a stub itself or the project has a skill of that name of its
+    own (a real one in .agents/skills)."""
+    def names(d):
+        return sorted({p.split("/")[-2] for p in files if p.startswith(d + "/") and p.endswith("/SKILL.md")
+                       and p.count("/") == d.count("/") + 2})
+    own = {n for n in names(".agents/skills") if not is_stub(files.get(f".agents/skills/{n}/SKILL.md"))}
+    out = {n: f"backlog/skills/{n}/SKILL.md" for n in names("backlog/skills")}
+    for d in skill_dirs:
+        d = d.rstrip("/")
+        for n in names(d):
+            canon = f"{d}/{n}/SKILL.md"
+            if n not in out and n not in own and not is_stub(files[canon]):
+                out[n] = canon
+    return out
 
 
 def task_num(task_id):

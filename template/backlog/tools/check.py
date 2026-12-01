@@ -25,10 +25,12 @@ Fails on:
     `T-182 (brief)`), or in the old `T182` form, in backlog/ and the docs (`docs_dir`) markdown (a bare id of a
     task closed before the archive existed passes: it has no brief to show);
   - backlog/SUMMARY.md that differs from its render;
-  - a skill stub missing or out of sync: backlog/skills/<name> needs stubs in .agents/skills
-    and .claude/skills (backlog/tools/stubs.py), .agents/skills/<name> one in .claude/skills;
+  - a skill stub missing or out of sync: backlog/skills/<name> and the skills of each
+    `skill_dirs` folder (config.yml) need stubs in .agents/skills and .claude/skills,
+    .agents/skills/<name> one in .claude/skills (all written by backlog/tools/stubs.py);
   - a conflict marker in backlog/.
-Run from the repository root; exits non-zero on any finding.
+Runs in its own copy's root (backlog/tools/../..), from any directory; exits non-zero on any
+finding.
 """
 import glob
 import os
@@ -50,7 +52,7 @@ CODE = re.compile(r"`[^`\n]*`")
 
 
 def staged_text(path):
-    r = subprocess.run(["git", "show", f":{path}"], capture_output=True, text=True)
+    r = subprocess.run(["git", "show", f":./{path}"], capture_output=True, text=True)
     return r.stdout if r.returncode == 0 else None
 
 
@@ -163,36 +165,44 @@ def frontmatter(text):
 
 
 def check_stubs(staged, errs):
-    """Canonical skills: backlog/skills/<name> (stubs in .agents/skills and .claude/skills,
-    written by stubs.py) and .agents/skills/<name> (stub in .claude/skills). A stub carries
-    its skill's frontmatter and points to it."""
+    """Canonical skills: backlog/skills/<name> and each `skill_dirs` folder of config.yml
+    (stubs in .agents/skills and .claude/skills), .agents/skills/<name> (stub in
+    .claude/skills); all written by stubs.py. A stub carries its skill's frontmatter and
+    points to it. Skills in `skill_dirs` are read from the worktree (a vendored layer may be
+    a submodule, outside this index)."""
+    skill_dirs = [d.rstrip("/") for d in bf.config(staged).get("skill_dirs", []) or []]
     globs = ("backlog/skills/*/SKILL.md", ".agents/skills/*/SKILL.md", ".claude/skills/*/SKILL.md")
+    files = {}
     if staged:
         files = bf.staged_blobs("backlog/skills", ".agents/skills", ".claude/skills")
     else:
-        files = {}
         for g in globs:
             for p in glob.glob(g):
                 with open(p, encoding="utf-8") as f:
                     files[p] = f.read()
+    for d in skill_dirs:
+        for p in glob.glob(f"{d}/*/SKILL.md"):
+            with open(p, encoding="utf-8") as f:
+                files[p] = f.read()
     names = lambda d: {p.split("/")[-2] for p in files if p.startswith(d + "/") and p.endswith("/SKILL.md")}  # noqa: E731
-    backlog_skills = names("backlog/skills")
-    for name in sorted(names("backlog/skills") | names(".agents/skills") | names(".claude/skills")):
-        if name in backlog_skills:
-            canon, stubs = f"backlog/skills/{name}/SKILL.md", [f".agents/skills/{name}/SKILL.md",
-                                                             f".claude/skills/{name}/SKILL.md"]
+    canon_of = bf.skill_canons(files, skill_dirs)
+    for name in sorted(set(canon_of) | names(".agents/skills") | names(".claude/skills")):
+        if name in canon_of:
+            canon, stubs = canon_of[name], [f".agents/skills/{name}/SKILL.md", f".claude/skills/{name}/SKILL.md"]
         else:
             canon, stubs = f".agents/skills/{name}/SKILL.md", [f".claude/skills/{name}/SKILL.md"]
         want = files.get(canon)
+        if name not in canon_of and want is not None and bf.is_stub(want):
+            errs.append(f"{canon}: stub of a skill that no longer exists (or is shadowed): delete it"
+                        f" and .claude/skills/{name}/")
+            continue
         if want is None:
-            errs.append(f"{name}: stub without a skill (backlog/skills/ or .agents/skills/)")
+            errs.append(f"{name}: stub without a skill (backlog/skills/, skill_dirs or .agents/skills/)")
             continue
         for stub in stubs:
             have = files.get(stub)
             if have is None or frontmatter(have) != frontmatter(want) or canon not in have:
-                errs.append(f"{stub}: missing or out of sync with {canon}: run backlog/tools/stubs.py"
-                            if name in backlog_skills else
-                            f"{stub}: missing or out of sync with {canon}")
+                errs.append(f"{stub}: missing or out of sync with {canon}: run backlog/tools/stubs.py")
 
 
 def check_conflicts(staged, errs):
@@ -210,6 +220,7 @@ def check_conflicts(staged, errs):
 
 
 def main(argv):
+    bf.chdir_root()
     staged = "--staged" in argv
     errs = []
     if not staged and shutil.which("backlog") is None:

@@ -37,5 +37,10 @@ docs_dir:
 
 gate_command:
   type: str
-  help: The project's full gate (runs backlog/tools/check.py)
+  help: "The project's full gate, which runs backlog/tools/check.py (e.g. `make check`, `bash scripts/gate.sh`)"
   default: make check
+
+skill_dirs:
+  type: yaml
+  help: "Folders of skills from a layer vendored into this repo (subtree, submodule), each <dir>/<name>/SKILL.md; stubs.py writes their stubs (YAML list, e.g. [shared/.agents/skills])"
+  default: "[]"

@@ -3,6 +3,39 @@
 Per version: what changed, and what a project must do by hand on `copier update`
 (skill method-update).
 
+## v0.4.0
+
+From the first project that vendors a shared layer on the method (an EDA rule set as a git
+subtree, with its own backlog, skills and wiki):
+
+- Tools run in their own copy's root (`backlog/tools/../..`, `.wiki/tools/../..`) from any
+  directory, and use index paths relative to it: a layer vendored into a subfolder checks
+  itself (`python3 shared/backlog/tools/check.py`, also `--staged`).
+- `skill_dirs` (copier question, `backlog/config.yml`): skill folders of a vendored layer;
+  `stubs.py` writes their stubs in `.agents/skills/` and `.claude/skills/`, `check.py`
+  checks them. The project's own skills win a name; a layer's stubs are never exposed.
+  `check.py` reports a stub whose skill is gone.
+- `.githooks/pre-commit` ships the precommit (summary + both checks); enable per clone with
+  `git config core.hooksPath .githooks`.
+- `.wiki/tools/check.py`: a named folder covers only the files directly in it; the method's
+  own files (backlog/, .agents/, .claude/, .wiki/, AGENTS.workflow.md, .copier-answers.yml)
+  never warn; pages in `wiki/queries/` count too.
+- AGENTS.workflow.md: "open source" covers what the project adds, a proprietary toolchain is
+  AGENTS.md's call; a decision log AGENTS.md names may carry dates; wikis of a vendored
+  layer are read through their own MCP server, findings for them go upstream.
+- copier-agent-workflow-close-session: asks about drafts where AGENTS.md says so.
+  copier-agent-workflow-review-code: "code" is what AGENTS.md *Code* names (also a CAD design).
+- port-method: `skill_dirs`, `.githooks`, sudo for a global npm install, guard hooks must
+  match the llmwiki MCP tools. README: `uvx copier`, vendored layers. Gate help: examples.
+
+Manual:
+- `backlog/config.yml` is never overwritten: add `skill_dirs: []` (or the layer's folders),
+  then `python3 backlog/tools/stubs.py`.
+- `git config core.hooksPath .githooks` (install script); remove a hand-made hook that runs
+  the same three commands.
+- A project that wrote stubs for a vendored layer by hand: list its folder in `skill_dirs`,
+  delete the hand-made stubs' generator, run `stubs.py`.
+
 ## v0.3.0
 
 - Every skill of the template is named `copier-agent-workflow-<name>` (folder and `name:`):

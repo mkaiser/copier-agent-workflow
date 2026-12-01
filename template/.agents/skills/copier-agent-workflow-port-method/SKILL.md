@@ -25,9 +25,15 @@ step:
    `mcp__llmwiki__wiki_{status,query,lint,list_pages,list_sources,read_page,read_index}`,
    each written out; the writing ones keep asking).
    Project skills that live only in `.claude/skills/` move to `.agents/skills/` (`git mv`);
-   then `python3 backlog/tools/stubs.py` writes every stub.
+   skills of a vendored layer (subtree, submodule) stay there: list their folder in
+   `skill_dirs` (`backlog/config.yml`). Then `python3 backlog/tools/stubs.py` writes every stub.
+   A global npm install may need sudo (devcontainers: the prefix belongs to root) or a user
+   prefix. MCP tools read files outside the agent's file tools: a guard hook on Read/Bash
+   (secrets, NDA paths) must also match the llmwiki tools (`mcp__llmwiki.*`).
 3. **Gate and precommit**: the gate runs `python3 backlog/tools/check.py` (without the
-   Backlog.md CLI, as in CI, it skips `backlog doctor`); the pre-commit hook runs
+   Backlog.md CLI, as in CI, it skips `backlog doctor`); the pre-commit hook
+   `.githooks/pre-commit` (enable per clone: `git config core.hooksPath .githooks`, best
+   from the install script; a project with hooks of its own calls it from them) runs
    `python3 backlog/tools/summary.py --staged`, `python3 backlog/tools/check.py --staged`,
    `python3 .wiki/tools/check.py --staged`. Exclude `backlog/tools/` and `.wiki/tools/` from
    the project's linters and formatters: they are fixed upstream, and a local reformat

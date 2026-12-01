@@ -14,12 +14,16 @@ A working method for coding agents (Claude Code, Codex, Cursor, …), as a
   `.claude/skills/`): recurring code and doc reviews, memory sweep, tooling updates, wiki
   cleanup, porting a project, updating the method.
 
-Per project you answer: topic labels, actor labels, cross-cutting labels, docs folder, gate.
+Per project you answer: topic labels, actor labels, cross-cutting labels, docs folder, gate,
+and the skill folders of a vendored layer (if any).
+
+A project may vendor a shared layer (a subtree or submodule with its own rules, skills and
+`.wiki/`); the tools run in their own copy's root, so the layer can carry this method too.
 
 ## Use
 
 ```bash
-pipx install copier            # or: pip install copier
+pipx install copier            # or: pip install copier; or run it as: uvx copier copy ...
 copier copy --vcs-ref <tag> --defaults --overwrite gh:mkaiser/copier-agent-workflow . \
     --data project_name=<name> --data 'topic_labels=[...]'   # the questions: copier.yml
 ```
@@ -48,13 +52,14 @@ Paste one into the coding agent, in the project's root.
 Migrate this repository to the working method copier-agent-workflow
 (https://github.com/mkaiser/copier-agent-workflow). Read its README and CHANGELOG first.
 
-1. Prerequisites: git, Python 3, Node.js, copier >= 9, the Backlog.md CLI (npm `backlog.md`).
-   Install what is missing, pinned in the project's install script if it has one.
+1. Prerequisites: git, Python 3, Node.js, copier >= 9 (or `uvx copier`), the Backlog.md CLI
+   (npm `backlog.md`; a global install may need sudo). Install what is missing, pinned in the
+   project's install script if it has one.
 2. Survey the repo before copying anything: existing AGENTS.md / CLAUDE.md, the todo list,
    backlog or issue list, the docs folder, the gate (the full check command). Then propose the
    copier answers to me and wait for my OK: project_name; topic_labels (5-12 subjects the
    work falls into); actor_labels (default: agent, agent-live, person); cross_labels;
-   docs_dir; gate_command.
+   docs_dir; gate_command; skill_dirs (skills of a vendored shared layer, if any).
 3. If the worktree is not clean, work in a temporary worktree (`git worktree add --detach`)
    and fast-forward afterwards; never stash or commit my uncommitted changes.
 4. Run `copier copy --vcs-ref <newest tag> --defaults --overwrite

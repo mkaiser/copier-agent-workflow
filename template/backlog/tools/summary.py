@@ -130,10 +130,11 @@ def stage(text):
     blob = subprocess.run(["git", "hash-object", "-w", f.name], check=True, capture_output=True,
                           text=True).stdout.strip()
     os.unlink(f.name)
-    subprocess.run(["git", "update-index", "--add", "--cacheinfo", f"100644,{blob},{OUT}"], check=True)
+    subprocess.run(["git", "update-index", "--add", "--cacheinfo", f"100644,{blob},{bf.git_prefix()}{OUT}"], check=True)
 
 
 def main(argv):
+    bf.chdir_root()
     staged = "--staged" in argv
     text = render(staged)
     if "--stdout" in argv:

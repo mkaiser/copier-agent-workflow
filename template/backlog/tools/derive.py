@@ -16,6 +16,7 @@ DERIVED = ("Blocked", "Ready")
 
 
 def main():
+    bf.chdir_root()
     cfg = bf.config()
     topics, actors = cfg.get("topic_labels", []), cfg.get("actor_labels", [])
     titles = {fm["id"]: fm.get("title", "") for _, fm, _ in bf.load("milestones")}
