@@ -1,12 +1,12 @@
 ---
 name: copier-agent-workflow-doc-round
-description: Doc revision round: bring doc/, code comments and the .wiki/ graph in line with the code for one or more subjects, then commit. Also use when updating .wiki/ after any doc change.
+description: Doc revision round: bring the docs folder (docs_dir), code comments and the .wiki/ pages in line with the code, one unit per session, then commit. Use for the recurring doc review, or when asked to revise the docs of a subject.
 ---
 
 # Doc revision round
 
 Project data (units, doc rules, traps, *Last executed* dates): the project's doc review doc,
-here `backlog/docs/review-docs.md`. The code (and the live system) is the source of truth.
+here `backlog/recurring/review-docs.md`. The code (and the live system) is the source of truth.
 
 1. Unit: the one named, else the oldest *Last executed*. One unit per session.
 2. Each doc against the code: fix the doc; fix every code comment that contradicts the code.

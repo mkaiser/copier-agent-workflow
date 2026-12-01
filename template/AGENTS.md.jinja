@@ -8,11 +8,12 @@ copier-agent-workflow-port-method skill with the maintainer; keep it short and i
 ## Project
 - What it is, stack, where it runs. Overview: README.md.
 - Gate: `{{ gate_command }}` (runs `backlog/tools/check.py`); precommit `.githooks/pre-commit`
-  (`git config core.hooksPath .githooks`) runs `backlog/tools/summary.py --staged`,
-  `backlog/tools/check.py --staged`, `.wiki/tools/check.py --staged`.
+  (enabled by `setup.sh`) runs `backlog/tools/summary.py --staged`,
+  `backlog/tools/check.py --staged`, `.wiki/tools/check.py --staged`, `.agents/tools/mcp.py --check`.
 - Issues: <tracker>.
 - Git: <branching and push rules beyond AGENTS.workflow.md>.
-- Install script (pins of the agent tooling): <path>.
+- Install script: <path>; it calls `.agents/tools/setup.sh` (the agent tooling and its pins,
+  upstream). MCP servers: `.agents/mcp.json`, rendered by `.agents/tools/mcp.py`.
 
 ## Code
 - <project rules: generated files, conventions, ONE-SHOT forms, what deploys>.
@@ -22,10 +23,11 @@ copier-agent-workflow-port-method skill with the maintainer; keep it short and i
 - Where knowledge goes: design, how-to, a code decision → `{{ docs_dir }}/`; what agents find
   out (traps, measured behaviour, cited external facts) → a `.wiki/` page; a procedure → a
   skill; history → git.
+- Agent memory: <where it lives>. Wikis of vendored layers: <MCP server name → its repo>.
 
 ## Backlog
 - Work tracking: backlog/AGENTS.md (Backlog.md). Its host contract: the gate and tracker
   above, commits per AGENTS.workflow.md, knowledge per *Docs*.
 
-Procedures: `.agents/skills/<name>/SKILL.md` and `backlog/skills/<name>/SKILL.md` (stubs for
-Claude Code in `.claude/skills/`); read the matching one before acting.
+Procedures: `.agents/skills/<name>/SKILL.md` (Claude Code: entries in `.claude/skills/`); read
+the matching one before acting.

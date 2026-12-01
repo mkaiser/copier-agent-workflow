@@ -1,21 +1,36 @@
 # copier-agent-workflow
 
-A working method for coding agents (Claude Code, Codex, Cursor, …), as a
+A working method for coding agents (Claude Code, Codex, Cursor), as a
 [copier](https://copier.readthedocs.io) template:
 
 - **AGENTS.workflow.md**: portable rules (style, git in a shared worktree, docs, verifying),
   never edited in a project: a change goes upstream.
 - **backlog/**: a [Backlog.md](https://github.com/MrLesk/Backlog.md) backlog with its own
   rules, a generated index (`SUMMARY.md`), a validator, ready/blocked as Kanban columns,
-  who-can-do-it labels, dependency counters, epics and events, and its skills.
+  who-can-do-it labels, dependency counters, epics and events, recurring tasks.
 - **.wiki/tools/**: keeps an [LLM wiki](https://github.com/microsoft/llmwiki) (the agents'
   knowledge store) in step with docs and code.
-- **Skills** (Agent Skills format in `.agents/skills/`, stubs for Claude Code in
-  `.claude/skills/`): recurring code and doc reviews, memory sweep, tooling updates, wiki
-  cleanup, porting a project, updating the method.
+- **Skills** (Agent Skills format in `.agents/skills/`, entries for Claude Code in
+  `.claude/skills/`): backlog housekeeping, closing a session, recurring code and doc reviews,
+  memory sweep, tooling updates, wiki cleanup, porting a project, updating the method.
+- **.agents/tools/**: `setup.sh` installs the agent toolchain and wires it; `mcp.py` renders
+  every agent's MCP file from one list, `.agents/mcp.json`. Optional devcontainer skeleton
+  that calls `setup.sh`.
+- **.githooks/pre-commit**: renders `backlog/SUMMARY.md` into each commit and runs the checks.
 
-Per project you answer: topic labels, actor labels, cross-cutting labels, docs folder, gate,
-and the skill folders of a vendored layer (if any).
+Per project you answer (copier.yml): `project_name` (required), topic, actor and
+cross-cutting labels, the docs folder, the gate command, the agents in use, a devcontainer
+skeleton or not, the form of the Claude Code skill entries, and the skill folders of a
+vendored layer (if any). The answers copied into `backlog/config.yml` (labels, `docs_dir`,
+`skill_dirs`, `claude_skill_links`) change there later, not with `copier update --data`.
+
+| Agent (`agents`) | reads skills from | MCP file written by `mcp.py` | CLI installed by `setup.sh` |
+|---|---|---|---|
+| claude-code | `.claude/skills/` only: one entry per skill (stub or symlink) | `.mcp.json` + `permissions.allow` in `.claude/settings.json` | yes |
+| codex | `.agents/skills/` | `.codex/config.toml` (marked block; trusted projects only) | `@openai/codex` |
+| cursor | `.agents/skills/`, `.cursor/skills/`, also `.claude/skills/` (shows each skill twice next to Claude entries) | `.cursor/mcp.json` | – (IDE) |
+
+The Claude Code entries go once Claude Code reads `.agents/skills/` (anthropics/claude-code#31005).
 
 A project may vendor a shared layer (a subtree or submodule with its own rules, skills and
 `.wiki/`); the tools run in their own copy's root, so the layer can carry this method too.
@@ -25,22 +40,92 @@ A project may vendor a shared layer (a subtree or submodule with its own rules, 
 ```bash
 pipx install copier            # or: pip install copier; or run it as: uvx copier copy ...
 copier copy --vcs-ref <tag> --defaults --overwrite gh:mkaiser/copier-agent-workflow . \
-    --data project_name=<name> --data 'topic_labels=[...]'   # the questions: copier.yml
+    --data project_name=<name> --data 'topic_labels=[...]' \
+    --data 'agents=[claude-code, codex]'            # lists in YAML; the questions: copier.yml
 ```
 
 In a git repository with a clean tree: `--defaults` answers what `--data` leaves open,
 `--overwrite` replaces a file the project already has (each shows in `git diff`, and
 copier-agent-workflow-port-method merges its project specifics back), except `AGENTS.md`,
-`backlog/config.yml`, the milestones and `.wiki/AGENTS.md`, which are never overwritten. The
-AGENTS.md skeleton is written to `.agents/AGENTS.skeleton.md` either way.
+`backlog/config.yml`, the milestones, `.agents/mcp.json` and the devcontainer skeleton, which
+are never overwritten (`.wiki/AGENTS.md` is llmwiki's, copier never writes it). The AGENTS.md
+skeleton is written to `.agents/AGENTS.skeleton.md` either way.
 
 Then let an agent run the skill **copier-agent-workflow-port-method** with you: AGENTS.md,
-tools (Backlog.md, llmwiki, the VS Code extension `ysamlan.vscode-backlog-md`), gate wiring,
-migrating the existing todo list, wiki, recurring tasks.
+tools (`.agents/tools/setup.sh` from the install script or devcontainer, MCP servers in
+`.agents/mcp.json`), gate wiring, migrating the existing todo list, wiki, recurring tasks.
 
 Update later with the skill **copier-agent-workflow-method-update** (`copier update` in a
-temporary worktree, because copier refuses a dirty tree). CHANGELOG.md lists what each version
-needs by hand.
+temporary worktree, because copier refuses a dirty tree, then `setup.sh`). CHANGELOG.md lists
+what each version needs by hand.
+
+## Devcontainer and toolchain
+
+`.agents/tools/setup.sh` installs and wires the agent toolchain:
+- copier and Backlog.md at the version pinned in `setup.sh` (reinstalled on any other version);
+- uv, gh, llmwiki (`llmwiki-mcp`) and the CLIs of the agents in `agents`, installed once at
+  their newest release (update: skill copier-agent-workflow-tool-updates);
+- `core.hooksPath .githooks` (not in a copy vendored into another repo), the skill entries
+  (`backlog/tools/stubs.py`), every agent's MCP file (`.agents/tools/mcp.py`).
+
+It takes no options, can run any number of times, and only warns when a download fails. A
+failing `stubs.py` or `mcp.py` gives exit code 1. It needs Linux or WSL, bash, Node.js 22+,
+Python 3, git and curl; npm global installs (Backlog.md, codex) use sudo where npm's prefix
+belongs to root (passwordless, it runs unattended) or a user-owned prefix. On macOS install gh
+yourself first. Run it in one of three ways:
+
+1. **The template's skeleton** (`--data devcontainer=true`). copier writes
+   `.devcontainer/devcontainer.json` and `.devcontainer/Dockerfile` once; from then on they
+   belong to the project and `copier update` never touches them.
+   - **Host:** Docker (Docker Desktop on Windows/macOS, Docker Engine on Linux/WSL) and VS Code
+     with the *Dev Containers* extension (Cursor has its own Dev Containers support). Then
+     *Dev Containers: Reopen in Container*. The first build takes a few minutes and needs
+     internet.
+   - **Image:** Node 22, Python 3, git, curl, jq, the non-root sudo user `user`,
+     `~/.local/bin` on PATH, `en_US.UTF-8`. It installs only Debian packages; the agent
+     toolchain is downloaded after the start by `setup.sh`, so a failed download only warns.
+     `host.docker.internal` reaches the host also on plain Docker Engine.
+   - **Agent homes:** the homes of the chosen agents are bind-mounted from the host
+     (`~/.claude`, `~/.codex`, `~/.cursor`), so logins, settings and memory
+     survive a rebuild. With claude-code, `CLAUDE_CONFIG_DIR` points into the mount, so
+     `.claude.json` (onboarding, project trust, user MCP servers) survives too.
+     `initializeCommand` creates the folders on the host first; a missing source stops the
+     start. The path is `${localEnv:HOME}${localEnv:USERPROFILE}`: Windows sets only
+     `USERPROFILE`, Linux and macOS only `HOME`. The host's agent settings (hooks with host
+     paths, too) apply in the container.
+   - **Extensions:** the agents' VS Code extensions and the Backlog.md board.
+   - **Start:** `postCreateCommand` and `postStartCommand` both run
+     `bash .agents/tools/setup.sh`; after the first start it only checks and rewrites.
+   - **Adapt it in the project:**
+     - apt packages in the Dockerfile;
+     - more mounts in `mounts`: a read-only secrets folder, or
+       `type=tmpfs,target=${containerWorkspaceFolder}/<dir>` to hide a folder from the agents;
+     - variables in `containerEnv`;
+     - after a Dockerfile change: *Rebuild Container*.
+2. **A devcontainer of the project's own**, or one a vendored layer owns: answer
+   `devcontainer=false` (one file can have only one owner; `devcontainer.json` has no include).
+   - Call `bash .agents/tools/setup.sh` from `postCreateCommand` and `postStartCommand`, or
+     from the layer's own setup script before its own steps.
+   - Mount the agent homes (and set `CLAUDE_CONFIG_DIR`) as in 1.
+   - The image: the prerequisites above, `~/.local/bin` on PATH.
+3. **No container:** run `bash .agents/tools/setup.sh` on the machine (the prerequisites
+   above, `~/.local/bin` on PATH). Run it again after every `copier update`.
+
+After `copier update`: run `setup.sh` (the skill method-update does; in a container the next
+start does), so new pins, skill entries and MCP files arrive. Changes to the skeleton's
+Dockerfile are the project's, and need a rebuild.
+
+Pitfalls:
+- MCP servers go into `.agents/mcp.json`, never into `.mcp.json` or the other rendered files.
+  Commit the rendered project files (`.mcp.json`, `.claude/settings.json`, `.cursor/mcp.json`,
+  `.codex/config.toml`): the pre-commit hook compares them with the source. `mcp.py` only
+  adds the read-only tools to Claude's `permissions.allow`; it never removes an entry.
+- After the first `setup.sh`, restart the agent session: Claude Code asks to approve the
+  project's MCP servers, Codex to trust the project (it loads `.codex/config.toml` only then).
+- `setup.sh` and the hook run in bash: `.agents/tools/` and `.githooks/` carry a
+  `.gitattributes` (LF) so a Windows checkout cannot give them CRLF.
+- A Windows shell that also sets `HOME` (Git Bash/MSYS) and starts VS Code breaks the mount
+  path: start VS Code from the Start menu or `cmd`.
 
 ## Prompts
 
@@ -52,18 +137,20 @@ Paste one into the coding agent, in the project's root.
 Migrate this repository to the working method copier-agent-workflow
 (https://github.com/mkaiser/copier-agent-workflow). Read its README and CHANGELOG first.
 
-1. Prerequisites: git, Python 3, Node.js, copier >= 9 (or `uvx copier`), the Backlog.md CLI
-   (npm `backlog.md`; a global install may need sudo). Install what is missing, pinned in the
-   project's install script if it has one.
+1. Prerequisites for the copy: git, Python 3, copier >= 9.8 (or `uvx copier`). Backlog.md,
+   llmwiki and the agent CLIs come later from `.agents/tools/setup.sh` (port-method step 2);
+   do not pin them in the project's install script.
 2. Survey the repo before copying anything: existing AGENTS.md / CLAUDE.md, the todo list,
-   backlog or issue list, the docs folder, the gate (the full check command). Then propose the
-   copier answers to me and wait for my OK: project_name; topic_labels (5-12 subjects the
-   work falls into); actor_labels (default: agent, agent-live, person); cross_labels;
-   docs_dir; gate_command; skill_dirs (skills of a vendored shared layer, if any).
+   backlog or issue list, the docs folder, the gate (the full check command), the agents in
+   use, a devcontainer, existing MCP servers. Then propose the copier answers to me and wait
+   for my OK: project_name; topic_labels (5-12 subjects the work falls into); actor_labels
+   (default: agent, agent-live, person); cross_labels; docs_dir; gate_command; agents;
+   devcontainer; claude_skill_links; skill_dirs (skills of a vendored shared layer, if any).
 3. If the worktree is not clean, work in a temporary worktree (`git worktree add --detach`)
    and fast-forward afterwards; never stash or commit my uncommitted changes.
 4. Run `copier copy --vcs-ref <newest tag> --defaults --overwrite
-   gh:mkaiser/copier-agent-workflow . --data <key>=<value> ...` with the agreed answers.
+   gh:mkaiser/copier-agent-workflow . --data <key>=<value> ...` with the agreed answers
+   (lists in YAML: `--data 'agents=[claude-code, codex]'`).
    An existing AGENTS.md is not overwritten: merge it with `.agents/AGENTS.skeleton.md` in
    step 1 of the next point; a file copier did overwrite shows in `git diff`.
 5. Follow `.agents/skills/copier-agent-workflow-port-method/SKILL.md` step by step with me
@@ -83,8 +170,9 @@ Update this repository's working method to the latest copier-agent-workflow rele
 2. Read CHANGELOG.md for every version in between and show me the manual steps and any new
    copier questions before changing anything.
 3. Update in a temporary worktree (copier refuses a dirty tree), resolve conflicts keeping
-   this project's adaptations, run `python3 backlog/tools/stubs.py`,
-   `python3 backlog/tools/derive.py`, the CHANGELOG's manual steps and the gate.
+   this project's adaptations, run `bash .agents/tools/setup.sh` (pins, skill entries, MCP
+   files), `python3 backlog/tools/derive.py`, the CHANGELOG's manual steps, carry the changes
+   of `.agents/AGENTS.skeleton.md` into AGENTS.md, then the gate.
 4. Commit there, fast-forward the main worktree, remove the temporary worktree. Push only
    when I say so.
 5. Report: old -> new version, manual steps done, conflicts and how you resolved them.
@@ -92,7 +180,8 @@ Update this repository's working method to the latest copier-agent-workflow rele
 
 ## Requirements
 
-Python 3, git, Node.js (Backlog.md CLI), copier ≥ 9.
+For the copy: git, Python 3, copier ≥ 9.8. For `setup.sh` (it installs the rest): Linux or
+WSL (or the devcontainer), bash, curl, Node.js 22+.
 
 ## Licence
 

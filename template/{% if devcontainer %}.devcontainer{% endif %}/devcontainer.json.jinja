@@ -1,0 +1,45 @@
+{%- set homes = {"claude-code": ".claude", "codex": ".codex", "cursor": ".cursor"} -%}
+{%- set exts = {"claude-code": ["anthropic.claude-code"], "codex": ["openai.chatgpt"], "cursor": []} -%}
+// Devcontainer of {{ project_name }} (copier-agent-workflow skeleton, written once: the project
+// owns it from here; copier never overwrites it). The agent toolchain is installed after the
+// start by .agents/tools/setup.sh, so a network problem does not break the image build.
+{
+    "name": "{{ project_name }}",
+    "build": { "dockerfile": "Dockerfile" },
+    "remoteUser": "user",
+
+    // Runs on the HOST before the container is created: creates the bind-mount sources (a missing
+    // source stops the start). ${localEnv:HOME}${localEnv:USERPROFILE}: Windows sets only
+    // USERPROFILE, Linux/macOS only HOME. Works in cmd.exe and sh; "|| cd ." makes the exit code 0.
+    "initializeCommand": "mkdir{% for a in agents %} \"${localEnv:HOME}${localEnv:USERPROFILE}/{{ homes[a] }}\"{% endfor %} || cd .",
+
+    "mounts": [
+{%- for a in agents %}
+        // {{ a }}: the host user's agent home (login, settings, memory)
+        "source=${localEnv:HOME}${localEnv:USERPROFILE}/{{ homes[a] }},target=/home/user/{{ homes[a] }},type=bind"{{ "," if not loop.last }}
+{%- endfor %}
+    ],
+
+    // host.docker.internal on plain Docker Engine (Linux, WSL) too; Docker Desktop has it already.
+    "runArgs": ["--add-host=host.docker.internal:host-gateway"],
+{%- if "claude-code" in agents %}
+
+    // Claude Code keeps ~/.claude.json (onboarding, project trust, user MCP servers) outside
+    // ~/.claude; with CLAUDE_CONFIG_DIR it lives in the mounted folder and survives a rebuild.
+    "containerEnv": { "CLAUDE_CONFIG_DIR": "/home/user/.claude" },
+{%- endif %}
+
+    "postCreateCommand": "bash .agents/tools/setup.sh",
+    "postStartCommand": "bash .agents/tools/setup.sh",
+
+    "customizations": {
+        "vscode": {
+            "extensions": [
+{%- for a in agents %}{% for e in exts[a] %}
+                "{{ e }}",
+{%- endfor %}{% endfor %}
+                "ysamlan.vscode-backlog-md"
+            ]
+        }
+    }
+}

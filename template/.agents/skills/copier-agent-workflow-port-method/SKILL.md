@@ -13,29 +13,34 @@ step:
    git rules, code rules, where docs live, where knowledge goes). Move rules from an older
    CLAUDE.md/AGENTS.md in; delete what AGENTS.workflow.md already says; merge back the
    project specifics of any skill copier overwrote. Keep it short and itemized.
-2. **Tools**, in the project's install script: Node.js, Backlog.md (npm `backlog.md`) and
-   copier pinned (the newest release at least two weeks old); llmwiki not pinned, its newest
-   release (the skill copier-agent-workflow-tool-updates moves the wiki along); the VS Code
-   extension `ysamlan.vscode-backlog-md`. llmwiki is not on npm: clone
-   github.com/microsoft/llmwiki at its newest `v*` tag (v1.1.0 or later for `wiki_fix`),
-   `npm ci`, `npm run build --workspace=packages/core`, link `packages/core/dist/mcp/bin.js` as
-   `llmwiki-mcp` on PATH. Registering its MCP server is the maintainer's call (Claude Code:
-   `.mcp.json`, `{"mcpServers": {"llmwiki": {"command": "llmwiki-mcp", "args": [".wiki"]}}}`;
-   in `.claude/settings.json`, `permissions.allow` the read-only tools
-   `mcp__llmwiki__wiki_{status,query,lint,list_pages,list_sources,read_page,read_index}`,
-   each written out; the writing ones keep asking).
+2. **Tools**: `.agents/tools/setup.sh` (upstream-owned) installs uv, gh, copier and
+   Backlog.md (pinned), llmwiki (newest `v*` tag, built, `llmwiki-mcp` on PATH), the CLIs of
+   the chosen `agents`, sets `core.hooksPath .githooks`, writes the skill entries
+   (`stubs.py`) and the agents' MCP files (`mcp.py`). Call it from the project's install
+   script, or from the devcontainer (`devcontainer` answer: a skeleton calls it post-create
+   and post-start); never copy its functions. Needs Linux or WSL, bash, Node.js 22+, Python 3, git, curl; a global
+   npm install falls back to sudo. The VS Code extension `ysamlan.vscode-backlog-md` shows
+   the board.
+   MCP servers: one list, `.agents/mcp.json` (project-owned; `readOnlyTools` per server are
+   allowed without asking, `agents` limits a server); `python3 .agents/tools/mcp.py` renders
+   `.mcp.json` (+ Claude's `permissions.allow`), `.cursor/mcp.json`, the marked block of
+   and `.codex/config.toml`. Move servers from an existing
+   `.mcp.json` into the source first. Commit the rendered files (`.mcp.json`,
+   `.claude/settings.json`, `.cursor/mcp.json`, `.codex/config.toml`): the pre-commit hook
+   compares them with the source. Then restart the agent session (approve the project's MCP
+   servers, trust the project in Codex): step 5 needs the llmwiki tools.
    Project skills that live only in `.claude/skills/` move to `.agents/skills/` (`git mv`);
    skills of a vendored layer (subtree, submodule) stay there: list their folder in
-   `skill_dirs` (`backlog/config.yml`). Then `python3 backlog/tools/stubs.py` writes every stub.
-   A global npm install may need sudo (devcontainers: the prefix belongs to root) or a user
-   prefix. MCP tools read files outside the agent's file tools: a guard hook on Read/Bash
-   (secrets, NDA paths) must also match the llmwiki tools (`mcp__llmwiki.*`).
+   `skill_dirs` (`backlog/config.yml`). MCP tools read files outside the agent's file tools:
+   a guard hook on Read/Bash (secrets, NDA paths) must also match the MCP tools
+   (`mcp__llmwiki.*`).
 3. **Gate and precommit**: the gate runs `python3 backlog/tools/check.py` (without the
    Backlog.md CLI, as in CI, it skips `backlog doctor`); the pre-commit hook
    `.githooks/pre-commit` (enable per clone: `git config core.hooksPath .githooks`, best
    from the install script; a project with hooks of its own calls it from them) runs
    `python3 backlog/tools/summary.py --staged`, `python3 backlog/tools/check.py --staged`,
-   `python3 .wiki/tools/check.py --staged`. Exclude `backlog/tools/` and `.wiki/tools/` from
+   `python3 .wiki/tools/check.py --staged`, `python3 .agents/tools/mcp.py --check`. Exclude
+   `backlog/tools/`, `.wiki/tools/` and `.agents/tools/` from
    the project's linters and formatters: they are fixed upstream, and a local reformat
    conflicts on every update.
 4. **Existing backlog**: every item of the old todo list/issue list becomes a task with its
@@ -56,10 +61,12 @@ step:
    seed to this project, with a `Seed: llmwiki template <v>` line. It is injected at session
    start: keep it under ~2 KB, and move detail to files it names (e.g. `.wiki/schema/`)
    rather than dropping it. Agent findings scattered in docs or memory become wiki pages.
-6. **Recurring tasks** (milestone Recurrent, `due_date` or a `requires:` trigger, the skill
+6. **Recurring tasks** (milestone Recurring, `due_date` or a `requires:` trigger, the skill
    name in the description): copier-agent-workflow-review-code and
-   copier-agent-workflow-doc-round (write their project docs: `backlog/docs/review-code.md`,
+   copier-agent-workflow-doc-round (write their project docs: `backlog/recurring/review-code.md`,
    `review-docs.md` with units and *Last executed*), copier-agent-workflow-memory-sweep,
-   copier-agent-workflow-tool-updates, copier-agent-workflow-wiki-cleanup, a backlog audit.
+   copier-agent-workflow-tool-updates, copier-agent-workflow-wiki-cleanup, a backlog audit
+   (copier-agent-workflow-backlog-housekeeping, audit mode). Then
+   `python3 backlog/tools/derive.py` (it sets the label `recurring`).
 7. Gate green; commit per step; report what is left for the maintainer, and every place the
    template did not fit, for its maintainer.

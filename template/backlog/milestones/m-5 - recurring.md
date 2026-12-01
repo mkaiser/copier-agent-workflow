@@ -1,6 +1,6 @@
 ---
 id: m-5
-title: "Recurrent"
+title: "Recurring"
 ---
 
 ## Description

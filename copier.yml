@@ -2,7 +2,7 @@
 # recurring skills). `copier copy gh:mkaiser/copier-agent-workflow <project>`; later
 # `copier update` (skill copier-agent-workflow-method-update). Questions below are the
 # per-project part.
-_min_copier_version: "9.0.0"
+_min_copier_version: "9.8.0"
 _subdirectory: template
 _answers_file: .copier-answers.yml
 _skip_if_exists:
@@ -10,6 +10,9 @@ _skip_if_exists:
   - backlog/config.yml
   - "backlog/milestones/*.md"
   - ".wiki/AGENTS.md"
+  - ".agents/mcp.json"
+  - ".devcontainer/devcontainer.json"
+  - ".devcontainer/Dockerfile"
 
 project_name:
   type: str
@@ -40,7 +43,25 @@ gate_command:
   help: "The project's full gate, which runs backlog/tools/check.py (e.g. `make check`, `bash scripts/gate.sh`)"
   default: make check
 
+agents:
+  type: str
+  help: "The coding agents used here: setup.sh installs their CLIs, mcp.py writes their MCP files, the devcontainer skeleton mounts their homes"
+  multiselect: true
+  choices: [claude-code, codex, cursor]
+  default: [claude-code]
+
+devcontainer:
+  type: bool
+  help: Write a devcontainer skeleton (.devcontainer/, written once, then the project's)
+  default: false
+
+claude_skill_links:
+  type: str
+  help: "Claude Code reads only .claude/skills/: per skill a text stub (works everywhere) or a relative directory symlink (needs core.symlinks; not on plain Windows checkouts). Kept in backlog/config.yml: change it there later"
+  choices: [stub, symlink]
+  default: stub
+
 skill_dirs:
   type: yaml
-  help: "Folders of skills from a layer vendored into this repo (subtree, submodule), each <dir>/<name>/SKILL.md; stubs.py writes their stubs (YAML list, e.g. [shared/.agents/skills])"
+  help: "Folders of skills from a layer vendored into this repo (subtree, submodule), each <dir>/<name>/SKILL.md; stubs.py writes their stubs (YAML list, e.g. [shared/.agents/skills]). Kept in backlog/config.yml: change it there later"
   default: "[]"

@@ -1,7 +1,7 @@
 project_name: "{{ project_name }}"
 default_status: "Ready"
 statuses: ["Blocked", "Ready", "WIP", "Built", "Done"]
-labels: [{% for l in topic_labels + actor_labels + cross_labels %}"{{ l }}"{% if not loop.last %}, {% endif %}{% endfor %}]
+labels: [{% for l in topic_labels + actor_labels + cross_labels + ["recurring"] %}"{{ l }}"{% if not loop.last %}, {% endif %}{% endfor %}]
 date_format: "yyyy-mm-dd"
 max_column_width: 20
 auto_open_browser: false
@@ -18,4 +18,5 @@ task_prefix: "T"
 topic_labels: [{% for l in topic_labels %}"{{ l }}"{% if not loop.last %}, {% endif %}{% endfor %}]
 actor_labels: [{% for l in actor_labels %}"{{ l }}"{% if not loop.last %}, {% endif %}{% endfor %}]
 docs_dir: "{{ docs_dir }}"
+claude_skill_links: "{{ claude_skill_links }}"
 skill_dirs: [{% for d in skill_dirs %}"{{ d }}"{% if not loop.last %}, {% endif %}{% endfor %}]

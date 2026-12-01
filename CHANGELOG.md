@@ -1,7 +1,60 @@
 # Changelog
 
 Per version: what changed, and what a project must do by hand on `copier update`
-(skill method-update).
+(skill copier-agent-workflow-method-update).
+
+## v0.5.0
+
+- Skills in one home: backlog-housekeeping and close-session move from `backlog/skills/` to
+  `.agents/skills/` (Codex and Cursor read it natively). Claude Code reads only
+  `.claude/skills/`: `stubs.py` writes one entry per skill there, a stub or (question
+  `claude_skill_links: symlink`; the template then ships no `.claude/`) a relative directory
+  symlink; `check.py` accepts both, reports an entry whose skill is gone and a real skill only
+  Claude Code sees; `stubs.py` never overwrites a real skill. ONE-SHOT until Claude Code reads
+  `.agents/skills/` (anthropics/claude-code#31005; the skill
+  copier-agent-workflow-tool-updates watches it).
+- "Recurring" (was "Recurrent"): milestone m-5 title and file, label `recurring` that
+  `derive.py` sets on exactly its tasks (`check.py` checks it), `backlog/recurring/` for the
+  recurring skills' project data (`review-code.md`, `review-docs.md`). `check.py` also fails
+  on a milestone id defined twice; broken milestone files are findings, not tracebacks.
+- `.agents/tools/setup.sh` (upstream-owned): installs and wires the agent toolchain: copier and
+  Backlog.md pinned; uv, gh, llmwiki and the CLIs of the chosen agents at their newest release
+  once; `core.hooksPath` (not in a nested copy); skill entries; MCP files. Puts
+  `~/.local/bin` on PATH, builds llmwiki beside the old build, exit code 1 when stubs.py or
+  mcp.py fail. A project calls it from its install script or devcontainer.
+- `.agents/mcp.json` (project-owned) + `.agents/tools/mcp.py`: one list of MCP servers
+  (`readOnlyTools`, `agents` per server) rendered to `.mcp.json` + Claude's
+  `permissions.allow` (only adds), `.cursor/mcp.json`, and dotted keys at the top of
+  `.codex/config.toml`. `mcp.py --check` in the pre-commit hook and `check.py`.
+- Questions `agents` (claude-code, codex, cursor), `devcontainer` (optional skeleton:
+  Dockerfile + devcontainer.json mounting the agents' homes, `CLAUDE_CONFIG_DIR` for
+  claude-code, calling `setup.sh`; written once), `claude_skill_links`.
+  `_min_copier_version` 9.8.0 (list answers to `multiselect` with `--data`).
+- `--staged` mode: NUL-separated paths (non-ASCII task names), gitlinks skipped, staged
+  symlinks by their mode. Frontmatter: column-0 list items, a BOM, a scalar `requires:`.
+- `.gitattributes` in `.agents/tools/` and `.githooks/` (LF); `backlog/tools/.gitignore`; the
+  wiki check ignores the rendered MCP files and `.githooks/`.
+- Docs: README *Devcontainer and toolchain* (three ways to run setup.sh, prerequisites,
+  pitfalls); method-update and the Update prompt run `setup.sh` and carry skeleton changes
+  into AGENTS.md; skill descriptions; CI uses the Backlog.md pin of setup.sh.
+
+Manual:
+- Answers: `copier update --defaults` gives `agents=[claude-code]`; a project with Codex or
+  Cursor passes `--data 'agents=[claude-code, codex]'` once.
+- `backlog/config.yml` (never overwritten): add `"recurring"` to `labels`, and
+  `claude_skill_links: "stub"`.
+- Milestones are never overwritten: if `m-5 - recurrent.md` is still there (a project that
+  edited it), move its description to `m-5 - recurring.md` and delete it; title "Recurring".
+- `git mv backlog/docs/review-code.md backlog/docs/review-docs.md backlog/recurring/`.
+- MCP: move the servers of `.mcp.json` into `.agents/mcp.json` (read-only tools of
+  `.claude/settings.json` as `readOnlyTools`); the default `llmwiki` entry there: replace it if
+  the project registered llmwiki under another name or command.
+- Install script / devcontainer: call `bash .agents/tools/setup.sh` and drop the functions it
+  replaces (an install script that installs copier or Backlog.md itself, too); then run it and
+  commit the rendered MCP files.
+- `python3 backlog/tools/derive.py` (labels).
+- `git diff .agents/AGENTS.skeleton.md`: carry the skeleton's changes into AGENTS.md.
+- `git grep -ni 'backlog/skills/\|backlog/docs/review-\|recurrent'` and fix each reference.
 
 ## v0.4.0
 

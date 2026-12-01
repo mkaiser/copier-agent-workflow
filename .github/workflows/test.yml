@@ -10,5 +10,5 @@ jobs:
         with: { python-version: "3.12" }
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
-      - run: pip install "copier==9.19.1" && npm install -g "backlog.md@1.57.4"
+      - run: pip install "copier==9.19.1" && npm install -g "backlog.md@1.55.3"
       - run: bash tests/test_template.sh

@@ -9,6 +9,7 @@ cd "$DST"
 git init -q -b main
 git config user.email test@example.invalid; git config user.name test
 copier copy --trust --defaults --vcs-ref HEAD --data project_name=demo "$SRC" . >/dev/null
+python3 .agents/tools/mcp.py >/dev/null
 python3 backlog/tools/stubs.py
 backlog task create "First task" -m Next -l infra,agent -d "Do the first thing." --plain >/dev/null
 backlog task create "Second task" -m Next -l repo,person --dep T-001 -d "Then the second." --plain >/dev/null
@@ -47,6 +48,7 @@ copier copy --trust --defaults --vcs-ref v0.1.0 --data project_name=demo "$SRC" 
 echo "# Ours" >> AGENTS.md; git add -A; git commit -qm v1
 copier update --trust --defaults --vcs-ref HEAD >/dev/null
 cmp -s backlog/AGENTS.md "$SRC/template/backlog/AGENTS.md" && tail -1 AGENTS.md | grep -qx '# Ours'
+test ! -e backlog/skills && test "$(ls backlog/milestones | grep -c '^m-5 ')" = 1
 test ! -e AGENTS.general.md
 # ... and drops the skills under their old names.
 test ! -e .agents/skills/port-method && test ! -e .claude/skills/close-session
@@ -55,6 +57,7 @@ test -f .agents/skills/copier-agent-workflow-method-update/SKILL.md
 N=$(mktemp -d); trap 'rm -rf "$DST" "$U" "$V" "$N"' EXIT
 cd "$N"; git init -q -b main; git config user.email test@example.invalid; git config user.name test
 copier copy --trust --defaults --vcs-ref HEAD --data project_name=demo --data 'skill_dirs=[shared/.agents/skills]' "$SRC" . >/dev/null
+python3 .agents/tools/mcp.py >/dev/null
 test -x .githooks/pre-commit
 grep -q '^skill_dirs: \["shared/.agents/skills"\]' backlog/config.yml
 git config core.hooksPath .githooks
@@ -65,10 +68,10 @@ mkdir -p shared/.agents/skills/shared-skill
 printf -- '---\nname: shared-skill\ndescription: A skill of the vendored layer.\n---\n\nBody.\n' > shared/.agents/skills/shared-skill/SKILL.md
 python3 backlog/tools/stubs.py >/dev/null
 grep -q 'Stub: follow `shared/.agents/skills/shared-skill/SKILL.md`' .agents/skills/shared-skill/SKILL.md
-grep -q 'Stub: follow `shared/.agents/skills/shared-skill/SKILL.md`' .claude/skills/shared-skill/SKILL.md
+grep -q 'Claude Code stub: follow `shared/.agents/skills/shared-skill/SKILL.md`' .claude/skills/shared-skill/SKILL.md
 # A stub whose skill is gone is reported.
 mkdir -p .agents/skills/gone && printf -- '---\nname: gone\ndescription: x\n---\n\nStub: follow `shared/.agents/skills/gone/SKILL.md`.\n' > .agents/skills/gone/SKILL.md
-{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q 'agents/skills/gone/SKILL.md: stub of a skill that no longer exists'
+{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q 'agents/skills/gone/SKILL.md: entry of a skill that no longer exists'
 rm -r .agents/skills/gone
 git add -A && git commit -qm "with hook"
 git show HEAD:backlog/SUMMARY.md | grep -q 'T-001 (Hooked task)'
@@ -76,6 +79,7 @@ python3 backlog/tools/summary.py && python3 backlog/tools/check.py
 # A nested copy (a vendored layer on the method) checks itself from any directory.
 mkdir -p "$N/shared" && cd "$N/shared"
 copier copy --trust --defaults --vcs-ref HEAD --data project_name=shared "$SRC" . >/dev/null
+python3 .agents/tools/mcp.py >/dev/null
 backlog task create "Shared task" -m Next -l infra,agent -d "In the nested copy." --plain >/dev/null
 cd "$N"
 python3 shared/backlog/tools/stubs.py >/dev/null
@@ -93,8 +97,87 @@ echo a > src/a.txt; echo b > src/deep/b.txt; git add .wiki src && git commit -qm
 echo a2 > src/a.txt; git add src/a.txt
 python3 .wiki/tools/check.py --staged 2>&1 | grep -q 'src/a.txt changed'
 git reset -q; echo b2 > src/deep/b.txt; git add src/deep/b.txt
-if python3 .wiki/tools/check.py --staged 2>&1 | grep -q 'changed and no .wiki page'; then exit 1; fi
+out=$(python3 .wiki/tools/check.py --staged 2>&1); [[ $out != *'changed and no .wiki page'* ]]
 git reset -q; python3 backlog/tools/summary.py; git add backlog
 test -z "$(python3 .wiki/tools/check.py --staged 2>&1)"
 git reset -q
+# v0.5.0: skills in .agents/skills only; Claude entries; Recurring; toolchain, MCP, devcontainer.
+W=$(mktemp -d); trap 'rm -rf "$DST" "$U" "$V" "$N" "$W"' EXIT
+cd "$W"; git init -q -b main; git config user.email test@example.invalid; git config user.name test
+copier copy --trust --defaults --vcs-ref HEAD --data project_name=demo \
+    --data 'agents=[claude-code, codex, cursor]' --data devcontainer=true "$SRC" . >/dev/null
+test ! -e backlog/skills
+for s in copier-agent-workflow-close-session copier-agent-workflow-backlog-housekeeping; do
+    test "$(python3 -c "import sys; sys.path.insert(0, 'backlog/tools'); import backlog_files as bf; print('stub' if bf.is_stub(open('.agents/skills/$s/SKILL.md').read()) else 'real')")" = real
+    grep -q "Claude Code stub: follow \`.agents/skills/$s/SKILL.md\`" .claude/skills/$s/SKILL.md
+done
+test -f backlog/recurring/README.md
+grep -q '"recurring"' backlog/config.yml
+bash -n .agents/tools/setup.sh && bash -n .githooks/pre-commit
+grep -q '^AGENTS="claude-code codex cursor"' .agents/tools/setup.sh
+backlog task create "Weekly review" -m Recurring -l infra,agent --due-date 2030-01-01 -d "Run it." --plain >/dev/null
+python3 backlog/tools/derive.py >/dev/null
+grep -q '^  - recurring$' "backlog/tasks/t-001 - Weekly-review.md"
+sed -i '/^  - recurring$/d' "backlog/tasks/t-001 - Weekly-review.md"
+{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "label 'recurring' goes on exactly"
+python3 backlog/tools/derive.py >/dev/null
+python3 .agents/tools/mcp.py >/dev/null
+grep -q '"llmwiki"' .mcp.json && grep -q '"llmwiki"' .cursor/mcp.json && grep -q '^mcp_servers."llmwiki".command = "llmwiki-mcp"' .codex/config.toml
+grep -q 'mcp__llmwiki__wiki_read_page' .claude/settings.json
+python3 .agents/tools/mcp.py --check
+python3 backlog/tools/summary.py && python3 backlog/tools/check.py
+test -f .devcontainer/Dockerfile
+grep -q 'openai.chatgpt' .devcontainer/devcontainer.json && grep -q '/.codex,target=/home/user/.codex' .devcontainer/devcontainer.json
+echo '// edited by the project' >> .devcontainer/devcontainer.json
+git add -A && git commit -qm v5 --no-verify
+copier copy --trust --defaults --overwrite --vcs-ref HEAD --data project_name=demo \
+    --data 'agents=[claude-code, codex, cursor]' --data devcontainer=true "$SRC" . >/dev/null
+grep -q '^// edited by the project' .devcontainer/devcontainer.json
+# Claude entries as symlinks: stubs.py writes them, check.py accepts them (worktree and index).
+sed -i 's/^claude_skill_links: .*/claude_skill_links: "symlink"/' backlog/config.yml
+python3 backlog/tools/stubs.py >/dev/null
+test -L .claude/skills/copier-agent-workflow-close-session
+test "$(readlink .claude/skills/copier-agent-workflow-close-session)" = ../../.agents/skills/copier-agent-workflow-close-session
+python3 backlog/tools/check.py
+git add -A && python3 backlog/tools/check.py --staged
+git reset -q
+# v0.5.1 regressions (review 2026-12-01)
+# a non-ASCII task survives the staged render; a gitlink and a stray file do not break --staged
+backlog task create "Über Größe" -m Next -l infra,agent -d "Umlaut title." --plain >/dev/null
+python3 backlog/tools/derive.py >/dev/null
+mkdir -p .claude/skills && echo "notes" > .claude/skills/README.md
+git add -A && git update-index --add --cacheinfo "160000,$(git rev-parse HEAD),doc/vendored"
+python3 backlog/tools/summary.py --staged && git show :backlog/SUMMARY.md | grep -q 'Über Größe'
+python3 backlog/tools/check.py --staged
+git rm -q --cached doc/vendored && git reset -q && rm .claude/skills/README.md
+# a skill only Claude Code sees: check.py says move, stubs.py does not overwrite a real one
+mkdir -p .claude/skills/claude-only && printf -- '---\nname: claude-only\ndescription: x\n---\n\nReal body.\n' > .claude/skills/claude-only/SKILL.md
+{ python3 backlog/tools/check.py 2>&1 || true; } > "$W/out.txt"; grep -q 'claude-only/SKILL.md: a skill only Claude Code sees: move it' "$W/out.txt"
+rm -r .claude/skills/claude-only
+# mcp.py keeps the project's own allow entries, adds nothing twice; Codex root keys stay root keys
+python3 - <<'EOF'
+import json; p = ".claude/settings.json"; d = json.load(open(p))
+d["permissions"]["allow"] += ["Bash(ls:*)", "mcp__llmwiki__wiki_write_page"]; open(p, "w").write(json.dumps(d))
+EOF
+python3 .agents/tools/mcp.py >/dev/null && python3 .agents/tools/mcp.py >/dev/null
+python3 - <<'EOF'
+import json; a = json.load(open(".claude/settings.json"))["permissions"]["allow"]
+assert "Bash(ls:*)" in a and "mcp__llmwiki__wiki_write_page" in a and a.count("mcp__llmwiki__wiki_read_page") == 1, a
+EOF
+printf '\n[profiles.x]\nmodel = "m"\n' >> .codex/config.toml && python3 .agents/tools/mcp.py >/dev/null
+echo 'approval_policy = "never"' >> .codex/config.toml
+python3 - <<'EOF'
+import tomllib; d = tomllib.load(open(".codex/config.toml", "rb"))
+assert d["mcp_servers"]["llmwiki"]["command"] == "llmwiki-mcp" and d["profiles"]["x"]["model"] == "m", d
+EOF
+python3 .agents/tools/mcp.py --check
+# symlink mode survives a copier update from v0.5.0 (the update wrote stubs through the links)
+Y=$(mktemp -d); trap 'rm -rf "$DST" "$U" "$V" "$N" "$W" "$Y"' EXIT
+cd "$Y"; git init -q -b main; git config user.email test@example.invalid; git config user.name test
+copier copy --trust --defaults --vcs-ref v0.5.0 --data project_name=demo --data claude_skill_links=symlink "$SRC" . >/dev/null
+python3 .agents/tools/mcp.py >/dev/null && python3 backlog/tools/stubs.py >/dev/null
+git add -A && git commit -qm v050 --no-verify
+copier update --trust --defaults --vcs-ref HEAD >/dev/null
+test "$(python3 -c "import sys; sys.path.insert(0, 'backlog/tools'); import backlog_files as bf; print('stub' if bf.is_stub(open('.agents/skills/copier-agent-workflow-close-session/SKILL.md').read()) else 'real')")" = real
+test -L .claude/skills/copier-agent-workflow-close-session
 echo "template test: OK"

@@ -8,8 +8,9 @@
 
 A page "names" a path when it writes it in backticks and the path is (or was) tracked. A
 named file covers itself; a named folder covers the files directly in it, not its subfolders.
-The working method's own files (backlog/, .agents/, .claude/, .wiki/, AGENTS.workflow.md,
-.copier-answers.yml) never trigger the staged warning. Summaries map to their doc through
+The working method's own and generated files (backlog/, .agents/, .claude/, .wiki/, .githooks/,
+.codex/, .cursor/, .mcp.json, AGENTS.workflow.md, .copier-answers.yml) never trigger the
+staged warning. Summaries map to their doc through
 `source_path: ../<doc>`. Runs in its own copy's root (.wiki/tools/../..), from any directory.
 """
 import os
@@ -21,7 +22,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 WIKI = ".wiki/wiki"
 PAGE_DIRS = ("entities", "concepts", "sources", "queries")
 TICKED = re.compile(r"`([^`\s]+/[^`\s]*)`")
-METHOD = ("backlog/", ".agents/", ".claude/", ".wiki/", "AGENTS.workflow.md", ".copier-answers.yml")
+METHOD = ("backlog/", ".agents/", ".claude/", ".wiki/", ".githooks/", ".codex/", ".cursor/", ".mcp.json",
+          "AGENTS.workflow.md", ".copier-answers.yml")
 
 
 def git(*args):
