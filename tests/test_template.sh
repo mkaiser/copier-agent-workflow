@@ -128,6 +128,11 @@ python3 .agents/tools/mcp.py --check
 python3 backlog/tools/summary.py && python3 backlog/tools/check.py
 test -f .devcontainer/Dockerfile
 grep -q '"waitFor": "postStartCommand"' .devcontainer/devcontainer.json && grep -q 'openai.chatgpt' .devcontainer/devcontainer.json && grep -q '/.codex,target=/home/user/.codex' .devcontainer/devcontainer.json
+# v0.5.2: initializeCommand holds no double quote (cmd.exe gets them as \"); init-host.sh creates the homes
+! grep '"initializeCommand"' .devcontainer/devcontainer.json | sed 's/^ *"initializeCommand": "//; s/",$//' | grep -q '"'
+FH=$(mktemp -d)/"fake home"; HOME=$FH sh .agents/tools/init-host.sh >/dev/null
+test -d "$FH/.claude" && test -d "$FH/.codex" && test -d "$FH/.cursor"
+test -z "$(HOME=$FH sh .agents/tools/init-host.sh)"; rm -rf "$(dirname "$FH")"
 echo '// edited by the project' >> .devcontainer/devcontainer.json
 git add -A && git commit -qm v5 --no-verify
 copier copy --trust --defaults --overwrite --vcs-ref HEAD --data project_name=demo \

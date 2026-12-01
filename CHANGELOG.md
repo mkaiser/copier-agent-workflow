@@ -3,6 +3,21 @@
 Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-method-update).
 
+## v0.5.2
+
+- Devcontainer skeleton: `initializeCommand` runs `.agents/tools/init-host.ps1` (Windows,
+  `powershell`) or else `.agents/tools/init-host.sh`; both create every
+  `source=${localEnv:HOME}${localEnv:USERPROFILE}/...` folder of `mounts`. The former
+  `mkdir "..." || cd .` never worked on Windows: the devcontainer CLI passes the string to
+  `cmd.exe /c` with `"` escaped as `\"`, every mkdir failed ("syntax incorrect"), `|| cd .` hid
+  it, and a start without an existing agent home failed on the missing bind source.
+- README: the assisted devcontainer setup leads the feature list; the pre-commit item is gone.
+
+Manual:
+- Skeleton or a devcontainer of the project's own (never overwritten): replace
+  `initializeCommand` with
+  `"powershell -NoProfile -ExecutionPolicy Bypass -File .agents/tools/init-host.ps1 || sh .agents/tools/init-host.sh"`.
+
 ## v0.5.1
 
 - `mcp.py`: values from the environment are written `${env:NAME}` in `.agents/mcp.json` and

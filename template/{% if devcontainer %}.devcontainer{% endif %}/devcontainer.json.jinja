@@ -9,9 +9,10 @@
     "remoteUser": "user",
 
     // Runs on the HOST before the container is created: creates the bind-mount sources (a missing
-    // source stops the start). ${localEnv:HOME}${localEnv:USERPROFILE}: Windows sets only
-    // USERPROFILE, Linux/macOS only HOME. Works in cmd.exe and sh; "|| cd ." makes the exit code 0.
-    "initializeCommand": "mkdir{% for a in agents %} \"${localEnv:HOME}${localEnv:USERPROFILE}/{{ homes[a] }}\"{% endfor %} || cd .",
+    // source stops the start), read from "mounts" below. ${localEnv:HOME}${localEnv:USERPROFILE}:
+    // Windows sets only USERPROFILE, Linux/macOS only HOME. Windows runs init-host.ps1, Linux/macOS
+    // (no powershell) init-host.sh. No double quotes in this string: cmd.exe gets them as \".
+    "initializeCommand": "powershell -NoProfile -ExecutionPolicy Bypass -File .agents/tools/init-host.ps1 || sh .agents/tools/init-host.sh",
 
     "mounts": [
 {%- for a in agents %}

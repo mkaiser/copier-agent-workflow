@@ -3,6 +3,11 @@
 A working method for coding agents (Claude Code, Codex, Cursor), as a
 [copier](https://copier.readthedocs.io) template:
 
+- **Assisted devcontainer setup**: answer `devcontainer=true` and *Reopen in Container* gives
+  a ready agent workspace. The agents' homes (logins, settings, memory) are mounted from the
+  host, and on every start `.agents/tools/setup.sh` installs the agent CLIs, Backlog.md and
+  llmwiki, then wires each agent's skills and MCP servers. Without a container, the same
+  script sets up the machine. Details: [Devcontainer and toolchain](#devcontainer-and-toolchain).
 - **AGENTS.workflow.md**: portable rules (style, git in a shared worktree, docs, verifying),
   never edited in a project: a change goes upstream.
 - **backlog/**: a [Backlog.md](https://github.com/MrLesk/Backlog.md) backlog with its own
@@ -13,10 +18,8 @@ A working method for coding agents (Claude Code, Codex, Cursor), as a
 - **Skills** (Agent Skills format in `.agents/skills/`, entries for Claude Code in
   `.claude/skills/`): backlog housekeeping, closing a session, recurring code and doc reviews,
   memory sweep, tooling updates, wiki cleanup, porting a project, updating the method.
-- **.agents/tools/**: `setup.sh` installs the agent toolchain and wires it; `mcp.py` renders
-  every agent's MCP file from one list, `.agents/mcp.json`. Optional devcontainer skeleton
-  that calls `setup.sh`.
-- **.githooks/pre-commit**: renders `backlog/SUMMARY.md` into each commit and runs the checks.
+- **One MCP list**: `.agents/mcp.json`; `.agents/tools/mcp.py` renders every agent's MCP
+  file from it.
 
 Per project you answer (copier.yml): `project_name` (required), topic, actor and
 cross-cutting labels, the docs folder, the gate command, the agents in use, a devcontainer
@@ -89,8 +92,9 @@ yourself first. Run it in one of three ways:
      (`~/.claude`, `~/.codex`, `~/.cursor`), so logins, settings and memory
      survive a rebuild. With claude-code, `CLAUDE_CONFIG_DIR` points into the mount, so
      `.claude.json` (onboarding, project trust, user MCP servers) survives too.
-     `initializeCommand` creates the folders on the host first; a missing source stops the
-     start. The path is `${localEnv:HOME}${localEnv:USERPROFILE}`: Windows sets only
+     `initializeCommand` creates the folders on the host first (`.agents/tools/init-host.ps1`
+     on Windows, `init-host.sh` elsewhere, both reading the `source=` entries of `mounts`); a
+     missing source stops the start. The path is `${localEnv:HOME}${localEnv:USERPROFILE}`: Windows sets only
      `USERPROFILE`, Linux and macOS only `HOME`. The host's agent settings (hooks with host
      paths, too) apply in the container.
    - **Extensions:** the agents' VS Code extensions and the Backlog.md board.
@@ -109,8 +113,8 @@ yourself first. Run it in one of three ways:
    `devcontainer=false` (one file can have only one owner; `devcontainer.json` has no include).
    - Call `bash .agents/tools/setup.sh` from `postCreateCommand` and `postStartCommand`, or
      from the layer's own setup script before its own steps.
-   - Mount the agent homes (and set `CLAUDE_CONFIG_DIR`), and set
-     `"waitFor": "postStartCommand"`, as in 1.
+   - Mount the agent homes (and set `CLAUDE_CONFIG_DIR`), create their sources with the
+     skeleton's `initializeCommand`, and set `"waitFor": "postStartCommand"`, as in 1.
    - The image: the prerequisites above, `~/.local/bin` on PATH.
 3. **No container:** run `bash .agents/tools/setup.sh` on the machine (the prerequisites
    above, `~/.local/bin` on PATH). Run it again after every `copier update`.
@@ -135,6 +139,9 @@ Pitfalls:
   `.gitattributes` (LF) so a Windows checkout cannot give them CRLF.
 - A Windows shell that also sets `HOME` (Git Bash/MSYS) and starts VS Code breaks the mount
   path: start VS Code from the Start menu or `cmd`.
+- No double quote in `initializeCommand`: the devcontainer CLI hands it to `cmd.exe /c` with
+  `"` escaped as `\"`, which cmd keeps, so a quoted path fails on Windows ("syntax ...
+  incorrect"). Typed into cmd by hand the same string works, so test with `cmd /c "..."`.
 
 ## Prompts
 
