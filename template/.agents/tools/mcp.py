@@ -86,8 +86,14 @@ def servers_for(source, agent):
     return out
 
 
-def dump(obj):
-    return json.dumps(obj, indent=2, ensure_ascii=False) + "\n"
+def dump(obj, indent=2):
+    return json.dumps(obj, indent=indent, ensure_ascii=False) + "\n"
+
+
+def indent_of(text):
+    """the indent of a JSON file's first key, so a rewrite keeps the file's style (2 if none)"""
+    m = re.match(r"\{[ \t]*\r?\n([ \t]+)\S", text or "")
+    return m.group(1) if m else 2
 
 
 def toml_value(v):
@@ -167,7 +173,7 @@ def with_block(old, block):
 def claude_settings(old_text, source):
     """.claude/settings.json with the source's read-only tools added to permissions.allow.
     Only adds: entries already there (the project's own, or of a tool no longer read-only)
-    stay; remove those by hand."""
+    stay; remove those by hand. Keeps the file's indent."""
     data = json.loads(old_text) if old_text and old_text.strip() else {}
     allow = list(data.get("permissions", {}).get("allow", []))
     for name, s in source.get("mcpServers", {}).items():
@@ -175,7 +181,7 @@ def claude_settings(old_text, source):
             allow += [e for e in (f"mcp__{name}__{t}" for t in s.get("readOnlyTools", [])) if e not in allow]
     if allow or "allow" in data.get("permissions", {}):
         data.setdefault("permissions", {})["allow"] = allow
-    return dump(data)
+    return dump(data, indent_of(old_text))
 
 
 

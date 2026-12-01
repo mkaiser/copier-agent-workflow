@@ -14,3 +14,10 @@ grep -v '^[[:space:]]*//' .devcontainer/devcontainer.json \
         mkdir -p "$home$d"
         echo "init-host: created $home$d"
     done
+# a ${localEnv:...} source in another form gets no folder here, and a missing one stops the start
+grep -v '^[[:space:]]*//' .devcontainer/devcontainer.json \
+    | grep -o 'source=[$]{localEnv:[^,"]*' \
+    | grep -v "^$prefix/" \
+    | while IFS= read -r s; do
+        echo "init-host: WARNING: $s is not created (only source=\${localEnv:HOME}\${localEnv:USERPROFILE}/... is)" >&2
+    done

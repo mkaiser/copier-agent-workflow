@@ -65,10 +65,9 @@ what each version needs by hand.
 ## Devcontainer and toolchain
 
 `.agents/tools/setup.sh` installs and wires the agent toolchain:
-- copier and Backlog.md at their newest release, looked up on every run (offline: the installed
-  one stays);
-- uv, gh, llmwiki (`llmwiki-mcp`) and the CLIs of the agents in `agents`, installed once at
-  their newest release (update: skill copier-agent-workflow-tool-updates);
+- uv, gh, copier, Backlog.md, llmwiki (`llmwiki-mcp`) and the CLIs of the agents in `agents`,
+  each at its newest release, looked up on every run (offline: the installed one stays); a
+  warning when `~/.local/bin` is not on the caller's PATH or another copy shadows a tool;
 - `core.hooksPath .githooks` (not in a copy vendored into another repo), the skill entries
   (`backlog/tools/stubs.py`), every agent's MCP file (`.agents/tools/mcp.py`).
 

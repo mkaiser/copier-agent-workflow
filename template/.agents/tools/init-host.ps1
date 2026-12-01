@@ -9,6 +9,12 @@ $userHome = "$env:HOME$env:USERPROFILE"   # same concatenation as the mounts
 $re = 'source=\$\{localEnv:HOME\}\$\{localEnv:USERPROFILE\}(/[^,"]*)'
 foreach ($line in Get-Content -LiteralPath '.devcontainer/devcontainer.json') {
     if ($line -match '^\s*//') { continue }
+    # a ${localEnv:...} source in another form gets no folder here, and a missing one stops the start
+    foreach ($m in [regex]::Matches($line, 'source=\$\{localEnv:[^,"]*')) {
+        if ($m.Value -notmatch "^$re") {
+            Write-Warning "init-host: $($m.Value) is not created (only source=`${localEnv:HOME}`${localEnv:USERPROFILE}/... is)"
+        }
+    }
     foreach ($m in [regex]::Matches($line, $re)) {
         $dir = $userHome + $m.Groups[1].Value
         if (-not (Test-Path -LiteralPath $dir -PathType Container)) {

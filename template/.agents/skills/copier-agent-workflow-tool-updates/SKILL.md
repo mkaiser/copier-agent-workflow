@@ -9,12 +9,9 @@ The method pins none of its tools (`.agents/tools/setup.sh`); a project's own pi
 its install script or dependency bot. This checks what a new release means.
 
 1. Enumerate the tools from where they are installed and adapted, never from a list here:
-   - what setup.sh moves to the newest release on every run (copier, Backlog.md): read what
-     changed since the last review (the version the last run of this skill noted);
-   - the tools setup.sh installs once at their newest release (gh, llmwiki, the agent CLIs):
-     they do not move by themselves. Update with their own updater (`gh` release, `claude
-     update`, `npm i -g @openai/codex`); llmwiki: `rm -rf ~/.local/share/llmwiki`, then
-     `bash .agents/tools/setup.sh` builds the newest `v*` tag;
+   - what `.agents/tools/setup.sh` installs (its `ensure_*` functions): each moves to its
+     newest release on every run; read what changed since the last review (the version the
+     last run of this skill noted);
    - anthropics/claude-code#31005: once Claude Code reads `.agents/skills/`, the
      `.claude/skills/` entries go (ONE-SHOT in `backlog/tools/stubs.py`, upstream);
    - editor extensions in the devcontainer config;

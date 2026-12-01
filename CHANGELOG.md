@@ -3,6 +3,23 @@
 Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-method-update).
 
+## v0.5.4
+
+- `setup.sh`: every tool at its newest release on every run, not only copier and Backlog.md:
+  uv and gh (GitHub's latest release), llmwiki (newest `v*` tag, rebuilt beside the old build),
+  claude (`claude update`), codex (npm); offline, the installed one stays. A warning when
+  `~/.local/bin` is not on the caller's PATH or another copy shadows a tool it installed (an
+  older install script's `/usr/local/bin` links, a devcontainer without the PATH).
+- `mcp.py` keeps the indent of `.claude/settings.json` (it rewrote a 4-space file with 2).
+- `init-host.ps1` / `init-host.sh` warn on a `source=${localEnv:...}` mount in another form
+  than `${localEnv:HOME}${localEnv:USERPROFILE}/...`: they create no folder for it.
+- copier-agent-workflow-method-update: what to do when the fast-forward fails (another session
+  committed during the update); `wiki_lint` only after the fast-forward (the MCP server reads
+  the shared tree).
+
+Manual:
+- `bash .agents/tools/setup.sh`; fix what its `[path]` warnings name.
+
 ## v0.5.3
 
 - `setup.sh` pins nothing: copier and Backlog.md are installed at their newest release, looked

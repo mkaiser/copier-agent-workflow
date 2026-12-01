@@ -23,4 +23,10 @@ and copier refuses a dirty tree, so the update runs in a temporary worktree.
    there, not with `--data`.
 6. Commit there ("Method <old> -> <tag>: …"), then in the shared worktree:
    `git merge --ff-only <sha>`; `git worktree remove "$W"`. Push only when asked.
-7. Report: version change, manual steps done, conflicts and how they were resolved.
+   The fast-forward fails when another session committed meanwhile: a fresh worktree at the
+   new HEAD, `git cherry-pick --no-commit <sha>` (a conflict in `backlog/SUMMARY.md`: take
+   either side), `python3 backlog/tools/summary.py`, the backlog check, commit with the same
+   message, fast-forward that, remove both worktrees.
+7. `wiki_lint` after the fast-forward: the llmwiki MCP server reads the shared tree's `.wiki/`,
+   never the worktree's (in the worktree: `python3 .wiki/tools/check.py`).
+8. Report: version change, manual steps done, conflicts and how they were resolved.

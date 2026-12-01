@@ -115,6 +115,7 @@ test -f backlog/recurring/README.md
 grep -q '"recurring"' backlog/config.yml
 bash -n .agents/tools/setup.sh && bash -n .githooks/pre-commit && bash -n .agents/tools/precommit.sh
 grep -qx 'bash .agents/tools/precommit.sh' .githooks/pre-commit
+grep -q '^check_path$' .agents/tools/setup.sh
 ! grep -nE '_VERSION=|two weeks' .agents/tools/setup.sh
 grep -q '^AGENTS="claude-code codex cursor"' .agents/tools/setup.sh
 backlog task create "Weekly review" -m Recurring -l infra,agent --due-date 2030-01-01 -d "Run it." --plain >/dev/null
@@ -134,7 +135,12 @@ grep -q '"waitFor": "postStartCommand"' .devcontainer/devcontainer.json && grep 
 ! grep '"initializeCommand"' .devcontainer/devcontainer.json | sed 's/^ *"initializeCommand": "//; s/",$//' | grep -q '"'
 FH=$(mktemp -d)/"fake home"; HOME=$FH sh .agents/tools/init-host.sh >/dev/null
 test -d "$FH/.claude" && test -d "$FH/.codex" && test -d "$FH/.cursor"
-test -z "$(HOME=$FH sh .agents/tools/init-host.sh)"; rm -rf "$(dirname "$FH")"
+test -z "$(HOME=$FH sh .agents/tools/init-host.sh)"
+# v0.5.4: a ${localEnv:...} source in another form is named, not silently skipped
+cp .devcontainer/devcontainer.json "$FH/dc.json"
+sed -i 's#"mounts": \[#&\n        "source=${localEnv:USERPROFILE}\\\\.other,target=/x,type=bind",#' .devcontainer/devcontainer.json
+HOME=$FH sh .agents/tools/init-host.sh 2>&1 >/dev/null | grep -q 'WARNING: source=${localEnv:USERPROFILE}.*is not created'
+cp "$FH/dc.json" .devcontainer/devcontainer.json; rm -rf "$(dirname "$FH")"
 echo '// edited by the project' >> .devcontainer/devcontainer.json
 git add -A && git commit -qm v5 --no-verify
 copier copy --trust --defaults --overwrite --vcs-ref HEAD --data project_name=demo \
@@ -167,6 +173,9 @@ import json; p = ".claude/settings.json"; d = json.load(open(p))
 d["permissions"]["allow"] += ["Bash(ls:*)", "mcp__llmwiki__wiki_write_page"]; open(p, "w").write(json.dumps(d))
 EOF
 python3 .agents/tools/mcp.py >/dev/null && python3 .agents/tools/mcp.py >/dev/null
+# v0.5.4: a rewrite keeps the file's indent
+python3 -c 'import json; p = ".claude/settings.json"; d = json.load(open(p)); open(p, "w").write(json.dumps(d, indent=4) + "\n")'
+python3 .agents/tools/mcp.py --check && grep -q '^    "permissions"' .claude/settings.json
 python3 - <<'EOF'
 import json; a = json.load(open(".claude/settings.json"))["permissions"]["allow"]
 assert "Bash(ls:*)" in a and "mcp__llmwiki__wiki_write_page" in a and a.count("mcp__llmwiki__wiki_read_page") == 1, a

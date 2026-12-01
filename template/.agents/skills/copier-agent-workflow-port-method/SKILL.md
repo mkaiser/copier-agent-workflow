@@ -13,9 +13,9 @@ step:
    git rules, code rules, where docs live, where knowledge goes). Move rules from an older
    CLAUDE.md/AGENTS.md in; delete what AGENTS.workflow.md already says; merge back the
    project specifics of any skill copier overwrote. Keep it short and itemized.
-2. **Tools**: `.agents/tools/setup.sh` (upstream-owned) installs uv, gh, copier and
-   Backlog.md (newest release, every run), llmwiki (newest `v*` tag, built, `llmwiki-mcp` on PATH), the CLIs of
-   the chosen `agents`, sets `core.hooksPath .githooks`, writes the skill entries
+2. **Tools**: `.agents/tools/setup.sh` (upstream-owned) installs uv, gh, copier, Backlog.md,
+   llmwiki (built, `llmwiki-mcp` on PATH) and the CLIs of the chosen `agents`, each at its
+   newest release on every run; it sets `core.hooksPath .githooks`, writes the skill entries
    (`stubs.py`) and the agents' MCP files (`mcp.py`). Call it from the project's install
    script, or from the devcontainer (`devcontainer` answer: a skeleton calls it post-create
    and post-start); never copy its functions. Needs Linux or WSL, bash, Node.js 22+, Python 3, git, curl; a global
