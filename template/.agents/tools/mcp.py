@@ -7,6 +7,14 @@ only this script reads:
   readOnlyTools  tools of the server that read only: allowed without asking (Claude Code
                  permissions.allow in .claude/settings.json)
   agents         limit the server to these agents (default: all)
+A value from the environment is written `${env:NAME}` in the source (never a secret itself);
+each agent gets its own form:
+  claude-code  `${NAME}` (Claude Code expands it in command, args, env, url, headers)
+  cursor       `${env:NAME}` as written (Cursor's config interpolation)
+  codex        no interpolation: an `Authorization` header `Bearer ${env:NAME}` becomes
+               `bearer_token_env_var`, a header that is exactly `${env:NAME}` becomes
+               `env_http_headers`, an `env` entry `NAME = "${env:NAME}"` becomes `env_vars`
+               (forwarded); anything else with `${env:…}` is an error, not a wrong file
 Per agent of the copier answer `agents` (.copier-answers.yml):
   claude-code  .mcp.json, and permissions.allow entries mcp__<server>__<tool> for the
                `readOnlyTools` (added only; nothing else in .claude/settings.json changes)
@@ -26,6 +34,32 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SOURCE = ".agents/mcp.json"
 META = ("readOnlyTools", "agents")
+ENV = re.compile(r"\$\{env:([A-Za-z_][A-Za-z0-9_]*)\}")
+BARE = re.compile(r"\$\{(?!env:)[A-Za-z_]")
+
+
+class SourceError(Exception):
+    """a source entry an agent's file cannot express"""
+
+
+def deep(v, fn):
+    """apply fn to every string inside v"""
+    if isinstance(v, str):
+        return fn(v)
+    if isinstance(v, list):
+        return [deep(x, fn) for x in v]
+    if isinstance(v, dict):
+        return {k: deep(x, fn) for k, x in v.items()}
+    return v
+
+
+def validate(source):
+    for name, s in source.get("mcpServers", {}).items():
+        def bare(text):
+            if BARE.search(text):
+                raise SourceError(f"{name}: {text!r}: write environment values as ${{env:NAME}}")
+            return text
+        deep({k: v for k, v in s.items() if k not in META}, bare)
 BEGIN, END = "# BEGIN copier-agent-workflow mcp (.agents/tools/mcp.py)", "# END copier-agent-workflow mcp"
 
 
@@ -68,15 +102,57 @@ def toml_value(v):
     return json.dumps(str(v), ensure_ascii=False)
 
 
+def codex_server(name, s):
+    """one server in Codex's keys: ${env:NAME} only where Codex reads a variable by name"""
+    def plain(what, text):
+        if isinstance(text, str) and ENV.search(text):
+            raise SourceError(f"{name}: {what} {text!r}: Codex cannot read an environment variable there")
+        return text
+    out = {}
+    if s.get("command") is not None:
+        out["command"] = plain("command", s["command"])
+    if s.get("args") is not None:
+        out["args"] = [plain("argument", a) for a in s["args"]]
+    env, env_vars = {}, []
+    for k, v in (s.get("env") or {}).items():
+        m = ENV.fullmatch(v) if isinstance(v, str) else None
+        if m and m.group(1) == k:
+            env_vars.append(k)
+        elif m:
+            raise SourceError(f"{name}: env {k} = {v!r}: Codex forwards a variable only under its own name"
+                              f" (write {k} = \"${{env:{k}}}\")")
+        else:
+            env[k] = plain(f"env {k}", v)
+    if env:
+        out["env"] = env
+    if env_vars:
+        out["env_vars"] = env_vars
+    if s.get("url") is not None:
+        out["url"] = plain("url", s["url"])
+    static, from_env = {}, {}
+    for h, v in (s.get("headers") or {}).items():
+        bearer = re.fullmatch(r"Bearer \$\{env:([A-Za-z_][A-Za-z0-9_]*)\}", v) if isinstance(v, str) else None
+        whole = ENV.fullmatch(v) if isinstance(v, str) else None
+        if bearer and h.lower() == "authorization":
+            out["bearer_token_env_var"] = bearer.group(1)
+        elif whole:
+            from_env[h] = whole.group(1)
+        else:
+            static[h] = plain(f"header {h}", v)
+    if static:
+        out["http_headers"] = static
+    if from_env:
+        out["env_http_headers"] = from_env
+    return out
+
+
 def codex_block(servers):
     """dotted keys (no table header), so the block can stand at the top of config.toml and
     root keys written after it stay root keys"""
     lines = [BEGIN]
     for name, s in servers.items():
-        for key in ("command", "args", "env", "url", "headers"):
-            if s.get(key) is not None:
-                lines.append(f"mcp_servers.{json.dumps(name)}.{'http_headers' if key == 'headers' else key}"
-                             f" = {toml_value(s[key])}")
+        for key, value in codex_server(name, s).items():
+            lines.append(f"mcp_servers.{json.dumps(name)}.{key} = {toml_value(value)}")
     lines.append(END)
     return "\n".join(lines) + "\n"
 
@@ -115,7 +191,8 @@ def renders(source):
     """{path: new text} of the project files"""
     out, chosen = {}, agents()
     if "claude-code" in chosen:
-        out[".mcp.json"] = dump({"mcpServers": servers_for(source, "claude-code")})
+        claude = deep(servers_for(source, "claude-code"), lambda t: ENV.sub(r"${\1}", t))
+        out[".mcp.json"] = dump({"mcpServers": claude})
         out[".claude/settings.json"] = claude_settings(read(".claude/settings.json"), source)
     if "cursor" in chosen:
         out[".cursor/mcp.json"] = dump({"mcpServers": servers_for(source, "cursor")})
@@ -131,8 +208,14 @@ def main(argv):
         print(f"mcp.py: no {SOURCE}, nothing to render", file=sys.stderr)
         return 0
     source = json.loads(read(SOURCE))
+    try:
+        validate(source)
+        rendered = renders(source)
+    except SourceError as e:
+        print(f"mcp.py: {SOURCE}: {e}", file=sys.stderr)
+        return 1
     stale = []
-    for path, text in renders(source).items():
+    for path, text in rendered.items():
         if read(path) == text:
             continue
         if "--check" in argv:

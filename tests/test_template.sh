@@ -127,7 +127,7 @@ grep -q 'mcp__llmwiki__wiki_read_page' .claude/settings.json
 python3 .agents/tools/mcp.py --check
 python3 backlog/tools/summary.py && python3 backlog/tools/check.py
 test -f .devcontainer/Dockerfile
-grep -q 'openai.chatgpt' .devcontainer/devcontainer.json && grep -q '/.codex,target=/home/user/.codex' .devcontainer/devcontainer.json
+grep -q '"waitFor": "postStartCommand"' .devcontainer/devcontainer.json && grep -q 'openai.chatgpt' .devcontainer/devcontainer.json && grep -q '/.codex,target=/home/user/.codex' .devcontainer/devcontainer.json
 echo '// edited by the project' >> .devcontainer/devcontainer.json
 git add -A && git commit -qm v5 --no-verify
 copier copy --trust --defaults --overwrite --vcs-ref HEAD --data project_name=demo \
@@ -171,6 +171,28 @@ import tomllib; d = tomllib.load(open(".codex/config.toml", "rb"))
 assert d["mcp_servers"]["llmwiki"]["command"] == "llmwiki-mcp" and d["profiles"]["x"]["model"] == "m", d
 EOF
 python3 .agents/tools/mcp.py --check
+# ${env:NAME} per agent: Claude ${NAME}, Cursor as written, Codex by variable name; else an error
+cp .agents/mcp.json "$W/mcp.json.bak"
+cat > .agents/mcp.json <<'EOF'
+{"mcpServers": {
+ "web": {"type": "http", "url": "https://x/mcp", "headers": {"Authorization": "Bearer ${env:TOK}", "X-Key": "${env:KEY}", "X-Static": "v"}},
+ "tool": {"type": "stdio", "command": "s", "env": {"API_KEY": "${env:API_KEY}", "MODE": "x"}}}}
+EOF
+python3 .agents/tools/mcp.py >/dev/null
+python3 - <<'EOF'
+import json, tomllib
+c = json.load(open(".mcp.json"))["mcpServers"]; u = json.load(open(".cursor/mcp.json"))["mcpServers"]
+x = tomllib.load(open(".codex/config.toml", "rb"))["mcp_servers"]
+assert c["web"]["headers"]["Authorization"] == "Bearer ${TOK}" and c["tool"]["env"]["API_KEY"] == "${API_KEY}", c
+assert u["web"]["headers"]["X-Key"] == "${env:KEY}", u
+assert x["web"]["bearer_token_env_var"] == "TOK" and x["web"]["env_http_headers"] == {"X-Key": "KEY"}, x
+assert x["web"]["http_headers"] == {"X-Static": "v"} and x["tool"]["env_vars"] == ["API_KEY"] and x["tool"]["env"] == {"MODE": "x"}, x
+EOF
+sed -i 's/"X-Static": "v"/"X-Static": "pre-${env:KEY}"/' .agents/mcp.json
+{ python3 .agents/tools/mcp.py 2>&1 || true; } | grep -q "Codex cannot read an environment variable there"
+sed -i 's/pre-\${env:KEY}/v/; s/"MODE": "x"/"MODE": "${MODE}"/' .agents/mcp.json
+{ python3 .agents/tools/mcp.py 2>&1 || true; } | grep -q 'write environment values as'
+cp "$W/mcp.json.bak" .agents/mcp.json && python3 .agents/tools/mcp.py >/dev/null
 # symlink mode survives a copier update from v0.5.0 (the update wrote stubs through the links)
 Y=$(mktemp -d); trap 'rm -rf "$DST" "$U" "$V" "$N" "$W" "$Y"' EXIT
 cd "$Y"; git init -q -b main; git config user.email test@example.invalid; git config user.name test

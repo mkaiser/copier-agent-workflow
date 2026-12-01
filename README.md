@@ -96,6 +96,9 @@ yourself first. Run it in one of three ways:
    - **Extensions:** the agents' VS Code extensions and the Backlog.md board.
    - **Start:** `postCreateCommand` and `postStartCommand` both run
      `bash .agents/tools/setup.sh`; after the first start it only checks and rewrites.
+     `"waitFor": "postStartCommand"` makes VS Code connect only after that: an agent started
+     earlier would find no binary for its MCP servers. A normal start waits seconds; the first
+     one after a rebuild minutes, because the toolchain is installed again.
    - **Adapt it in the project:**
      - apt packages in the Dockerfile;
      - more mounts in `mounts`: a read-only secrets folder, or
@@ -106,7 +109,8 @@ yourself first. Run it in one of three ways:
    `devcontainer=false` (one file can have only one owner; `devcontainer.json` has no include).
    - Call `bash .agents/tools/setup.sh` from `postCreateCommand` and `postStartCommand`, or
      from the layer's own setup script before its own steps.
-   - Mount the agent homes (and set `CLAUDE_CONFIG_DIR`) as in 1.
+   - Mount the agent homes (and set `CLAUDE_CONFIG_DIR`), and set
+     `"waitFor": "postStartCommand"`, as in 1.
    - The image: the prerequisites above, `~/.local/bin` on PATH.
 3. **No container:** run `bash .agents/tools/setup.sh` on the machine (the prerequisites
    above, `~/.local/bin` on PATH). Run it again after every `copier update`.
@@ -117,6 +121,11 @@ Dockerfile are the project's, and need a rebuild.
 
 Pitfalls:
 - MCP servers go into `.agents/mcp.json`, never into `.mcp.json` or the other rendered files.
+  A secret is never written there: `${env:NAME}` takes it from the environment, and `mcp.py`
+  writes each agent's form (Claude `${NAME}`, Cursor `${env:NAME}`, Codex
+  `bearer_token_env_var` / `env_http_headers` / `env_vars`). Codex has no interpolation, so
+  `${env:NAME}` elsewhere (inside a longer header, an argument, the url) stops `mcp.py` with an
+  error. Some Cursor versions do not resolve `${env:…}` in the headers of remote servers.
   Commit the rendered project files (`.mcp.json`, `.claude/settings.json`, `.cursor/mcp.json`,
   `.codex/config.toml`): the pre-commit hook compares them with the source. `mcp.py` only
   adds the read-only tools to Claude's `permissions.allow`; it never removes an entry.

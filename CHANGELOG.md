@@ -3,6 +3,23 @@
 Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-method-update).
 
+## v0.5.1
+
+- `mcp.py`: values from the environment are written `${env:NAME}` in `.agents/mcp.json` and
+  rendered per agent: Claude Code `${NAME}`, Cursor `${env:NAME}`, Codex
+  `bearer_token_env_var` (an `Authorization: Bearer ${env:NAME}` header), `env_http_headers`
+  (a header that is exactly `${env:NAME}`), `env_vars` (an `env` entry `NAME = "${env:NAME}"`).
+  Before, headers and env went to every agent verbatim, so Codex and Cursor sent the literal
+  text. A form an agent cannot express, or a bare `${NAME}` in the source, is an error.
+- Devcontainer skeleton: `"waitFor": "postStartCommand"`, so VS Code and the agents start
+  after `setup.sh` (an agent started earlier found no MCP binaries after a rebuild).
+
+Manual:
+- `.agents/mcp.json`: write environment references as `${env:NAME}` (a bare `${NAME}` is an
+  error now); then `python3 .agents/tools/mcp.py` and commit the rendered files.
+- A devcontainer of the project's own (the skeleton is never overwritten): add
+  `"waitFor": "postStartCommand"`.
+
 ## v0.5.0
 
 - Skills in one home: backlog-housekeeping and close-session move from `backlog/skills/` to

@@ -29,6 +29,10 @@
     "containerEnv": { "CLAUDE_CONFIG_DIR": "/home/user/.claude" },
 {%- endif %}
 
+    // VS Code (and with it the agents' extensions and terminals) connects only after setup.sh ran:
+    // an agent started earlier finds no binary for its MCP servers (they are installed by setup.sh,
+    // not baked into the image). Normal starts wait seconds, the first one after a rebuild minutes.
+    "waitFor": "postStartCommand",
     "postCreateCommand": "bash .agents/tools/setup.sh",
     "postStartCommand": "bash .agents/tools/setup.sh",
 
