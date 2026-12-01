@@ -67,11 +67,15 @@ project and run `backlog/tools/stubs.py` (*Porting*). Tool: [Backlog.md](https:/
 Skills: the backlog's own in `backlog/skills/<name>/SKILL.md` (agents find them through stubs
 in `.agents/skills/` and `.claude/skills/`, written by `tools/stubs.py`); the recurring ones in
 `.agents/skills/<name>/SKILL.md`.
-- `backlog-housekeeping`: take in drafts (with the maintainer), close done/decided tasks,
-  report due recurring runs, reorder Next; audit mode for the recurring backlog audit.
-- `close-session`: status logs, knowledge where it is read, housekeeping, gate, commit, report.
-- Recurring (each has a Recurrent task holding its trigger): `review-code`, `doc-round`,
-  `memory-sweep`, `tool-updates`, `wiki-cleanup`.
+- `copier-agent-workflow-backlog-housekeeping`: take in drafts (with the maintainer), close
+  done/decided tasks, report due recurring runs, reorder Next; audit mode for the recurring
+  backlog audit.
+- `copier-agent-workflow-close-session`: status logs, knowledge where it is read, housekeeping,
+  gate, commit, report.
+- Recurring (each has a Recurrent task holding its trigger):
+  `copier-agent-workflow-review-code`, `copier-agent-workflow-doc-round`,
+  `copier-agent-workflow-memory-sweep`, `copier-agent-workflow-tool-updates`,
+  `copier-agent-workflow-wiki-cleanup`.
 
 Tools (`backlog/tools/`, run from the repo root):
 - `next.py [--actor …] [--all]`: what to start next.
@@ -85,8 +89,8 @@ Tools (`backlog/tools/`, run from the repo root):
 ## Drafts (incoming)
 - Only the maintainer creates drafts. An agent's note to a later session is a task or a
   status-log entry.
-- Taken in only when the maintainer asks (skill backlog-housekeeping), with them:
-  `backlog draft promote <id>`. Otherwise left standing and listed in the report.
+- Taken in only when the maintainer asks (skill copier-agent-workflow-backlog-housekeeping),
+  with them: `backlog draft promote <id>`. Otherwise left standing and listed in the report.
 
 ## Committing
 - Stage your task files; precommit renders SUMMARY.md from the staged tasks
@@ -104,7 +108,9 @@ The project's root AGENTS.md names: the gate, the commit procedure, where knowle
    `check_active_branches: false`, `task_prefix: "T"`, `zero_padded_ids: 3`); set
    `statuses`, `labels` and the custom `topic_labels` (the topic subset); add the six
    milestones.
-3. For each recurring skill copied (review-code, doc-round, memory-sweep, tool-updates,
-   wiki-cleanup), create its Recurrent task with a `due_date`; add a backlog audit task.
+3. For each recurring skill copied (copier-agent-workflow-review-code,
+   copier-agent-workflow-doc-round, copier-agent-workflow-memory-sweep,
+   copier-agent-workflow-tool-updates, copier-agent-workflow-wiki-cleanup), create its
+   Recurrent task with a `due_date`; add a backlog audit task.
 4. Wire `tools/check.py` into the gate and `summary.py --staged` + `check.py --staged` into
    precommit; add the host-contract lines to the root AGENTS.md.

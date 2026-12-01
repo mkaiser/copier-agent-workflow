@@ -4,7 +4,7 @@
   check.py --staged   precommit: a staged doc whose source summary is not staged, and a
                       staged file a wiki page names when no .wiki page is staged at all
   check.py            report pages that name a repo path which no longer exists (for the
-                      wiki-cleanup skill)
+                      copier-agent-workflow-wiki-cleanup skill)
 
 A page "names" a path when it writes it in backticks and the path is (or was) tracked.
 Summaries map to their doc through `source_path: ../<doc>`. Run from the repository root.

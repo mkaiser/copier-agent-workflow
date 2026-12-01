@@ -1,8 +1,8 @@
 # Agent workflow rules
 
 Portable, copied verbatim between projects by copier-agent-workflow (version:
-`.copier-answers.yml`). Never edited in a project: a change goes upstream and arrives
-through the skill method-update. The project's AGENTS.md outranks this file.
+`.copier-answers.yml`). Never edited in a project: a change goes upstream and arrives through
+the skill copier-agent-workflow-method-update. The project's AGENTS.md outranks this file.
 
 ## Style
 - Terse; no filler. Say so when the maintainer is wrong. Tools first, results, stop.

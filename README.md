@@ -26,16 +26,17 @@ copier copy --vcs-ref <tag> --defaults --overwrite gh:mkaiser/copier-agent-workf
 
 In a git repository with a clean tree: `--defaults` answers what `--data` leaves open,
 `--overwrite` replaces a file the project already has (each shows in `git diff`, and
-port-method merges its project specifics back), except `AGENTS.md`, `backlog/config.yml`, the
-milestones and `.wiki/AGENTS.md`, which are never overwritten. The AGENTS.md skeleton is
-written to `.agents/AGENTS.skeleton.md` either way.
+copier-agent-workflow-port-method merges its project specifics back), except `AGENTS.md`,
+`backlog/config.yml`, the milestones and `.wiki/AGENTS.md`, which are never overwritten. The
+AGENTS.md skeleton is written to `.agents/AGENTS.skeleton.md` either way.
 
-Then let an agent run the skill **port-method** with you: AGENTS.md, tools (Backlog.md,
-llmwiki, the VS Code extension `ysamlan.vscode-backlog-md`), gate wiring, migrating the existing
-todo list, wiki, recurring tasks.
+Then let an agent run the skill **copier-agent-workflow-port-method** with you: AGENTS.md,
+tools (Backlog.md, llmwiki, the VS Code extension `ysamlan.vscode-backlog-md`), gate wiring,
+migrating the existing todo list, wiki, recurring tasks.
 
-Update later with the skill **method-update** (`copier update` in a temporary worktree,
-because copier refuses a dirty tree). CHANGELOG.md lists what each version needs by hand.
+Update later with the skill **copier-agent-workflow-method-update** (`copier update` in a
+temporary worktree, because copier refuses a dirty tree). CHANGELOG.md lists what each version
+needs by hand.
 
 ## Prompts
 
@@ -60,9 +61,9 @@ Migrate this repository to the working method copier-agent-workflow
    gh:mkaiser/copier-agent-workflow . --data <key>=<value> ...` with the agreed answers.
    An existing AGENTS.md is not overwritten: merge it with `.agents/AGENTS.skeleton.md` in
    step 1 of the next point; a file copier did overwrite shows in `git diff`.
-5. Follow `.agents/skills/port-method/SKILL.md` step by step with me (AGENTS.md, tools, gate
-   and precommit, migrating the existing backlog without dropping anything, wiki, recurring
-   tasks). Commit after each step; push only when I say so.
+5. Follow `.agents/skills/copier-agent-workflow-port-method/SKILL.md` step by step with me
+   (AGENTS.md, tools, gate and precommit, migrating the existing backlog without dropping
+   anything, wiki, recurring tasks). Commit after each step; push only when I say so.
 6. Report what is done, what is left for me, and any decision you had to guess.
 ```
 
@@ -70,7 +71,7 @@ Migrate this repository to the working method copier-agent-workflow
 
 ```text
 Update this repository's working method to the latest copier-agent-workflow release, following
-`.agents/skills/method-update/SKILL.md`.
+`.agents/skills/copier-agent-workflow-method-update/SKILL.md`.
 
 1. Current version: `_commit` in `.copier-answers.yml`. Latest: the newest tag of
    https://github.com/mkaiser/copier-agent-workflow (`git ls-remote --tags`).

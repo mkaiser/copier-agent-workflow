@@ -19,8 +19,12 @@ python3 backlog/tools/check.py
 python3 backlog/tools/check.py --staged
 python3 backlog/tools/next.py
 grep -q '^| \[T-002 (Second task)\].*| Blocked | 1 |' backlog/SUMMARY.md
-test -f AGENTS.workflow.md && ! test -e AGENTS.general.md
+test -f AGENTS.workflow.md && test ! -e AGENTS.general.md
 grep -q '^# Agent instructions (demo)' .agents/AGENTS.skeleton.md
+# Skills carry the template's name; backlog files are LF.
+test -f .claude/skills/copier-agent-workflow-port-method/SKILL.md && test ! -e .agents/skills/port-method
+grep -q '^name: copier-agent-workflow-close-session$' .agents/skills/copier-agent-workflow-close-session/SKILL.md
+test "$(git check-attr eol -- backlog/tasks/x.md | cut -d' ' -f3)" = lf
 # A project's own skill in .agents/skills gets its Claude Code stub.
 mkdir -p .agents/skills/own-skill
 printf -- '---\nname: own-skill\ndescription: A project skill.\n---\n\nBody.\n' > .agents/skills/own-skill/SKILL.md
@@ -43,5 +47,8 @@ copier copy --trust --defaults --vcs-ref v0.1.0 --data project_name=demo "$SRC" 
 echo "# Ours" >> AGENTS.md; git add -A; git commit -qm v1
 copier update --trust --defaults --vcs-ref HEAD >/dev/null
 cmp -s backlog/AGENTS.md "$SRC/template/backlog/AGENTS.md" && tail -1 AGENTS.md | grep -qx '# Ours'
-! test -e AGENTS.general.md
+test ! -e AGENTS.general.md
+# ... and drops the skills under their old names.
+test ! -e .agents/skills/port-method && test ! -e .claude/skills/close-session
+test -f .agents/skills/copier-agent-workflow-method-update/SKILL.md
 echo "template test: OK"

@@ -3,6 +3,25 @@
 Per version: what changed, and what a project must do by hand on `copier update`
 (skill method-update).
 
+## v0.3.0
+
+- Every skill of the template is named `copier-agent-workflow-<name>` (folder and `name:`):
+  `backlog-housekeeping`, `close-session`, `doc-round`, `memory-sweep`, `method-update`,
+  `port-method`, `review-code`, `tool-updates`, `wiki-cleanup`. The prefix tells them apart
+  from a project's own skills and keeps a project skill of the same name from clashing.
+  Doc filenames a skill names (`backlog/docs/review-code.md`, `review-docs.md`) stay.
+- `backlog/.gitattributes`: backlog files are LF, also in repos where Windows tools write CRLF.
+
+Manual:
+- `copier update` removes the old skill folders and writes the new ones; a skill the project
+  changed shows as a conflict: carry the change over to the new folder.
+- `git grep -nE '\b(backlog-housekeeping|close-session|doc-round|memory-sweep|method-update|port-method|review-code|tool-updates|wiki-cleanup)\b'`
+  and rename each reference to a template skill (AGENTS.md, docs, the descriptions of the
+  Recurrent tasks, which name their skill); a project skill of the same name stays.
+- `python3 backlog/tools/stubs.py`, then delete stubs left under the old names
+  (`.agents/skills/<old>/`, `.claude/skills/<old>/`) where copier did not remove them.
+- `git add --renormalize backlog/` once, if the backlog was committed with CRLF.
+
 ## v0.2.1
 
 - AGENTS.workflow.md, *LLM wiki*: how to use llmwiki's MCP server: which tools read (allowed
