@@ -11,6 +11,7 @@ _skip_if_exists:
   - "backlog/milestones/*.md"
   - ".wiki/AGENTS.md"
   - ".agents/mcp.json"
+  - ".githooks/pre-commit"
   - ".devcontainer/devcontainer.json"
   - ".devcontainer/Dockerfile"
 

@@ -14,7 +14,7 @@ step:
    CLAUDE.md/AGENTS.md in; delete what AGENTS.workflow.md already says; merge back the
    project specifics of any skill copier overwrote. Keep it short and itemized.
 2. **Tools**: `.agents/tools/setup.sh` (upstream-owned) installs uv, gh, copier and
-   Backlog.md (pinned), llmwiki (newest `v*` tag, built, `llmwiki-mcp` on PATH), the CLIs of
+   Backlog.md (newest release, every run), llmwiki (newest `v*` tag, built, `llmwiki-mcp` on PATH), the CLIs of
    the chosen `agents`, sets `core.hooksPath .githooks`, writes the skill entries
    (`stubs.py`) and the agents' MCP files (`mcp.py`). Call it from the project's install
    script, or from the devcontainer (`devcontainer` answer: a skeleton calls it post-create
@@ -36,10 +36,10 @@ step:
    (`mcp__llmwiki.*`).
 3. **Gate and precommit**: the gate runs `python3 backlog/tools/check.py` (without the
    Backlog.md CLI, as in CI, it skips `backlog doctor`); the pre-commit hook
-   `.githooks/pre-commit` (enable per clone: `git config core.hooksPath .githooks`, best
-   from the install script; a project with hooks of its own calls it from them) runs
-   `python3 backlog/tools/summary.py --staged`, `python3 backlog/tools/check.py --staged`,
-   `python3 .wiki/tools/check.py --staged`, `python3 .agents/tools/mcp.py --check`. Exclude
+   `.githooks/pre-commit` (written once, then the project's; enabled by `setup.sh`) runs
+   `bash .agents/tools/precommit.sh` (upstream: `summary.py --staged`, `check.py --staged`,
+   the wiki check, `mcp.py --check`). A project with a hook of its own calls
+   `.agents/tools/precommit.sh` from it, never copies its lines. Exclude
    `backlog/tools/`, `.wiki/tools/` and `.agents/tools/` from
    the project's linters and formatters: they are fixed upstream, and a local reformat
    conflicts on every update.

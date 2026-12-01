@@ -95,9 +95,9 @@ Tools (`backlog/tools/`; each runs in its own copy's root, from any directory):
   with them: `backlog draft promote <id>`. Otherwise left standing and listed in the report.
 
 ## Committing
-- Stage your task files; precommit (`.githooks/pre-commit`) renders SUMMARY.md from the
-  staged tasks (`tools/summary.py --staged`) and runs `tools/check.py --staged`, the wiki check
-  and `.agents/tools/mcp.py --check`.
+- Stage your task files; precommit (`.githooks/pre-commit` → `.agents/tools/precommit.sh`)
+  renders SUMMARY.md from the staged tasks (`tools/summary.py --staged`) and runs
+  `tools/check.py --staged`, the wiki check and `.agents/tools/mcp.py --check`.
 - A partial commit (`git commit -- <paths>`) lets the hook render into git's temporary index:
   afterwards `git status` shows SUMMARY.md staged with the old content; the next commit through
   the hook fixes it (or `python3 backlog/tools/summary.py --staged`).
@@ -113,4 +113,4 @@ copier-agent-workflow-port-method (README of copier-agent-workflow, *Use*). back
 (without copier) needs what `backlog/config.yml` and the milestones of the template hold
 (labels incl. `recurring`, `topic_labels`, `actor_labels`, `docs_dir`, `skill_dirs`,
 `claude_skill_links`, the six milestones), the skills in `.agents/skills/`, `stubs.py`, and
-`.githooks/pre-commit`.
+`.agents/tools/precommit.sh` called from a pre-commit hook.

@@ -65,7 +65,8 @@ what each version needs by hand.
 ## Devcontainer and toolchain
 
 `.agents/tools/setup.sh` installs and wires the agent toolchain:
-- copier and Backlog.md at the version pinned in `setup.sh` (reinstalled on any other version);
+- copier and Backlog.md at their newest release, looked up on every run (offline: the installed
+  one stays);
 - uv, gh, llmwiki (`llmwiki-mcp`) and the CLIs of the agents in `agents`, installed once at
   their newest release (update: skill copier-agent-workflow-tool-updates);
 - `core.hooksPath .githooks` (not in a copy vendored into another repo), the skill entries
@@ -120,7 +121,7 @@ yourself first. Run it in one of three ways:
    above, `~/.local/bin` on PATH). Run it again after every `copier update`.
 
 After `copier update`: run `setup.sh` (the skill method-update does; in a container the next
-start does), so new pins, skill entries and MCP files arrive. Changes to the skeleton's
+start does), so new releases, skill entries and MCP files arrive. Changes to the skeleton's
 Dockerfile are the project's, and need a rebuild.
 
 Pitfalls:
@@ -186,7 +187,7 @@ Update this repository's working method to the latest copier-agent-workflow rele
 2. Read CHANGELOG.md for every version in between and show me the manual steps and any new
    copier questions before changing anything.
 3. Update in a temporary worktree (copier refuses a dirty tree), resolve conflicts keeping
-   this project's adaptations, run `bash .agents/tools/setup.sh` (pins, skill entries, MCP
+   this project's adaptations, run `bash .agents/tools/setup.sh` (newest releases, skill entries, MCP
    files), `python3 backlog/tools/derive.py`, the CHANGELOG's manual steps, carry the changes
    of `.agents/AGENTS.skeleton.md` into AGENTS.md, then the gate.
 4. Commit there, fast-forward the main worktree, remove the temporary worktree. Push only

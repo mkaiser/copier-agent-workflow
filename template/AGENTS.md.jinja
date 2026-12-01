@@ -8,12 +8,12 @@ copier-agent-workflow-port-method skill with the maintainer; keep it short and i
 ## Project
 - What it is, stack, where it runs. Overview: README.md.
 - Gate: `{{ gate_command }}` (runs `backlog/tools/check.py`); precommit `.githooks/pre-commit`
-  (enabled by `setup.sh`) runs `backlog/tools/summary.py --staged`,
-  `backlog/tools/check.py --staged`, `.wiki/tools/check.py --staged`, `.agents/tools/mcp.py --check`.
+  (the project's; enabled by `setup.sh`) calls `.agents/tools/precommit.sh` (upstream:
+  `summary.py --staged`, `check.py --staged`, the wiki check, `mcp.py --check`).
 - Issues: <tracker>.
 - Git: <branching and push rules beyond AGENTS.workflow.md>.
-- Install script: <path>; it calls `.agents/tools/setup.sh` (the agent tooling and its pins,
-  upstream). MCP servers: `.agents/mcp.json`, rendered by `.agents/tools/mcp.py`.
+- Install script: <path>; it calls `.agents/tools/setup.sh` (the agent tooling at its newest
+  releases, upstream). MCP servers: `.agents/mcp.json`, rendered by `.agents/tools/mcp.py`.
 
 ## Code
 - <project rules: generated files, conventions, ONE-SHOT forms, what deploys>.

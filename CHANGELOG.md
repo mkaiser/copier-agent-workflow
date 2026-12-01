@@ -3,6 +3,27 @@
 Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-method-update).
 
+## v0.5.3
+
+- `setup.sh` pins nothing: copier and Backlog.md are installed at their newest release, looked
+  up on every run (PyPI, npm); offline, the installed one stays. The two-week cooldown and the
+  pins are gone (`COPIER_VERSION`, `BACKLOG_MD_VERSION`); CI installs the newest too, so a
+  breaking release shows there first. copier-agent-workflow-tool-updates reviews what a new
+  release changed instead of moving pins.
+- Pre-commit: the method's checks live in `.agents/tools/precommit.sh` (upstream-owned); the
+  shipped `.githooks/pre-commit` only calls it and is written once (`_skip_if_exists`), then
+  the project's. A project hook calls the script instead of copying its lines, so a new check
+  arrives with `copier update` and the hook no longer conflicts.
+
+Manual:
+- `.githooks/pre-commit`: still the shipped v0.4.0–v0.5.2 hook (four python3 lines): replace
+  its body with `bash .agents/tools/precommit.sh` (copier no longer writes it). A hook of the
+  project's own: replace the method's lines (`summary.py --staged`, `check.py --staged`, the
+  wiki check, `mcp.py --check`) with `bash .agents/tools/precommit.sh`.
+- AGENTS.md: a line naming the method's pins or the hook's four checks: say newest releases,
+  and that the hook calls `.agents/tools/precommit.sh` (`git diff .agents/AGENTS.skeleton.md`).
+- `bash .agents/tools/setup.sh`: moves copier and Backlog.md to their newest release.
+
 ## v0.5.2
 
 - Devcontainer skeleton: `initializeCommand` runs `.agents/tools/init-host.ps1` (Windows,

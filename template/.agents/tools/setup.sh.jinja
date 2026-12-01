@@ -2,8 +2,9 @@
 # The agent toolchain of copier-agent-workflow: installs what is missing, wires the git hook,
 # writes the skill entries and the agents' MCP files. Upstream-owned (never edited in a
 # project): a change goes upstream and arrives with copier update.
-#   bash .agents/tools/setup.sh   install what is missing (copier, Backlog.md: to their pin),
-#                                 then wire the hook, write the skill entries and MCP files
+#   bash .agents/tools/setup.sh   install what is missing (copier, Backlog.md: also what is
+#                                 older than their newest release), then wire the hook, write
+#                                 the skill entries and MCP files
 # No options (an argument is ignored). Call it from the project's install script or
 # devcontainer (postCreate and postStart); a second run only checks and rewrites. Linux/WSL.
 # A failed download only warns; a failing stubs.py or mcp.py makes the exit code 1.
@@ -18,10 +19,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT" || exit 1
 export PATH="$HOME/.local/bin:$PATH"
 
-# Pins: newest release at least two weeks old; the skill copier-agent-workflow-tool-updates moves
-# them upstream. gh, llmwiki and the agents are not pinned (newest release). Env overrides.
-COPIER_VERSION="${COPIER_VERSION:-9.19.1}"
-BACKLOG_MD_VERSION="${BACKLOG_MD_VERSION:-1.55.3}"
+# Nothing is pinned. copier and Backlog.md: their newest release, looked up on every run (offline:
+# the installed one stays). gh, llmwiki and the agents: their newest release when installed.
 RERUN="rerun: bash .agents/tools/setup.sh"
 
 npm_global() {   # npm -g, with sudo where the global prefix belongs to root (devcontainers)
@@ -53,18 +52,34 @@ ensure_gh() {    # GitHub CLI: release tarball, bin/gh into ~/.local/bin
     rm -rf "$tmp"
 }
 
+current() {   # current <name> <installed> <newest>: true when nothing is to install (says why)
+    if [[ -z "$3" ]]; then
+        if [[ -n "$2" ]]; then echo "[$1] $2 (newest release unknown, offline?)"
+        else echo "[$1] WARNING: newest release unknown and none installed (network?) - $RERUN" >&2; fi
+        return 0
+    fi
+    [[ "$2" == "$3" ]] && echo "[$1] $2 (newest)"
+}
+
 ensure_copier() {
-    if [[ "$(copier --version 2>/dev/null)" == "copier $COPIER_VERSION" ]]; then echo "[copier] $COPIER_VERSION"; return; fi
+    local have new
+    have=$(copier --version 2>/dev/null | sed -n 's/^copier //p')
+    new=$(curl -fsSL --max-time 20 https://pypi.org/pypi/copier/json 2>/dev/null \
+        | python3 -c 'import json, sys; print(json.load(sys.stdin)["info"]["version"])' 2>/dev/null)
+    current copier "$have" "$new" && return
     command -v uv >/dev/null 2>&1 || { echo "[copier] WARNING: uv not found" >&2; return; }
-    uv tool install --force "copier==$COPIER_VERSION" \
-        && echo "[copier] Installed $COPIER_VERSION" || echo "[copier] WARNING: install failed - $RERUN" >&2
+    uv tool install --force "copier==$new" \
+        && echo "[copier] Installed $new" || echo "[copier] WARNING: install failed - $RERUN" >&2
 }
 
 ensure_backlog_md() {
-    if [[ "$(backlog --version 2>/dev/null | tr -d '[:space:]')" == "$BACKLOG_MD_VERSION" ]]; then echo "[backlog] $BACKLOG_MD_VERSION"; return; fi
     command -v npm >/dev/null 2>&1 || { echo "[backlog] WARNING: Node.js/npm not found" >&2; return; }
-    npm_global "backlog.md@$BACKLOG_MD_VERSION" \
-        && echo "[backlog] Installed $BACKLOG_MD_VERSION" || echo "[backlog] WARNING: npm install failed - $RERUN" >&2
+    local have new
+    have=$(backlog --version 2>/dev/null | tr -d '[:space:]')
+    new=$(npm view backlog.md version 2>/dev/null)
+    current backlog "$have" "$new" && return
+    npm_global "backlog.md@$new" \
+        && echo "[backlog] Installed $new" || echo "[backlog] WARNING: npm install failed - $RERUN" >&2
 }
 
 # llmwiki MCP server (`llmwiki-mcp`): not on npm, so cloned at its newest v* tag, built, and

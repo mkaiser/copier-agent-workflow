@@ -15,7 +15,7 @@ and copier refuses a dirty tree, so the update runs in a temporary worktree.
    stay in `.copier-answers.yml`).
 4. Conflicts (inline markers or `.rej`): keep the project's adaptations, take the template's
    generic changes; `git grep -n '^<<<<<<<\|^>>>>>>>'` must find nothing.
-5. `bash .agents/tools/setup.sh` (new pins, skill entries, MCP files: it runs stubs.py and
+5. `bash .agents/tools/setup.sh` (newest releases, skill entries, MCP files: it runs stubs.py and
    mcp.py), `python3 backlog/tools/derive.py`, the CHANGELOG's manual steps; `git diff
    .agents/AGENTS.skeleton.md` shows what changed in the AGENTS.md skeleton: carry it into
    AGENTS.md (never overwritten); then the gate (`backlog/tools/check.py` included). Answers

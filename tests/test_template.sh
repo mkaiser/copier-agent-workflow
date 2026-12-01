@@ -113,7 +113,9 @@ for s in copier-agent-workflow-close-session copier-agent-workflow-backlog-house
 done
 test -f backlog/recurring/README.md
 grep -q '"recurring"' backlog/config.yml
-bash -n .agents/tools/setup.sh && bash -n .githooks/pre-commit
+bash -n .agents/tools/setup.sh && bash -n .githooks/pre-commit && bash -n .agents/tools/precommit.sh
+grep -qx 'bash .agents/tools/precommit.sh' .githooks/pre-commit
+! grep -nE '_VERSION=|two weeks' .agents/tools/setup.sh
 grep -q '^AGENTS="claude-code codex cursor"' .agents/tools/setup.sh
 backlog task create "Weekly review" -m Recurring -l infra,agent --due-date 2030-01-01 -d "Run it." --plain >/dev/null
 python3 backlog/tools/derive.py >/dev/null

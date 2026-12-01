@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# pre-commit of copier-agent-workflow: renders backlog/SUMMARY.md from the staged tasks and
-# checks what the commit carries. Enabled by .agents/tools/setup.sh (core.hooksPath .githooks).
+# pre-commit: the working method's checks (.agents/tools/precommit.sh, upstream). Written once
+# by copier-agent-workflow, then the project's: add its own checks here, keep the call.
+# Enabled by .agents/tools/setup.sh (core.hooksPath .githooks).
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-python3 backlog/tools/summary.py --staged
-python3 backlog/tools/check.py --staged
-python3 .wiki/tools/check.py --staged
-[[ ! -f .agents/tools/mcp.py ]] || python3 .agents/tools/mcp.py --check
+bash .agents/tools/precommit.sh
