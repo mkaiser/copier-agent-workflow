@@ -13,12 +13,19 @@ python3 .agents/tools/mcp.py >/dev/null
 python3 backlog/tools/stubs.py
 backlog task create "First task" -m Next -l infra,agent -d "Do the first thing." --plain >/dev/null
 backlog task create "Second task" -m Next -l repo,person --dep T-001 -d "Then the second." --plain >/dev/null
+backlog task create "Weekly review" -m Recurring -l repo,agent --due-date 2000-01-03 -d "Review weekly." --plain >/dev/null
 python3 backlog/tools/derive.py
 python3 backlog/tools/summary.py
 git add -A && git commit -qm init
 python3 backlog/tools/check.py
 python3 backlog/tools/check.py --staged
-python3 backlog/tools/next.py
+python3 backlog/tools/next.py | grep -A1 '^Recurring, due:' | grep -q 'T-003 (Weekly review)'
+# A recurring task has a status of its own, never Ready: derive.py sets it, check.py holds it.
+grep -qx 'status: Recurring' backlog/tasks/t-003*.md
+sed -i 's/^status: Recurring$/status: Ready/' backlog/tasks/t-003*.md
+! python3 backlog/tools/check.py >/dev/null 2>&1
+python3 backlog/tools/derive.py | grep -q 'T-003: Ready -> Recurring'
+python3 backlog/tools/check.py
 grep -q '^| \[T-002 (Second task)\].*| Blocked | 1 |' backlog/SUMMARY.md
 test -f AGENTS.workflow.md && test ! -e AGENTS.general.md
 grep -q '^# Agent instructions (demo)' .agents/AGENTS.skeleton.md

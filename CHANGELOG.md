@@ -3,6 +3,19 @@
 Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-method-update).
 
+## v0.5.5
+
+- Status `Recurring`: `derive.py` sets it on exactly the tasks of milestone Recurring (and
+  re-derives Blocked/Ready for a task moved out of it); `check.py` holds it there and fails
+  when `config.yml`'s `statuses` lacks it. A recurring task is never Ready, WIP or Done, so
+  the board shows it in a column of its own instead of among the work that can finish; a run
+  claims it by `assignee` only. `next.py` lists as due the Recurring tasks whose `due_date`
+  has passed and that nothing blocks (also with `--actor`).
+
+Manual:
+- `backlog/config.yml` (never overwritten): add `"Recurring"` to `statuses`, then
+  `python3 backlog/tools/derive.py` (its recurring tasks move from Ready/Blocked to Recurring).
+
 ## v0.5.4
 
 - `setup.sh`: every tool at its newest release on every run, not only copier and Backlog.md:
