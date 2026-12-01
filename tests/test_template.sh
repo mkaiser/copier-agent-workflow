@@ -97,6 +97,29 @@ git add shared && python3 shared/backlog/tools/summary.py --staged && python3 sh
 git diff --cached --name-only | grep -qx 'shared/backlog/SUMMARY.md'
 python3 backlog/tools/check.py --staged
 git reset -q
+# v0.6.0 nested_copies: the nested copy renders no agent files; the root runs its checks,
+# serves its wiki, ignores its files in the wiki check
+test ! -e shared/.mcp.json
+sed -i 's/^nested_copies: .*/nested_copies: ["shared"]/' backlog/config.yml
+test "$(python3 backlog/tools/backlog_files.py nested)" = shared
+mkdir -p shared/.wiki/wiki
+python3 .agents/tools/mcp.py >/dev/null
+grep -q '"llmwiki-shared"' .mcp.json && grep -q 'mcp__llmwiki-shared__wiki_read_page' .claude/settings.json
+python3 backlog/tools/check.py
+git add -A && bash .agents/tools/precommit.sh && git commit -qm nested --no-verify
+cp shared/backlog/tasks/t-001*.md "$N/t.bak"
+sed -i 's/^status: .*/status: Bogus/' shared/backlog/tasks/t-001*.md
+{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q '^shared: '
+git add -A && ! bash .agents/tools/precommit.sh >/dev/null 2>&1
+cp "$N/t.bak" shared/backlog/tasks/t-001*.md && git add -A && git reset -q
+sed -i 's/^nested_copies: .*/nested_copies: ["nowhere"]/' backlog/config.yml
+{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q 'nested_copies: nowhere holds no copy'
+sed -i 's/^nested_copies: .*/nested_copies: ["shared"]/' backlog/config.yml
+# v0.6.0: a hook recorded without the executable bit (core.fileMode=false) fails check.py
+git update-index --chmod=-x .githooks/pre-commit
+{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q '.githooks/pre-commit: not executable in git'
+git update-index --chmod=+x .githooks/pre-commit
+python3 backlog/tools/check.py
 # Wiki check: a named folder covers its direct files only; the method's own files never warn.
 mkdir -p .wiki/wiki/concepts src/deep
 printf -- '---\ntitle: X\ntype: concept\n---\nSee `src/` and `backlog/`.\n' > .wiki/wiki/concepts/x.md
@@ -106,6 +129,11 @@ python3 .wiki/tools/check.py --staged 2>&1 | grep -q 'src/a.txt changed'
 git reset -q; echo b2 > src/deep/b.txt; git add src/deep/b.txt
 out=$(python3 .wiki/tools/check.py --staged 2>&1); [[ $out != *'changed and no .wiki page'* ]]
 git reset -q; python3 backlog/tools/summary.py; git add backlog
+test -z "$(python3 .wiki/tools/check.py --staged 2>&1)"
+git reset -q
+printf -- '---\ntitle: Y\ntype: concept\n---\nSee `shared/notes/`.\n' > .wiki/wiki/concepts/y.md
+mkdir -p shared/notes && echo n > shared/notes/n.txt && git add .wiki shared/notes && git commit -qm y --no-verify
+echo n2 > shared/notes/n.txt && git add shared/notes
 test -z "$(python3 .wiki/tools/check.py --staged 2>&1)"
 git reset -q
 # v0.5.0: skills in .agents/skills only; Claude entries; Recurring; toolchain, MCP, devcontainer.

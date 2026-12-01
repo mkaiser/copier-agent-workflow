@@ -26,6 +26,9 @@ cross-cutting labels, the docs folder, the gate command, the agents in use, a de
 skeleton or not, the form of the Claude Code skill entries, and the skill folders of a
 vendored layer (if any). The answers copied into `backlog/config.yml` (labels, `docs_dir`,
 `skill_dirs`, `claude_skill_links`) change there later, not with `copier update --data`.
+A part with work and knowledge of its own (a board revision in a monorepo) can carry a second
+copy of the method: `copier copy` into its folder, then list the folder in `nested_copies` of the
+root `backlog/config.yml` (the root's precommit, check.py and MCP files then cover it).
 
 | Agent (`agents`) | reads skills from | MCP file written by `mcp.py` | CLI installed by `setup.sh` |
 |---|---|---|---|
@@ -158,7 +161,9 @@ Migrate this repository to the working method copier-agent-workflow
    do not pin them in the project's install script.
 2. Survey the repo before copying anything: existing AGENTS.md / CLAUDE.md, the todo list,
    backlog or issue list, the docs folder, the gate (the full check command), the agents in
-   use, a devcontainer, existing MCP servers. Then propose the copier answers to me and wait
+   use, a devcontainer, existing MCP servers, vendored layers (submodule, subtree: update them
+   to their newest version first), parts that need a backlog and wiki of their own (nested
+   copies). Then propose the copier answers to me and wait
    for my OK: project_name; topic_labels (5-12 subjects the work falls into); actor_labels
    (default: agent, agent-live, person); cross_labels; docs_dir; gate_command; agents;
    devcontainer; claude_skill_links; skill_dirs (skills of a vendored shared layer, if any).

@@ -3,6 +3,34 @@
 Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-method-update).
 
+## v0.6.0
+
+- Nested copies: `nested_copies: [<dir>, …]` in `backlog/config.yml` lists folders that carry a
+  copy of the method of their own (a board revision in a monorepo, a vendored layer on the
+  method). `precommit.sh` runs each one's `precommit.sh`; `check.py` checks the entries and, in
+  worktree mode, runs each one's `check.py`; `mcp.py` gives each nested wiki the server
+  `llmwiki-<folder name>` (read-only tools as `llmwiki`; a source server of that name wins);
+  `.wiki/tools/check.py --staged` ignores files below a nested copy. A copy that is itself
+  nested (git prefix not empty) renders no agent files: `mcp.py` does nothing there.
+- Executable bits: with `core.fileMode=false` (Windows checkouts) `git add` drops the bit and git
+  skips `.githooks/pre-commit` silently. `setup.sh` sets it on disk and in the index
+  (`.githooks/pre-commit`, `.agents/tools/setup.sh`, `mcp.py`, `init-host.sh`); `check.py`
+  fails on a file recorded 100644.
+- copier-agent-workflow-port-method: step 0 (vendored layers first, temporary worktree under
+  `~/`, submodules); nested copies in step 2; the exec bit in step 3; step 5 migrates an
+  existing wiki in another format (and splits it for a nested copy) instead of `wiki_init`.
+- copier-agent-workflow-method-update: unstage copier's mode resets; `submodule.recurse` and
+  worktrees holding submodules; nested copies are updated with the root.
+
+Manual:
+- `backlog/config.yml` (never overwritten): add `nested_copies: []`, or the list of nested
+  copies. With nested copies: drop hand-made wiring the tools now do (the nested
+  `precommit.sh` call in `.githooks/pre-commit`, a hand-written nested `llmwiki` server in
+  `.agents/mcp.json`, the nested copy's rendered `.mcp.json`, `.claude/settings.json`,
+  `.cursor/mcp.json`, `.codex/config.toml`), run `python3 .agents/tools/mcp.py`, and
+  `copier update` each nested copy too.
+- `bash .agents/tools/setup.sh` (sets the executable bits); commit what it stages.
+
 ## v0.5.5
 
 - Status `Recurring`: `derive.py` sets it on exactly the tasks of milestone Recurring (and
