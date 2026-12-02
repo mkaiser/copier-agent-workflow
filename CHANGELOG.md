@@ -3,6 +3,18 @@
 Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update).
 
+## v0.8.1
+
+- `stubs.py` / `check.py`: the `copier-agent-workflow-*` skills of a `skill_dirs` layer are no
+  longer exposed. A layer on the method (e.g. a shared submodule) runs its own copy at its own
+  version; when the project's copy renamed or dropped a skill (v0.7.0's merge into
+  copier-agent-workflow-update), the layer's old skill came back as a stub.
+
+Manual:
+- `bash .agents/tools/setup.sh`, then `python3 backlog/tools/check.py`: it names the stubs of
+  layer method skills that are now stale; delete those `.agents/skills/<name>/` and
+  `.claude/skills/<name>/`.
+
 ## v0.8.0
 
 - The devcontainer skeleton's image is the official `python` image (Debian trixie) at the new

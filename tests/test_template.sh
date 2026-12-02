@@ -86,6 +86,12 @@ printf -- '---\nname: shared-skill\ndescription: A skill of the vendored layer.\
 python3 backlog/tools/stubs.py >/dev/null
 grep -q 'Stub: follow `shared/.agents/skills/shared-skill/SKILL.md`' .agents/skills/shared-skill/SKILL.md
 grep -q 'Claude Code stub: follow `shared/.agents/skills/shared-skill/SKILL.md`' .claude/skills/shared-skill/SKILL.md
+# A vendored layer's own method skills are never exposed: the project's copy applies.
+mkdir -p shared/.agents/skills/copier-agent-workflow-old-skill
+printf -- '---\nname: copier-agent-workflow-old-skill\ndescription: x\n---\n\nBody.\n' > shared/.agents/skills/copier-agent-workflow-old-skill/SKILL.md
+python3 backlog/tools/stubs.py >/dev/null
+test ! -e .agents/skills/copier-agent-workflow-old-skill && test ! -e .claude/skills/copier-agent-workflow-old-skill
+rm -r shared/.agents/skills/copier-agent-workflow-old-skill
 # A stub whose skill is gone is reported.
 mkdir -p .agents/skills/gone && printf -- '---\nname: gone\ndescription: x\n---\n\nStub: follow `shared/.agents/skills/gone/SKILL.md`.\n' > .agents/skills/gone/SKILL.md
 { python3 backlog/tools/check.py 2>&1 || true; } | grep -q 'agents/skills/gone/SKILL.md: entry of a skill that no longer exists'
