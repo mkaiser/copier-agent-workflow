@@ -3,6 +3,19 @@
 Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update).
 
+## v0.9.0
+
+- Editor extensions (skeleton `devcontainer.json`, or `.vscode/extensions.json` without a
+  devcontainer) add `mhutchie.git-graph` (Git Graph: the sessions' commits on the shared
+  worktree, before a push), `bierner.markdown-mermaid` (Mermaid diagrams in the docs and the
+  wiki, in the preview) and `saoudrizwan.claude-dev` (Cline).
+
+Manual:
+- Both files are written once: add the three ids by hand to
+  `customizations.vscode.extensions` in `.devcontainer/devcontainer.json`, to
+  `recommendations` in `.vscode/extensions.json`, or (`own_devcontainer`) to the project's
+  own devcontainer.
+
 ## v0.8.5
 
 Windows hosts (found adopting the method in a clean project on Windows):

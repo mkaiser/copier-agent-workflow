@@ -11,8 +11,9 @@ git config user.email test@example.invalid; git config user.name test
 copier copy --trust --defaults --vcs-ref HEAD --data project_name=demo "$SRC" . >/dev/null
 python3 .agents/tools/mcp.py >/dev/null
 python3 backlog/tools/stubs.py
-# Without a devcontainer, .vscode/extensions.json recommends the agents' extensions and the board.
-grep -q '"anthropic.claude-code",' .vscode/extensions.json && grep -q '"ysamlan.vscode-backlog-md"$' .vscode/extensions.json
+# Without a devcontainer, .vscode/extensions.json recommends the agents' extensions and the method's.
+python3 -c 'import json, re, sys; r = json.loads(re.sub(r"(?m)^\s*//.*$", "", open(".vscode/extensions.json").read()))["recommendations"]
+sys.exit(r != ["anthropic.claude-code", "ysamlan.vscode-backlog-md", "mhutchie.git-graph", "bierner.markdown-mermaid", "saoudrizwan.claude-dev"])'
 # v0.8.0: a devcontainer of the project's own installs the extensions: no .vscode/extensions.json
 O=$(mktemp -d); (cd "$O" && git init -q -b main && copier copy --trust --defaults --vcs-ref HEAD \
     --data project_name=demo --data own_devcontainer=true "$SRC" . >/dev/null && test ! -e .vscode/extensions.json)

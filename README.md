@@ -110,7 +110,9 @@ yourself first. Run it in one of three ways:
      missing source stops the start. The path is `${localEnv:HOME}${localEnv:USERPROFILE}`: Windows sets only
      `USERPROFILE`, Linux and macOS only `HOME`. The host's agent settings (hooks with host
      paths, too) apply in the container.
-   - **Extensions:** the agents' VS Code extensions and the Backlog.md board.
+   - **Extensions:** the agents' VS Code extensions, the Backlog.md board, Git Graph (the
+     sessions' commits on the shared worktree), the Mermaid preview (diagrams in docs and the
+     wiki) and Cline.
    - **Start:** `postCreateCommand` and `postStartCommand` both run
      `bash .agents/tools/setup.sh`; after the first start it only checks and rewrites.
      `"waitFor": "postStartCommand"` makes VS Code connect only after that: an agent started
@@ -131,12 +133,12 @@ yourself first. Run it in one of three ways:
      from the layer's own setup script before its own steps.
    - Mount the agent homes (and set `CLAUDE_CONFIG_DIR`, `GH_CONFIG_DIR`), create their
      sources with the skeleton's `initializeCommand`, set `"waitFor": "postStartCommand"` and
-     the `postAttachCommand`, as in 1; install the agents' extensions and the Backlog.md board.
+     the `postAttachCommand`, as in 1; install the extensions of 1.
    - The image: the prerequisites above, `~/.local/bin` on PATH.
 3. **No container:** run `bash .agents/tools/setup.sh` on the machine (the prerequisites
    above, `~/.local/bin` on PATH). Run it again after every `copier update`.
-   `.vscode/extensions.json` (written once, then the project's) recommends the agents'
-   extensions and the Backlog.md board; VS Code offers them when the folder opens.
+   `.vscode/extensions.json` (written once, then the project's) recommends the extensions of
+   1; VS Code offers them when the folder opens.
 
 After `copier update`: run `setup.sh` (the skill copier-agent-workflow-update does; in a container the next
 start does), so new releases, skill entries and MCP files arrive. Changes to the skeleton's

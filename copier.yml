@@ -78,11 +78,12 @@ own_devcontainer:
 vscode_extensions:
   type: yaml
   when: false
-  help: "Computed: the agents' VS Code extensions and the Backlog.md board (devcontainer.json, or .vscode/extensions.json without any devcontainer)"
+  help: "Computed: the agents' VS Code extensions, the Backlog.md board, Git Graph, the Mermaid preview and Cline (devcontainer.json, or .vscode/extensions.json without any devcontainer)"
   default: >-
     {{ (["anthropic.claude-code"] if "claude-code" in agents else [])
        + (["openai.chatgpt"] if "codex" in agents else [])
-       + ["ysamlan.vscode-backlog-md"] }}
+       + ["ysamlan.vscode-backlog-md", "mhutchie.git-graph", "bierner.markdown-mermaid",
+          "saoudrizwan.claude-dev"] }}
 
 claude_skill_links:
   type: str
