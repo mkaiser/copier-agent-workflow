@@ -12,3 +12,29 @@ jobs:
         with: { node-version: "22" }
       - run: pip install copier && npm install -g backlog.md
       - run: bash tests/test_template.sh
+  devcontainer-image:
+    # The skeleton's Dockerfile, built and run: its base images, the Node copy, the user, PATH.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install copier
+      - run: |
+          D=$(mktemp -d); cd "$D"; git init -q -b main
+          copier copy --trust --defaults --vcs-ref HEAD --data project_name=demo --data devcontainer=true "$GITHUB_WORKSPACE" .
+          docker build -t skeleton .devcontainer
+          docker run --rm skeleton bash -euc '
+            python3 --version | grep -q "^Python 3\.15\."
+            node --version | grep -q "^v26\."
+            npm --version && npx --version
+            test "$(id -un)" = user && sudo -n true
+            case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) exit 1;; esac
+            python3 -m venv /tmp/v && /tmp/v/bin/pip --version
+            git --version && curl --version >/dev/null && jq --version'
+          # the toolchain installs in it: setup.sh as postCreateCommand runs it (a copy, owned by user)
+          git add -A && git -c user.email=t@example.invalid -c user.name=t commit -qm skeleton --no-verify
+          docker run --rm -v "$D:/src:ro" skeleton bash -euc '
+            cp -r /src ~/p && cd ~/p && bash .agents/tools/setup.sh
+            backlog --version && command -v llmwiki-mcp && gh --version && copier --version && claude --version'

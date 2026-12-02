@@ -26,7 +26,12 @@
 
     // Claude Code keeps ~/.claude.json (onboarding, project trust, user MCP servers) outside
     // ~/.claude; with CLAUDE_CONFIG_DIR it lives in the mounted folder and survives a rebuild.
-    "containerEnv": { "CLAUDE_CONFIG_DIR": "/home/user/.claude" },
+    // GH_CONFIG_DIR keeps `gh auth login` there too, in a folder gh creates at the first login:
+    // the container's own login, not the host's.
+    "containerEnv": {
+        "CLAUDE_CONFIG_DIR": "/home/user/.claude",
+        "GH_CONFIG_DIR": "/home/user/.claude/gh-devcontainer"
+    },
 {%- endif %}
 
     // VS Code (and with it the agents' extensions and terminals) connects only after setup.sh ran:
@@ -35,6 +40,9 @@
     "waitFor": "postStartCommand",
     "postCreateCommand": "bash .agents/tools/setup.sh",
     "postStartCommand": "bash .agents/tools/setup.sh",
+    // VS Code copies the host's ~/.gitconfig in on attach. From a Windows host that brings
+    // safe.directory entries like C:/..., not absolute paths on Linux: git warns on every call.
+    "postAttachCommand": "git config --global --unset-all safe.directory '^[A-Za-z]:' || true",
 
     "customizations": {
         "vscode": {

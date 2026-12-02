@@ -17,13 +17,14 @@ A working method for coding agents (Claude Code, Codex, Cursor), as a
   knowledge store) in step with docs and code.
 - **Skills** (Agent Skills format in `.agents/skills/`, entries for Claude Code in
   `.claude/skills/`): backlog housekeeping, closing a session, recurring code and doc reviews,
-  memory sweep, tooling updates, wiki cleanup, porting a project, updating the method.
+  memory sweep, wiki cleanup, porting a project, updating the method and its tools.
 - **One MCP list**: `.agents/mcp.json`; `.agents/tools/mcp.py` renders every agent's MCP
   file from it.
 
 Per project you answer (copier.yml): `project_name` (required), topic, actor and
 cross-cutting labels, the docs folder, the gate command, the agents in use, a devcontainer
-skeleton or not, the form of the Claude Code skill entries, and the skill folders of a
+skeleton (with its Python and Node versions) or a devcontainer of the project's own, the form
+of the Claude Code skill entries, and the skill folders of a
 vendored layer (if any). The answers copied into `backlog/config.yml` (labels, `docs_dir`,
 `skill_dirs`, `claude_skill_links`) change there later, not with `copier update --data`.
 A part with work and knowledge of its own (a board revision in a monorepo) can carry a second
@@ -53,8 +54,8 @@ copier copy --vcs-ref <tag> --defaults --overwrite gh:mkaiser/copier-agent-workf
 In a git repository with a clean tree: `--defaults` answers what `--data` leaves open,
 `--overwrite` replaces a file the project already has (each shows in `git diff`, and
 copier-agent-workflow-port-method merges its project specifics back), except `AGENTS.md`,
-`backlog/config.yml`, the milestones, `.agents/mcp.json` and the devcontainer skeleton, which
-are never overwritten (`.wiki/AGENTS.md` is llmwiki's, copier never writes it). The AGENTS.md
+`backlog/config.yml`, the milestones, `.agents/mcp.json`, `.githooks/pre-commit`, the
+devcontainer skeleton and `.vscode/extensions.json`, which are never overwritten (`.wiki/AGENTS.md` is llmwiki's, copier never writes it). The AGENTS.md
 skeleton is written to `.agents/AGENTS.skeleton.md` either way.
 
 Then let an agent run the skill **copier-agent-workflow-port-method** with you: AGENTS.md,
@@ -87,14 +88,17 @@ yourself first. Run it in one of three ways:
      with the *Dev Containers* extension (Cursor has its own Dev Containers support). Then
      *Dev Containers: Reopen in Container*. The first build takes a few minutes and needs
      internet.
-   - **Image:** Node 22, Python 3, git, curl, jq, the non-root sudo user `user`,
+   - **Image:** the official `python` image (Debian trixie) at `python_version` (default:
+     the newest stable; pin what the project's stack supports), Node.js at `node_version`
+     copied from the official `node` image, git, curl, jq, the non-root sudo user `user`,
      `~/.local/bin` on PATH, `en_US.UTF-8`. It installs only Debian packages; the agent
      toolchain is downloaded after the start by `setup.sh`, so a failed download only warns.
      `host.docker.internal` reaches the host also on plain Docker Engine.
    - **Agent homes:** the homes of the chosen agents are bind-mounted from the host
      (`~/.claude`, `~/.codex`, `~/.cursor`), so logins, settings and memory
      survive a rebuild. With claude-code, `CLAUDE_CONFIG_DIR` points into the mount, so
-     `.claude.json` (onboarding, project trust, user MCP servers) survives too.
+     `.claude.json` (onboarding, project trust, user MCP servers) survives too, and
+     `GH_CONFIG_DIR` keeps the container's `gh auth login` there.
      `initializeCommand` creates the folders on the host first (`.agents/tools/init-host.ps1`
      on Windows, `init-host.sh` elsewhere, both reading the `source=` entries of `mounts`); a
      missing source stops the start. The path is `${localEnv:HOME}${localEnv:USERPROFILE}`: Windows sets only
@@ -106,6 +110,8 @@ yourself first. Run it in one of three ways:
      `"waitFor": "postStartCommand"` makes VS Code connect only after that: an agent started
      earlier would find no binary for its MCP servers. A normal start waits seconds; the first
      one after a rebuild minutes, because the toolchain is installed again.
+     `postAttachCommand` drops the `safe.directory` entries a Windows host's `~/.gitconfig`
+     brings in (`C:/...`), on which git warns at every call.
    - **Adapt it in the project:**
      - apt packages in the Dockerfile;
      - more mounts in `mounts`: a read-only secrets folder, or
@@ -113,11 +119,13 @@ yourself first. Run it in one of three ways:
      - variables in `containerEnv`;
      - after a Dockerfile change: *Rebuild Container*.
 2. **A devcontainer of the project's own**, or one a vendored layer owns: answer
-   `devcontainer=false` (one file can have only one owner; `devcontainer.json` has no include).
+   `devcontainer=false` and `own_devcontainer=true` (one file can have only one owner;
+   `devcontainer.json` has no include; no `.vscode/extensions.json` is written beside it).
    - Call `bash .agents/tools/setup.sh` from `postCreateCommand` and `postStartCommand`, or
      from the layer's own setup script before its own steps.
-   - Mount the agent homes (and set `CLAUDE_CONFIG_DIR`), create their sources with the
-     skeleton's `initializeCommand`, and set `"waitFor": "postStartCommand"`, as in 1.
+   - Mount the agent homes (and set `CLAUDE_CONFIG_DIR`, `GH_CONFIG_DIR`), create their
+     sources with the skeleton's `initializeCommand`, set `"waitFor": "postStartCommand"` and
+     the `postAttachCommand`, as in 1; install the agents' extensions and the Backlog.md board.
    - The image: the prerequisites above, `~/.local/bin` on PATH.
 3. **No container:** run `bash .agents/tools/setup.sh` on the machine (the prerequisites
    above, `~/.local/bin` on PATH). Run it again after every `copier update`.
@@ -175,7 +183,8 @@ Migrate this repository to the working method copier-agent-workflow
    copies). Then propose the copier answers to me and wait
    for my OK: project_name; topic_labels (5-12 subjects the work falls into); actor_labels
    (default: agent, agent-live, person); cross_labels; docs_dir; gate_command; agents;
-   devcontainer; claude_skill_links; skill_dirs (skills of a vendored shared layer, if any).
+   devcontainer (with it python_version, node_version; without it own_devcontainer);
+   claude_skill_links; skill_dirs (skills of a vendored shared layer, if any).
 3. If the worktree is not clean, work in a temporary worktree (`git worktree add --detach`)
    and fast-forward afterwards; never stash or commit my uncommitted changes.
 4. Run `copier copy --vcs-ref <newest tag> --defaults --overwrite

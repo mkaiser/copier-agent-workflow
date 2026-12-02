@@ -57,10 +57,28 @@ devcontainer:
   help: Write a devcontainer skeleton (.devcontainer/, written once, then the project's)
   default: false
 
+python_version:
+  type: str
+  when: "{{ devcontainer }}"
+  help: "The skeleton's Python: a tag of the official `python` image (newest stable by default; pin what the project's stack supports)"
+  default: "3.15"
+
+node_version:
+  type: str
+  when: "{{ devcontainer }}"
+  help: "The skeleton's Node.js: a major version of the official `node` image (default: the newest LTS; Backlog.md, llmwiki and the agent CLIs need 22+)"
+  default: "26"
+
+own_devcontainer:
+  type: bool
+  when: "{{ not devcontainer }}"
+  help: "The project has a devcontainer of its own (or a vendored layer's): it installs the editor extensions, so no .vscode/extensions.json is written"
+  default: false
+
 vscode_extensions:
   type: yaml
   when: false
-  help: "Computed: the agents' VS Code extensions and the Backlog.md board (devcontainer.json, or .vscode/extensions.json without a devcontainer)"
+  help: "Computed: the agents' VS Code extensions and the Backlog.md board (devcontainer.json, or .vscode/extensions.json without any devcontainer)"
   default: >-
     {{ (["anthropic.claude-code"] if "claude-code" in agents else [])
        + (["openai.chatgpt"] if "codex" in agents else [])

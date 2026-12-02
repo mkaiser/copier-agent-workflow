@@ -1,0 +1,40 @@
+# Devcontainer image of the copier-agent-workflow skeleton (written once; the project owns it).
+# Python {{ python_version }} (the official image) + Node {{ node_version }} (copied from the official image) + git;
+# a non-root sudo user "user". Tools from the internet are installed after the start by
+# .agents/tools/setup.sh. Another Python: change PYTHON_VERSION (an image tag of `python`).
+ARG PYTHON_VERSION={{ python_version }}
+ARG NODE_VERSION={{ node_version }}
+FROM node:${NODE_VERSION}-trixie-slim AS node
+
+FROM python:${PYTHON_VERSION}-slim-trixie
+
+# Node and npm from the node image: one binary and npm's package; npm and npx are its scripts.
+# Both images on the same Debian release (trixie): node links against this image's glibc and
+# libstdc++, so moving one to another release means moving the other.
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+
+ARG USERNAME=user
+ARG USER_UID=1000
+ARG USER_GID=1000
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates curl git sudo less procps jq locales \
+    && rm -rf /var/lib/apt/lists/*
+
+# en_US.UTF-8: VS Code passes the host's LANG into the container; the slim image has only C.UTF-8.
+RUN sed -i 's/^# *\(en_US.UTF-8 UTF-8\)/\1/' /etc/locale.gen && locale-gen
+ENV LANG=en_US.UTF-8
+
+RUN groupadd --gid ${USER_GID} ${USERNAME} \
+    && useradd --uid ${USER_UID} --gid ${USER_GID} -m -s /bin/bash ${USERNAME} \
+    && echo "${USERNAME} ALL=(root) NOPASSWD:ALL" > /etc/sudoers.d/${USERNAME} \
+    && chmod 0440 /etc/sudoers.d/${USERNAME}
+
+USER ${USERNAME}
+WORKDIR /home/${USERNAME}
+ENV PATH="/home/${USERNAME}/.local/bin:${PATH}"
+# Created as user, so the VS Code server can install itself into it.
+RUN mkdir -p /home/${USERNAME}/.vscode-server

@@ -3,6 +3,33 @@
 Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update).
 
+## v0.8.0
+
+- The devcontainer skeleton's image is the official `python` image (Debian trixie) at the new
+  answer `python_version` (default: the newest stable, 3.15), with Node.js at `node_version`
+  (default: the newest LTS, 26) copied from the official `node` image; until now Debian's
+  system Python (3.11) and Node 22 on bookworm. CI builds the image and runs `setup.sh` in it.
+- Skeleton `devcontainer.json`: `GH_CONFIG_DIR` keeps the container's `gh auth login` in the
+  Claude mount; `postAttachCommand` drops the `safe.directory` entries a Windows host's
+  `~/.gitconfig` brings in.
+- New answer `own_devcontainer` (with `devcontainer=false`): the project has a devcontainer of
+  its own, so no `.vscode/extensions.json` is written beside it.
+
+Manual:
+- Projects with the skeleton (`devcontainer=true`): copier never rewrites `.devcontainer/`;
+  take the new `Dockerfile` (render it into an empty folder with `copier copy --defaults
+  --data project_name=x --data devcontainer=true --data python_version=<yours>`) and the two
+  `devcontainer.json` entries by hand, then *Rebuild Container*.
+  Pin `python_version` (`copier update --data python_version=3.x`) where the stack needs
+  another Python. Debian packages renamed in trixie (`*t64`, e.g. `libpcap0.8t64`) need their
+  new names in your apt lists.
+- Projects with a devcontainer of their own: `copier update --data own_devcontainer=true`.
+  copier then deletes the `.vscode/extensions.json` v0.7.2 wrote, also an edited one (the
+  template no longer renders it): keep it with `git checkout HEAD -- .vscode/extensions.json`
+  before committing. Add `GH_CONFIG_DIR` and the `postAttachCommand` if you like them.
+- AGENTS.workflow.md, *Git*: staging HEAD's copy of a shared file keeps the file's mode
+  (`git ls-files -s`); the fixed `100644` dropped the executable bit of a hook or script.
+
 ## v0.7.2
 
 - Without a devcontainer, `.vscode/extensions.json` (written once, then the project's) recommends

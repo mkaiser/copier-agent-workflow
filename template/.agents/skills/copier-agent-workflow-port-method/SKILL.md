@@ -30,8 +30,8 @@ step:
    the board (recommended by `.vscode/extensions.json`, or the devcontainer's extensions).
    MCP servers: one list, `.agents/mcp.json` (project-owned; `readOnlyTools` per server are
    allowed without asking, `agents` limits a server); `python3 .agents/tools/mcp.py` renders
-   `.mcp.json` (+ Claude's `permissions.allow`), `.cursor/mcp.json`, the marked block of
-   and `.codex/config.toml`. Move servers from an existing
+   `.mcp.json` (+ Claude's `permissions.allow`), `.cursor/mcp.json` and the marked block of
+   `.codex/config.toml`. Move servers from an existing
    `.mcp.json` into the source first. Commit the rendered files (`.mcp.json`,
    `.claude/settings.json`, `.cursor/mcp.json`, `.codex/config.toml`): the pre-commit hook
    compares them with the source. Then restart the agent session (approve the project's MCP
