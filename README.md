@@ -58,6 +58,12 @@ copier-agent-workflow-port-method merges its project specifics back), except `AG
 devcontainer skeleton and `.vscode/extensions.json`, which are never overwritten (`.wiki/AGENTS.md` is llmwiki's, copier never writes it). The AGENTS.md
 skeleton is written to `.agents/AGENTS.skeleton.md` either way.
 
+On Windows (`core.fileMode=false`) `git add` drops the executable bits of the copied scripts:
+run `bash .agents/tools/setup.sh` before the first commit (it stages them), or `git
+update-index --chmod=+x` on each file `python3 backlog/tools/check.py` names. In Git Bash,
+put Windows folders on `PATH` as `/c/...`, never `C:/...`: the colon splits `PATH` and
+breaks every command lookup without an error.
+
 Then let an agent run the skill **copier-agent-workflow-port-method** with you: AGENTS.md,
 tools (`.agents/tools/setup.sh` from the install script or devcontainer, MCP servers in
 `.agents/mcp.json`), gate wiring, migrating the existing todo list, wiki, recurring tasks.
@@ -155,8 +161,12 @@ Pitfalls:
   it in every shell, also the one starting the VS Code server). Backlog.md publishes glibc
   binaries only: its CLI does not run there; `setup.sh` warns, `check.py` skips
   `backlog doctor`.
-- `setup.sh` and the hook run in bash: `.agents/tools/` and `.githooks/` carry a
-  `.gitattributes` (LF) so a Windows checkout cannot give them CRLF.
+- `setup.sh` and the hook run in bash: `.agents/tools/`, `.githooks/` and `.wiki/tools/` carry a
+  `.gitattributes` (LF) so a Windows checkout cannot give them CRLF. The template repository's
+  own `.gitattributes` keeps its files LF in copier's clone, also under `core.autocrlf=true`.
+- The hook runs on every commit of the repository, also one made on a Windows host outside
+  the container (`core.hooksPath` is repo config): without a working `python3` there it skips
+  the checks with a warning; the next commit from the container runs them.
 - A Windows shell that also sets `HOME` (Git Bash/MSYS) and starts VS Code breaks the mount
   path: start VS Code from the Start menu or `cmd`.
 - No double quote in `initializeCommand`: the devcontainer CLI hands it to `cmd.exe /c` with

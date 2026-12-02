@@ -170,6 +170,10 @@ test -z "$(python3 .wiki/tools/check.py --staged 2>&1)"
 printf 'c2\n' > src/c.txt && git add src/c.txt
 python3 .wiki/tools/check.py --staged 2>&1 | grep -q 'src/c.txt changed and no .wiki page'
 git reset -q
+# a host without a working python3 (Windows Store alias): the hook skips with a warning, exit 0
+P=$(mktemp -d) && printf '#!/bin/sh\necho "Python was not found" >&2\nexit 9009\n' > "$P/python3" && chmod +x "$P/python3"
+out=$(PATH="$P:$PATH" bash .agents/tools/precommit.sh 2>&1) && [[ $out == *'no working python3'* ]]
+grep -q 'eol=lf' .wiki/tools/.gitattributes
 # v0.5.0: skills in .agents/skills only; Claude entries; Recurring; toolchain, MCP, devcontainer.
 W=$(mktemp -d); trap 'rm -rf "$DST" "$U" "$V" "$N" "$W"' EXIT
 cd "$W"; git init -q -b main; git config user.email test@example.invalid; git config user.name test

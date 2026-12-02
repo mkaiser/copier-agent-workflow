@@ -3,6 +3,21 @@
 Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update).
 
+## v0.8.5
+
+Windows hosts (found adopting the method in a clean project on Windows):
+- `precommit.sh`: without a working `python3` (a Windows host committing outside the container,
+  TortoiseGit, the Store alias) the hook skips the checks with a warning instead of failing every
+  commit; `core.hooksPath` is repo config the container shares with the host.
+- `summary.py`: links in `backlog/SUMMARY.md` use `/` also when rendered on Windows (were
+  `tasks\\t-001...`, broken on GitLab / GitHub and Linux).
+- `.wiki/tools/.gitattributes` (LF), like `.agents/tools/` and `.githooks/`; the template repository
+  has a `.gitattributes` of its own, so copier's clone stays LF under `core.autocrlf=true`.
+- README: run `setup.sh` before the first commit on Windows (`core.fileMode=false` drops the exec
+  bits), and Windows folders on a Git Bash `PATH` as `/c/...`, never `C:/...`.
+
+Manual: none (a `SUMMARY.md` rendered on Windows heals on the next commit).
+
 ## v0.8.4
 
 - `.wiki/tools/check.py --staged`: a staged change of line endings alone no longer warns ("changed and
