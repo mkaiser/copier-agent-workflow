@@ -3,6 +3,16 @@
 Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update).
 
+## v0.8.3
+
+- Skeleton `devcontainer.json`: `postAttachCommand` also drops UNC `safe.directory` entries
+  (`%(prefix)//server/share/...`, Git for Windows on a network share); v0.8.0 dropped only
+  drive-letter paths.
+
+Manual:
+- Projects with the skeleton: take the new `postAttachCommand` into `.devcontainer/devcontainer.json`
+  by hand (copier never rewrites it).
+
 ## v0.8.2
 
 - `precommit.sh` unsets `GIT_DIR` / `GIT_WORK_TREE`: git exports `GIT_DIR` to hooks in a linked
