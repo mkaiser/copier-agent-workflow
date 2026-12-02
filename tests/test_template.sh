@@ -48,7 +48,10 @@ grep -q 'Claude Code stub: follow `.agents/skills/own-skill/SKILL.md`' .claude/s
 git add -A && git commit -qm "own skill"
 python3 backlog/tools/stubs.py | (! grep -q .)   # the template's own stubs are already current
 # Without the Backlog.md CLI (CI), check.py skips doctor and still checks the rest.
-PATH=$(dirname "$(command -v python3)"):/usr/bin:/bin python3 backlog/tools/check.py 2>&1 | grep -q 'doctor skipped'
+# python3 alone on PATH: its folder may hold the CLI too (npm -g into /usr/local/bin).
+P=$(mktemp -d); ln -s "$(command -v python3)" "$P/python3"
+PATH="$P:/usr/bin:/bin" python3 backlog/tools/check.py 2>&1 | grep -q 'doctor skipped'
+rm -rf "$P"
 # A CLI that does not execute (a glibc binary on musl) skips doctor too, without a finding.
 B=$(mktemp -d); printf '#!/bin/sh\necho "Error relocating backlog: symbol not found" >&2; exit 127\n' > "$B/backlog"; chmod +x "$B/backlog"
 PATH="$B:$PATH" python3 backlog/tools/check.py 2>&1 | grep -q 'does not run here (Error relocating'
@@ -175,6 +178,7 @@ git reset -q
 P=$(mktemp -d) && printf '#!/bin/sh\necho "Python was not found" >&2\nexit 9009\n' > "$P/python3" && chmod +x "$P/python3"
 out=$(PATH="$P:$PATH" bash .agents/tools/precommit.sh 2>&1) && [[ $out == *'no working python3'* ]]
 grep -q 'eol=lf' .wiki/tools/.gitattributes
+grep -qx '\* text=auto eol=lf' .gitattributes
 # v0.5.0: skills in .agents/skills only; Claude entries; Recurring; toolchain, MCP, devcontainer.
 W=$(mktemp -d); trap 'rm -rf "$DST" "$U" "$V" "$N" "$W"' EXIT
 cd "$W"; git init -q -b main; git config user.email test@example.invalid; git config user.name test
