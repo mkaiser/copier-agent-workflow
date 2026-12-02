@@ -1,0 +1,10 @@
+{
+    // Recommended by copier-agent-workflow (written once: the project owns it from here; copier
+    // never overwrites it): the agents' extensions and the Backlog.md board. VS Code offers to
+    // install them when the folder opens (also over Remote-SSH).
+    "recommendations": [
+{%- for e in vscode_extensions %}
+        "{{ e }}"{{ "," if not loop.last }}
+{%- endfor %}
+    ]
+}

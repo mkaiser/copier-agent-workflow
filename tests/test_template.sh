@@ -11,6 +11,8 @@ git config user.email test@example.invalid; git config user.name test
 copier copy --trust --defaults --vcs-ref HEAD --data project_name=demo "$SRC" . >/dev/null
 python3 .agents/tools/mcp.py >/dev/null
 python3 backlog/tools/stubs.py
+# Without a devcontainer, .vscode/extensions.json recommends the agents' extensions and the board.
+grep -q '"anthropic.claude-code",' .vscode/extensions.json && grep -q '"ysamlan.vscode-backlog-md"$' .vscode/extensions.json
 backlog task create "First task" -m Next -l infra,agent -d "Do the first thing." --plain >/dev/null
 backlog task create "Second task" -m Next -l repo,person --dep T-001 -d "Then the second." --plain >/dev/null
 backlog task create "Weekly review" -m Recurring -l repo,agent --due-date 2000-01-03 -d "Review weekly." --plain >/dev/null
@@ -174,7 +176,7 @@ grep -q '"llmwiki"' .mcp.json && grep -q '"llmwiki"' .cursor/mcp.json && grep -q
 grep -q 'mcp__llmwiki__wiki_read_page' .claude/settings.json
 python3 .agents/tools/mcp.py --check
 python3 backlog/tools/summary.py && python3 backlog/tools/check.py
-test -f .devcontainer/Dockerfile
+test -f .devcontainer/Dockerfile && test ! -e .vscode/extensions.json
 grep -q '"waitFor": "postStartCommand"' .devcontainer/devcontainer.json && grep -q 'openai.chatgpt' .devcontainer/devcontainer.json && grep -q '/.codex,target=/home/user/.codex' .devcontainer/devcontainer.json
 # v0.5.2: initializeCommand holds no double quote (cmd.exe gets them as \"); init-host.sh creates the homes
 ! grep '"initializeCommand"' .devcontainer/devcontainer.json | sed 's/^ *"initializeCommand": "//; s/",$//' | grep -q '"'

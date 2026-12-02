@@ -1,5 +1,4 @@
 {%- set homes = {"claude-code": ".claude", "codex": ".codex", "cursor": ".cursor"} -%}
-{%- set exts = {"claude-code": ["anthropic.claude-code"], "codex": ["openai.chatgpt"], "cursor": []} -%}
 // Devcontainer of {{ project_name }} (copier-agent-workflow skeleton, written once: the project
 // owns it from here; copier never overwrites it). The agent toolchain is installed after the
 // start by .agents/tools/setup.sh, so a network problem does not break the image build.
@@ -40,10 +39,9 @@
     "customizations": {
         "vscode": {
             "extensions": [
-{%- for a in agents %}{% for e in exts[a] %}
-                "{{ e }}",
-{%- endfor %}{% endfor %}
-                "ysamlan.vscode-backlog-md"
+{%- for e in vscode_extensions %}
+                "{{ e }}"{{ "," if not loop.last }}
+{%- endfor %}
             ]
         }
     }

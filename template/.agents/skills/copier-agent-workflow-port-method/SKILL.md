@@ -27,7 +27,7 @@ step:
    script, or from the devcontainer (`devcontainer` answer: a skeleton calls it post-create
    and post-start); never copy its functions. Needs Linux or WSL, bash, Node.js 22+, Python 3, git, curl; a global
    npm install falls back to sudo. The VS Code extension `ysamlan.vscode-backlog-md` shows
-   the board.
+   the board (recommended by `.vscode/extensions.json`, or the devcontainer's extensions).
    MCP servers: one list, `.agents/mcp.json` (project-owned; `readOnlyTools` per server are
    allowed without asking, `agents` limits a server); `python3 .agents/tools/mcp.py` renders
    `.mcp.json` (+ Claude's `permissions.allow`), `.cursor/mcp.json`, the marked block of

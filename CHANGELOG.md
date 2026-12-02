@@ -3,6 +3,18 @@
 Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update).
 
+## v0.7.2
+
+- Without a devcontainer, `.vscode/extensions.json` (written once, then the project's) recommends
+  the agents' VS Code extensions and the Backlog.md board (`ysamlan.vscode-backlog-md`), which
+  until now only the devcontainer installed. Both take the list from the computed copier value
+  `vscode_extensions`.
+
+Manual:
+- A project that already has `.vscode/extensions.json`: copier keeps it; add
+  `ysamlan.vscode-backlog-md` (and the agents' extensions) to its `recommendations` by hand.
+- Install the recommended extensions (VS Code: *Extensions: Show Recommended Extensions*).
+
 ## v0.7.1
 
 From v0.6.0, update straight to v0.7.1 and do v0.7.0's manual steps too.

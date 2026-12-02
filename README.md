@@ -121,6 +121,8 @@ yourself first. Run it in one of three ways:
    - The image: the prerequisites above, `~/.local/bin` on PATH.
 3. **No container:** run `bash .agents/tools/setup.sh` on the machine (the prerequisites
    above, `~/.local/bin` on PATH). Run it again after every `copier update`.
+   `.vscode/extensions.json` (written once, then the project's) recommends the agents'
+   extensions and the Backlog.md board; VS Code offers them when the folder opens.
 
 After `copier update`: run `setup.sh` (the skill copier-agent-workflow-update does; in a container the next
 start does), so new releases, skill entries and MCP files arrive. Changes to the skeleton's

@@ -14,6 +14,7 @@ _skip_if_exists:
   - ".githooks/pre-commit"
   - ".devcontainer/devcontainer.json"
   - ".devcontainer/Dockerfile"
+  - ".vscode/extensions.json"
 
 project_name:
   type: str
@@ -55,6 +56,15 @@ devcontainer:
   type: bool
   help: Write a devcontainer skeleton (.devcontainer/, written once, then the project's)
   default: false
+
+vscode_extensions:
+  type: yaml
+  when: false
+  help: "Computed: the agents' VS Code extensions and the Backlog.md board (devcontainer.json, or .vscode/extensions.json without a devcontainer)"
+  default: >-
+    {{ (["anthropic.claude-code"] if "claude-code" in agents else [])
+       + (["openai.chatgpt"] if "codex" in agents else [])
+       + ["ysamlan.vscode-backlog-md"] }}
 
 claude_skill_links:
   type: str
