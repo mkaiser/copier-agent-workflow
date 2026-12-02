@@ -1,7 +1,8 @@
 # Changelog
 
 Per version: what changed, and what a project must do by hand on `copier update`
-(skill copier-agent-workflow-update).
+(skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
+`git describe` sees only those.
 
 ## v0.9.0
 
