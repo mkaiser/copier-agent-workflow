@@ -4,6 +4,17 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.9.2
+
+- `setup.sh` exits 1 when a tool is still not installed at the end of the run (download or build
+  failed, npm or uv missing, offline with none installed) and names those tools; a failed update
+  of an installed tool still only warns. A project's install script or devcontainer command saw
+  exit 0 before and went on without the agent toolchain (found in a project where a DNS blip at
+  container start left `~/.local/bin` empty and the llmwiki MCP server failed to start).
+
+Manual: none. A caller that chains on `setup.sh` (`&&`, `set -e`) now stops there while a tool
+is missing: intended.
+
 ## v0.9.1
 
 - Root `.gitattributes` (`* text=auto eol=lf`, written once): every text file LF, also in a

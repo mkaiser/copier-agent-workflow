@@ -151,6 +151,14 @@ echo '# unstaged edit' >> .githooks/pre-commit
 ( source <(sed -n '/^ensure_exec_bits()/,/^}/p' .agents/tools/setup.sh); ensure_exec_bits >/dev/null )
 test "$(git ls-files -s .githooks/pre-commit | cut -c1-6)" = 100755 && test "$(git rev-parse :.githooks/pre-commit)" = "$blob"
 sed -i '$d' .githooks/pre-commit
+# v0.9.2: a tool not installed at the end of setup.sh is MISSING (exit code 1); an installed one whose
+# update failed only warns
+( source <(sed -n '/^RERUN=/,/^}/p; /^current()/,/^}/p' .agents/tools/setup.sh)
+  failed nosuchtool nosuchtool-cmd "install failed" 2>/dev/null
+  failed git git "update failed" 2>/dev/null
+  current othertool "" "" 2>/dev/null
+  current git 2.0 "" >/dev/null
+  test "${MISSING[*]}" = "nosuchtool othertool" )
 # Wiki check: a named folder covers its direct files only; the method's own files never warn.
 mkdir -p .wiki/wiki/concepts src/deep
 printf -- '---\ntitle: X\ntype: concept\n---\nSee `src/` and `backlog/`.\n' > .wiki/wiki/concepts/x.md

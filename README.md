@@ -81,8 +81,9 @@ what each version needs by hand.
 - `core.hooksPath .githooks` (not in a copy vendored into another repo), the skill entries
   (`backlog/tools/stubs.py`), every agent's MCP file (`.agents/tools/mcp.py`).
 
-It takes no options, can run any number of times, and only warns when a download fails. A
-failing `stubs.py` or `mcp.py` gives exit code 1. It needs Linux or WSL, bash, Node.js 22+,
+It takes no options and can run any number of times. A failed update only warns (the installed
+copy stays); a tool still not installed at the end (download failed, npm or uv missing), or a
+failing `stubs.py` or `mcp.py`, gives exit code 1, so the calling script sees it. It needs Linux or WSL, bash, Node.js 22+,
 Python 3, git and curl; npm global installs (Backlog.md, codex) use sudo where npm's prefix
 belongs to root (passwordless, it runs unattended) or a user-owned prefix. On macOS install gh
 yourself first. Run it in one of three ways:
@@ -98,7 +99,7 @@ yourself first. Run it in one of three ways:
      the newest stable; pin what the project's stack supports), Node.js at `node_version`
      copied from the official `node` image, git, curl, jq, the non-root sudo user `user`,
      `~/.local/bin` on PATH, `en_US.UTF-8`. It installs only Debian packages; the agent
-     toolchain is downloaded after the start by `setup.sh`, so a failed download only warns.
+     toolchain is downloaded after the start by `setup.sh` (a failed first download: exit code 1).
      `host.docker.internal` reaches the host also on plain Docker Engine.
    - **Agent homes:** the homes of the chosen agents are bind-mounted from the host
      (`~/.claude`, `~/.codex`, `~/.cursor`), so logins, settings and memory
