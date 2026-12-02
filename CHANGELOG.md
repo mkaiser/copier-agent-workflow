@@ -1,7 +1,26 @@
 # Changelog
 
 Per version: what changed, and what a project must do by hand on `copier update`
-(skill copier-agent-workflow-method-update).
+(skill copier-agent-workflow-update).
+
+## v0.7.0
+
+- One update skill: copier-agent-workflow-method-update and copier-agent-workflow-tool-updates
+  merge into **copier-agent-workflow-update** (template part first, then the tools). New in
+  the tool part: each installed tool must run on this host (`<tool> --version` exits 0), not
+  only be the newest release.
+- `check.py`: a Backlog.md CLI that is installed but does not execute (its glibc binary on
+  musl/Alpine) skips `backlog doctor` with a note instead of a finding.
+- `setup.sh`: Backlog.md's installed version comes from its npm package, so a binary that does
+  not run is no longer reinstalled on every run; a warning says when it does not run.
+- README: pitfall for Alpine/musl hosts (PATH for non-interactive shells, Backlog.md).
+
+Manual:
+- copier removes the two old skills and their `.claude/skills/` stubs; `setup.sh` writes the
+  new stub.
+- The Recurring task that named copier-agent-workflow-tool-updates now names
+  copier-agent-workflow-update (create it if there is none); AGENTS.md and project skills that
+  name either old skill (`git grep -n 'method-update\|tool-updates'`) name the new one.
 
 ## v0.6.0
 

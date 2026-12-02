@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Validate backlog/ beyond `backlog doctor` (duplicates, self-dependencies, cycles; skipped
-where the Backlog.md CLI is not installed, as in CI).
+where the Backlog.md CLI is not installed, as in CI, or does not run on the host).
 
   check.py            check the worktree
   check.py --staged   check what the commit carries (the git index; honours GIT_INDEX_FILE)
@@ -289,8 +289,15 @@ def main(argv):
     bf.chdir_root()
     staged = "--staged" in argv
     errs = []
-    if not staged and shutil.which("backlog") is None:
+    runs = None if staged or shutil.which("backlog") is None else \
+        subprocess.run(["backlog", "--version"], capture_output=True, text=True)
+    if not staged and runs is None:
         print("check.py: backlog doctor skipped, the Backlog.md CLI is not installed", file=sys.stderr)
+    elif not staged and runs.returncode != 0:
+        # installed but does not execute here (e.g. its glibc binary on musl): a host problem
+        # for setup.sh and copier-agent-workflow-update to report, not a backlog finding
+        why = ((runs.stderr or runs.stdout).strip().splitlines() or ["exit %d" % runs.returncode])[0]
+        print(f"check.py: backlog doctor skipped, the Backlog.md CLI does not run here ({why})", file=sys.stderr)
     elif not staged:
         r = subprocess.run(["backlog", "doctor"], capture_output=True, text=True)
         if r.returncode != 0:

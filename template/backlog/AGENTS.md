@@ -78,7 +78,7 @@ layer (`skill_dirs`).
   gate, commit, report.
 - Recurring (each has a Recurring task holding its trigger):
   `copier-agent-workflow-review-code`, `copier-agent-workflow-doc-round`,
-  `copier-agent-workflow-memory-sweep`, `copier-agent-workflow-tool-updates`,
+  `copier-agent-workflow-memory-sweep`, `copier-agent-workflow-update`,
   `copier-agent-workflow-wiki-cleanup`.
 
 Tools (`backlog/tools/`; each runs in its own copy's root, from any directory):

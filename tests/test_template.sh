@@ -42,6 +42,10 @@ git add -A && git commit -qm "own skill"
 python3 backlog/tools/stubs.py | (! grep -q .)   # the template's own stubs are already current
 # Without the Backlog.md CLI (CI), check.py skips doctor and still checks the rest.
 PATH=$(dirname "$(command -v python3)"):/usr/bin:/bin python3 backlog/tools/check.py 2>&1 | grep -q 'doctor skipped'
+# A CLI that does not execute (a glibc binary on musl) skips doctor too, without a finding.
+B=$(mktemp -d); printf '#!/bin/sh\necho "Error relocating backlog: symbol not found" >&2; exit 127\n' > "$B/backlog"; chmod +x "$B/backlog"
+PATH="$B:$PATH" python3 backlog/tools/check.py 2>&1 | grep -q 'does not run here (Error relocating'
+rm -rf "$B"
 # An existing AGENTS.md is kept; its skeleton is written beside it.
 U=$(mktemp -d); trap 'rm -rf "$DST" "$U"' EXIT
 cd "$U"; git init -q -b main; git config user.email test@example.invalid; git config user.name test
@@ -59,7 +63,7 @@ test ! -e backlog/skills && test "$(ls backlog/milestones | grep -c '^m-5 ')" = 
 test ! -e AGENTS.general.md
 # ... and drops the skills under their old names.
 test ! -e .agents/skills/port-method && test ! -e .claude/skills/close-session
-test -f .agents/skills/copier-agent-workflow-method-update/SKILL.md
+test -f .agents/skills/copier-agent-workflow-update/SKILL.md
 # v0.4.0: the shipped pre-commit hook renders SUMMARY.md into the commit.
 N=$(mktemp -d); trap 'rm -rf "$DST" "$U" "$V" "$N"' EXIT
 cd "$N"; git init -q -b main; git config user.email test@example.invalid; git config user.name test

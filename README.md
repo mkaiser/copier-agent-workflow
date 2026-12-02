@@ -61,7 +61,7 @@ Then let an agent run the skill **copier-agent-workflow-port-method** with you: 
 tools (`.agents/tools/setup.sh` from the install script or devcontainer, MCP servers in
 `.agents/mcp.json`), gate wiring, migrating the existing todo list, wiki, recurring tasks.
 
-Update later with the skill **copier-agent-workflow-method-update** (`copier update` in a
+Update later with the skill **copier-agent-workflow-update** (`copier update` in a
 temporary worktree, because copier refuses a dirty tree, then `setup.sh`). CHANGELOG.md lists
 what each version needs by hand.
 
@@ -122,7 +122,7 @@ yourself first. Run it in one of three ways:
 3. **No container:** run `bash .agents/tools/setup.sh` on the machine (the prerequisites
    above, `~/.local/bin` on PATH). Run it again after every `copier update`.
 
-After `copier update`: run `setup.sh` (the skill method-update does; in a container the next
+After `copier update`: run `setup.sh` (the skill copier-agent-workflow-update does; in a container the next
 start does), so new releases, skill entries and MCP files arrive. Changes to the skeleton's
 Dockerfile are the project's, and need a rebuild.
 
@@ -138,6 +138,13 @@ Pitfalls:
   adds the read-only tools to Claude's `permissions.allow`; it never removes an entry.
 - After the first `setup.sh`, restart the agent session: Claude Code asks to approve the
   project's MCP servers, Codex to trust the project (it loads `.codex/config.toml` only then).
+- Alpine/musl hosts (e.g. the Home Assistant OS SSH add-on, whose home is recreated on every
+  start): put `~/.local/bin` on PATH for the processes the agent starts from, not only
+  interactive shells: an `init_commands` entry
+  `echo 'export PATH="$HOME/.local/bin:$PATH"' > /root/.zshenv` before `setup.sh` (zsh reads
+  it in every shell, also the one starting the VS Code server). Backlog.md publishes glibc
+  binaries only: its CLI does not run there; `setup.sh` warns, `check.py` skips
+  `backlog doctor`.
 - `setup.sh` and the hook run in bash: `.agents/tools/` and `.githooks/` carry a
   `.gitattributes` (LF) so a Windows checkout cannot give them CRLF.
 - A Windows shell that also sets `HOME` (Git Bash/MSYS) and starts VS Code breaks the mount
@@ -184,7 +191,7 @@ Migrate this repository to the working method copier-agent-workflow
 
 ```text
 Update this repository's working method to the latest copier-agent-workflow release, following
-`.agents/skills/copier-agent-workflow-method-update/SKILL.md`.
+`.agents/skills/copier-agent-workflow-update/SKILL.md`.
 
 1. Current version: `_commit` in `.copier-answers.yml`. Latest: the newest tag of
    https://github.com/mkaiser/copier-agent-workflow (`git ls-remote --tags`).

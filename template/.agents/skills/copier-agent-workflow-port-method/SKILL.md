@@ -87,7 +87,7 @@ step:
    name in the description): copier-agent-workflow-review-code and
    copier-agent-workflow-doc-round (write their project docs: `backlog/recurring/review-code.md`,
    `review-docs.md` with units and *Last executed*), copier-agent-workflow-memory-sweep,
-   copier-agent-workflow-tool-updates, copier-agent-workflow-wiki-cleanup, a backlog audit
+   copier-agent-workflow-update, copier-agent-workflow-wiki-cleanup, a backlog audit
    (copier-agent-workflow-backlog-housekeeping, audit mode). Then
    `python3 backlog/tools/derive.py` (it sets the label `recurring`).
 7. Gate green; commit per step; report what is left for the maintainer, and every place the
