@@ -3,6 +3,15 @@
 Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update).
 
+## v0.8.2
+
+- `precommit.sh` unsets `GIT_DIR` / `GIT_WORK_TREE`: git exports `GIT_DIR` to hooks in a linked
+  worktree (the update skill commits from one), and with it set a nested copy's staged checks
+  read the root's `backlog/config.yml` and failed (skill stubs "no longer exist", the nested
+  copy "holds no copy of the method").
+
+Manual: none.
+
 ## v0.8.1
 
 - `stubs.py` / `check.py`: the `copier-agent-workflow-*` skills of a `skill_dirs` layer are no

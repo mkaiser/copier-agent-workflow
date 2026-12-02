@@ -123,6 +123,11 @@ python3 .agents/tools/mcp.py >/dev/null
 grep -q '"llmwiki-shared"' .mcp.json && grep -q 'mcp__llmwiki-shared__wiki_read_page' .claude/settings.json
 python3 backlog/tools/check.py
 git add -A && bash .agents/tools/precommit.sh && git commit -qm nested --no-verify
+# v0.8.2: a commit from a linked worktree (git exports GIT_DIR to its hooks) checks the nested
+# copy in its own folder (it read the root's staged config.yml)
+WT=$(mktemp -d); git worktree add -q --detach "$WT/wt" HEAD
+(cd "$WT/wt" && python3 .agents/tools/mcp.py >/dev/null && echo x > note.txt && git add note.txt && git commit -qm "from a worktree")
+git worktree remove --force "$WT/wt"; rm -rf "$WT"
 cp shared/backlog/tasks/t-001*.md "$N/t.bak"
 sed -i 's/^status: .*/status: Bogus/' shared/backlog/tasks/t-001*.md
 { python3 backlog/tools/check.py 2>&1 || true; } | grep -q '^shared: '
