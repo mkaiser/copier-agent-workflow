@@ -4,6 +4,17 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.9.1
+
+- Root `.gitattributes` (`* text=auto eol=lf`, written once): every text file LF, also in a
+  Windows checkout under `core.autocrlf=true`. Only the tool folders and `backlog/` had LF
+  rules; the other files came out CRLF there and showed as modified in the container.
+
+Manual:
+- A project with a root `.gitattributes` of its own (copier skips the file): add
+  `* text=auto eol=lf` to it by hand.
+- In the update commit: `git add --renormalize .` (stages files committed with CRLF as LF).
+
 ## v0.9.0
 
 - Editor extensions (skeleton `devcontainer.json`, or `.vscode/extensions.json` without a

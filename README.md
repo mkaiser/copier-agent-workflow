@@ -163,9 +163,12 @@ Pitfalls:
   it in every shell, also the one starting the VS Code server). Backlog.md publishes glibc
   binaries only: its CLI does not run there; `setup.sh` warns, `check.py` skips
   `backlog doctor`.
-- `setup.sh` and the hook run in bash: `.agents/tools/`, `.githooks/` and `.wiki/tools/` carry a
-  `.gitattributes` (LF) so a Windows checkout cannot give them CRLF. The template repository's
-  own `.gitattributes` keeps its files LF in copier's clone, also under `core.autocrlf=true`.
+- A root `.gitattributes` (`* text=auto eol=lf`, written once) keeps every text file LF, also in
+  a Windows checkout under `core.autocrlf=true`, where CRLF files show as modified in the
+  container. `setup.sh` and the hook run in bash: `.agents/tools/`, `.githooks/` and
+  `.wiki/tools/` carry a `.gitattributes` (LF) of their own, which also holds in a project
+  with a root `.gitattributes` of its own. The template repository's own `.gitattributes` keeps
+  its files LF in copier's clone, also under `core.autocrlf=true`.
 - The hook runs on every commit of the repository, also one made on a Windows host outside
   the container (`core.hooksPath` is repo config): without a working `python3` there it skips
   the checks with a warning; the next commit from the container runs them.
