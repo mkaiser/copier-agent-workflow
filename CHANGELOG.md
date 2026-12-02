@@ -3,6 +3,15 @@
 Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update).
 
+## v0.8.4
+
+- `.wiki/tools/check.py --staged`: a staged change of line endings alone no longer warns ("changed and
+  no .wiki page is staged", "summary not staged"). A CRLF / LF renormalization commit (e.g. after
+  `* text=auto` in `.gitattributes`) stages hundreds of files and printed a warning for each one a wiki
+  page names.
+
+Manual: none.
+
 ## v0.8.3
 
 - Skeleton `devcontainer.json`: `postAttachCommand` also drops UNC `safe.directory` entries

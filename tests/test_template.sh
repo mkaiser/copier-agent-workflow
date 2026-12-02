@@ -163,6 +163,13 @@ mkdir -p shared/notes && echo n > shared/notes/n.txt && git add .wiki shared/not
 echo n2 > shared/notes/n.txt && git add shared/notes
 test -z "$(python3 .wiki/tools/check.py --staged 2>&1)"
 git reset -q
+# a change of line endings alone (renormalization) does not warn; a real change still does
+printf 'c\r\n' > src/c.txt && git add src/c.txt && git commit -qm crlf --no-verify
+printf 'c\n' > src/c.txt && git add src/c.txt
+test -z "$(python3 .wiki/tools/check.py --staged 2>&1)"
+printf 'c2\n' > src/c.txt && git add src/c.txt
+python3 .wiki/tools/check.py --staged 2>&1 | grep -q 'src/c.txt changed and no .wiki page'
+git reset -q
 # v0.5.0: skills in .agents/skills only; Claude entries; Recurring; toolchain, MCP, devcontainer.
 W=$(mktemp -d); trap 'rm -rf "$DST" "$U" "$V" "$N" "$W"' EXIT
 cd "$W"; git init -q -b main; git config user.email test@example.invalid; git config user.name test
