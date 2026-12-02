@@ -35,6 +35,13 @@ jobs:
             git --version && curl --version >/dev/null && jq --version'
           # the toolchain installs in it: setup.sh as postCreateCommand runs it (a copy, owned by user)
           git add -A && git -c user.email=t@example.invalid -c user.name=t commit -qm skeleton --no-verify
+          chmod -R a+rX "$D"   # mktemp's 0700, and the container's user is not the runner's
           docker run --rm -v "$D:/src:ro" skeleton bash -euc '
-            cp -r /src ~/p && cd ~/p && bash .agents/tools/setup.sh
-            backlog --version && command -v llmwiki-mcp && gh --version && copier --version && claude --version'
+            cp -r /src ~/p
+            cd ~/p
+            bash .agents/tools/setup.sh
+            backlog --version
+            command -v llmwiki-mcp
+            gh --version
+            copier --version
+            claude --version'
