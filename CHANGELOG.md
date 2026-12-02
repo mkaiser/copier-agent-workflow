@@ -3,6 +3,22 @@
 Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update).
 
+## v0.7.1
+
+v0.7.0 was not tagged on its own: update to v0.7.1, and do v0.7.0's manual steps too.
+
+- `setup.sh` stages the executable bit alone (`update-index --cacheinfo` on the blob the index
+  holds). v0.6.0's `update-index --chmod=+x` also staged the file's unstaged edits: in a shared
+  worktree, another session's, into whatever commit came next. `check.py`'s finding points to
+  `setup.sh` instead of that command.
+- `setup.sh`: a Backlog.md CLI installed other than by global npm is no longer reinstalled on
+  every run (its version falls back to `backlog --version`).
+- copier-agent-workflow-update, step 3: copier may stage mode changes either way (100644 →
+  100755 where a project recorded the scripts without the bit); `git reset -q`, and step 5's
+  `setup.sh` stages what the files need.
+
+Manual: none beyond v0.7.0's.
+
 ## v0.7.0
 
 - One update skill: copier-agent-workflow-method-update and copier-agent-workflow-tool-updates

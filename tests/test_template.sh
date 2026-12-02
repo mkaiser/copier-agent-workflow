@@ -124,6 +124,12 @@ git update-index --chmod=-x .githooks/pre-commit
 { python3 backlog/tools/check.py 2>&1 || true; } | grep -q '.githooks/pre-commit: not executable in git'
 git update-index --chmod=+x .githooks/pre-commit
 python3 backlog/tools/check.py
+# v0.7.1: setup.sh stages the bit alone, never the file's unstaged edits (another session's)
+git update-index --chmod=-x .githooks/pre-commit; blob=$(git rev-parse :.githooks/pre-commit)
+echo '# unstaged edit' >> .githooks/pre-commit
+( source <(sed -n '/^ensure_exec_bits()/,/^}/p' .agents/tools/setup.sh); ensure_exec_bits >/dev/null )
+test "$(git ls-files -s .githooks/pre-commit | cut -c1-6)" = 100755 && test "$(git rev-parse :.githooks/pre-commit)" = "$blob"
+sed -i '$d' .githooks/pre-commit
 # Wiki check: a named folder covers its direct files only; the method's own files never warn.
 mkdir -p .wiki/wiki/concepts src/deep
 printf -- '---\ntitle: X\ntype: concept\n---\nSee `src/` and `backlog/`.\n' > .wiki/wiki/concepts/x.md

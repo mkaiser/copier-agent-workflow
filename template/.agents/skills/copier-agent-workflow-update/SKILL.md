@@ -23,9 +23,9 @@ temporary worktree.
    changed, what a project must do by hand (new answers, renamed files, migrations).
 2. `W=$(mktemp -d); git worktree add --detach "$W" HEAD; cd "$W"`
 3. `copier update --vcs-ref <tag> --defaults` (`--data key=value` for new questions; answers
-   stay in `.copier-answers.yml`). With `core.fileMode=false` copier stages mode resets of
-   its files (100755 → 100644; `git diff --cached --summary`): `git reset -q` before
-   committing, then `bash .agents/tools/setup.sh` sets the bits again.
+   stay in `.copier-answers.yml`). With `core.fileMode=false` copier may stage mode changes
+   of its files, either way (`git diff --cached --summary`): `git reset -q`; `setup.sh` in
+   step 5 stages the bits the files need.
 4. Conflicts (inline markers or `.rej`): keep the project's adaptations, take the template's
    generic changes; `git grep -n '^<<<<<<<\|^>>>>>>>'` must find nothing.
 5. `bash .agents/tools/setup.sh` (newest releases, skill entries, MCP files: it runs stubs.py and

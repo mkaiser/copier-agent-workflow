@@ -37,7 +37,7 @@ Fails on:
   - (worktree mode) `.agents/tools/mcp.py --check`: a rendered MCP file out of date.
   - a file the template ships executable (`.githooks/pre-commit`, `.agents/tools/*.sh`, `mcp.py`)
     recorded in git without the executable bit (core.fileMode=false drops it on `git add`; git
-    then skips the hook silently): `git update-index --chmod=+x <file>`;
+    then skips the hook silently): `bash .agents/tools/setup.sh` stages the bit;
   - a `nested_copies` entry (config.yml) that holds no copy of the method; (worktree mode) a
     finding of a nested copy's own check.py.
 Runs in its own copy's root (backlog/tools/../..), from any directory; exits non-zero on any
@@ -271,7 +271,7 @@ def check_conflicts(staged, errs):
 def check_modes(errs):
     for p in bf.unexecutable():
         errs.append(f"{p}: not executable in git (core.fileMode=false drops the bit on git add; git"
-                    f" skips a hook without it): git update-index --chmod=+x {p}")
+                    f" skips a hook without it): bash .agents/tools/setup.sh stages the bit")
 
 
 def check_nested(staged, errs):
