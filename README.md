@@ -11,7 +11,8 @@ A working method for coding agents (Claude Code, Codex, Cursor), as a
 - **AGENTS.workflow.md**: portable rules (style, git in a shared worktree, docs, verifying),
   never edited in a project: a change goes upstream.
 - **backlog/**: a [Backlog.md](https://github.com/MrLesk/Backlog.md) backlog with its own
-  rules, a generated index (`SUMMARY.md`), a validator, ready/blocked as Kanban columns,
+  rules, a generated index (`SUMMARY.md`), a validator, Kanban columns that say what a waiting
+  task waits on (a decision, a dependency, an upstream release, a person's hands …),
   who-can-do-it labels, dependency counters, epics and events, recurring tasks.
 - **.wiki/tools/**: keeps an [LLM wiki](https://github.com/microsoft/llmwiki) (the agents'
   knowledge store) in step with docs and code.

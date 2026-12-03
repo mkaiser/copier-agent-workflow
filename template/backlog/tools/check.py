@@ -12,10 +12,13 @@ Fails on:
     label (`topic_labels`) first, plus any of the other configured `labels`; not exactly one
     actor label (`actor_labels`: who can do the work once unblocked) right after the topic
     (the VS Code board shows the first two labels);
-  - status Blocked or Ready that disagrees with the task's state (an open task dependency, a
-    `requires:` need, or milestone Blocker/Decision): run backlog/tools/derive.py;
+  - a derived status (Ready or what the task waits on: Decision, On-demand, Go, Dependency,
+    Upstream-release, Event, Hands) that disagrees with the task's state (milestone Decision,
+    an open task dependency, the kinds of its `requires:` needs): run backlog/tools/derive.py;
+  - config.yml `statuses` lacking one of them;
   - a dependency on an archived task (remove it) or on an unknown id;
-  - `requires:` that is not a list of strings;
+  - `requires:` that is not a list of strings, or an entry that does not start with its kind
+    (`go:`, `upstream-release:`, `event:`, `hands:`, `on-demand:`);
   - a `parent_task_id` naming no task, or an archived parent with open subtasks;
   - a label in config.yml's `topic_labels` or `actor_labels` that `labels` (Backlog.md's list
     of all labels) does not contain;
@@ -101,6 +104,9 @@ def check_tasks(staged, errs):
         errs.append(f"backlog/config.yml: `labels` lacks {bf.RECURRING_LABEL!r} (set by derive.py on recurring tasks)")
     if bf.RECURRING_STATUS not in statuses:
         errs.append(f"backlog/config.yml: `statuses` lacks {bf.RECURRING_STATUS!r} (set by derive.py on recurring tasks)")
+    for s in bf.DERIVED:
+        if s not in statuses:
+            errs.append(f"backlog/config.yml: `statuses` lacks {s!r} (set by derive.py)")
     tasks = {}
     for path, text in bf.read_files("tasks", staged).items():
         try:
@@ -131,8 +137,9 @@ def check_tasks(staged, errs):
         if tl and tl[0] not in topics:
             errs.append(f"{path}: the topic label comes first")
         why = bf.blocked_reasons(fm, {t: f for t, (_, f) in tasks.items()}, titles)
-        if fm.get("status") in ("Blocked", "Ready") and fm.get("status") != ("Blocked" if why else "Ready"):
-            errs.append(f"{path}: status {fm.get('status')} but " + (f"blocked ({'; '.join(why)})"
+        want = bf.wait_status(why)
+        if fm.get("status") in bf.DERIVED and fm.get("status") != want and all(k for k, _ in why):
+            errs.append(f"{path}: status {fm.get('status')} but " + (f"{want} ({'; '.join(r for _, r in why)})"
                         if why else "nothing blocks it") + ": run backlog/tools/derive.py")
         acts = [x for x in tl if x in actors]
         if len(acts) != 1:
@@ -160,6 +167,11 @@ def check_tasks(staged, errs):
         req = fm.get("requires", [])
         if not isinstance(req, list) or not all(isinstance(r, str) and r for r in req):
             errs.append(f"{path}: requires: must be a list of non-empty strings")
+        else:
+            for r in req:
+                if bf.need_kind(r) is None:
+                    errs.append(f"{path}: requires: {r!r} needs a kind: "
+                                + ", ".join(f"{k}:" for k in bf.NEED_KINDS))
     return set(tasks) | archived
 
 

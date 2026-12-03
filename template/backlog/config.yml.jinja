@@ -1,6 +1,6 @@
 project_name: "{{ project_name }}"
 default_status: "Ready"
-statuses: ["Blocked", "Ready", "WIP", "Built", "Done", "Recurring"]
+statuses: ["Decision", "Go", "Hands", "Dependency", "Upstream-release", "Event", "On-demand", "Ready", "WIP", "Built", "Done", "Recurring"]
 labels: [{% for l in topic_labels + actor_labels + cross_labels + ["recurring"] %}"{{ l }}"{% if not loop.last %}, {% endif %}{% endfor %}]
 date_format: "yyyy-mm-dd"
 max_column_width: 20

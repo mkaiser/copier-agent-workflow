@@ -33,7 +33,31 @@ sed -i 's/^status: Recurring$/status: Ready/' backlog/tasks/t-003*.md
 ! python3 backlog/tools/check.py >/dev/null 2>&1
 python3 backlog/tools/derive.py | grep -q 'T-003: Ready -> Recurring'
 python3 backlog/tools/check.py
-grep -q '^| \[T-002 (Second task)\].*| Blocked | 1 |' backlog/SUMMARY.md
+grep -q '^| \[T-002 (Second task)\].*| Dependency | 1 |' backlog/SUMMARY.md
+# v0.15.0: a waiting task's status names what unblocks it: the kind of each `requires:` entry,
+# a dependency, milestone Decision; the first of WAITING wins. An entry without a kind fails.
+backlog task create "Needs hands" -m Future -l repo,person -d "Needs a person." --plain >/dev/null
+f=$(ls backlog/tasks/t-004*.md)
+sed -i 's/^\(milestone: .*\)$/\1\nrequires:\n  - "two free SATA ports"/' "$f"
+if python3 backlog/tools/derive.py >/dev/null 2>&1; then exit 1; fi   # set -e ignores a `!` command
+{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "requires: 'two free SATA ports' needs a kind"
+sed -i 's/^  - "two free SATA ports"$/  - "hands: two free SATA ports"/' "$f"
+python3 backlog/tools/derive.py | grep -q 'T-004: Ready -> Hands'
+python3 backlog/tools/summary.py && python3 backlog/tools/check.py
+sed -i 's/^  - "hands: two free SATA ports"$/  - "hands: two free SATA ports"\n  - "upstream-release: tool >= 2.0"/' "$f"
+python3 backlog/tools/derive.py | grep -q 'T-004: Hands -> Upstream-release'
+sed -i 's/^dependencies: \[\]$/dependencies:\n  - T-001/' "$f"
+python3 backlog/tools/derive.py | grep -q 'T-004: Upstream-release -> Dependency'
+sed -i 's/^  - "upstream-release: tool >= 2.0"$/  - "on-demand: a site that wants it"/' "$f"
+python3 backlog/tools/derive.py | grep -q 'T-004: Dependency -> On-demand'
+python3 backlog/tools/next.py --waiting on-demand | grep -q 'T-004 (Needs hands).*T-001 (First task); hands: two free SATA ports; on-demand: a site'
+python3 backlog/tools/summary.py
+grep -q '^Waiting (see \[Waiting\](#waiting)): On-demand 1, Dependency 1\.$' backlog/SUMMARY.md
+grep -q '^### On-demand (1)$' backlog/SUMMARY.md
+sed -i 's/^status: On-demand$/status: Hands/' "$f"
+{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "status Hands but On-demand"
+git rm -q --cached --ignore-unmatch "$f"; rm "$f"
+python3 backlog/tools/derive.py; python3 backlog/tools/summary.py; python3 backlog/tools/check.py
 test -f AGENTS.workflow.md && test ! -e AGENTS.general.md
 grep -q '^# Agent instructions (demo)' .agents/AGENTS.skeleton.md
 # Skills carry the template's name; backlog files are LF.

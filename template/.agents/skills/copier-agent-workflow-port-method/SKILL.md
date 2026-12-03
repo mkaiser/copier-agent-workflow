@@ -63,7 +63,7 @@ step:
    number kept where it has one (write the files directly; `backlog task create` mints new
    ids): title = 1–4 word brief, first description line = one sentence, the rest and any plan
    in the body, nothing dropped; milestone, topic and actor labels, `dependencies`,
-   `requires:`.
+   `requires:` (each need with its kind, `backlog/AGENTS.md`).
    - A plan for one item: the task's plan section; its status log the task's notes, newest
      last (reverse a log kept newest first).
    - A plan for several items: a doc in `backlog/docs/`, linked from each task.
@@ -84,7 +84,7 @@ step:
    seed to this project, with a `Seed: llmwiki template <v>` line. It is injected at session
    start: keep it under ~2 KB, and move detail to files it names (e.g. `.wiki/schema/`)
    rather than dropping it. Agent findings scattered in docs or memory become wiki pages.
-6. **Recurring tasks** (milestone Recurring, `due_date` or a `requires:` trigger, the skill
+6. **Recurring tasks** (milestone Recurring, `due_date` or a `requires:` `event:` trigger, the skill
    name in the description): copier-agent-workflow-review-code and
    copier-agent-workflow-doc-round (write their project docs: `backlog/recurring/review-code.md`,
    `review-docs.md` with units and *Last executed*), copier-agent-workflow-memory-sweep,

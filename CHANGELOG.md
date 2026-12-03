@@ -4,6 +4,36 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.15.0
+
+- A waiting task's status says what unblocks it, one board column each, instead of one Blocked
+  for every reason: Decision (milestone Decision), On-demand (a need that may never come), Go
+  (the maintainer's OK or a time slot), Dependency (an open task), Upstream-release, Event
+  (something in the running system), Hands (a person, hardware, an account). A task with
+  several takes the first in that order (`WAITING` in `backlog_files.py`). In a project most
+  of a hundred Blocked tasks waited on the maintainer, and the board did not show it.
+- `requires:` entries start with their kind (`go:`, `upstream-release:`, `event:`, `hands:`,
+  `on-demand:`), which names the status; check.py fails an entry without one, derive.py leaves
+  its task as it is and exits 1. check.py also fails a `statuses` list lacking a derived status.
+- SUMMARY.md: a count per waiting status at the top and a *Waiting* section listing what each
+  task waits on (Decision has its milestone's section). `next.py --waiting <status>` lists one
+  column with its reasons.
+- Milestone Blocker is gone: the status now says why a task waits, so Blocker and Future
+  differed only in name. Skill copier-agent-workflow-backlog-housekeeping checks each waiting
+  status against its reasons.
+
+Manual:
+- `backlog/config.yml` (copier writes it once): in `statuses` replace `"Blocked"` with
+  `"Decision", "Go", "Hands", "Dependency", "Upstream-release", "Event", "On-demand"` (the
+  board's column order; keep the rest).
+- Prefix every `requires:` entry (open tasks, Recurring triggers included: `event:`) with its
+  kind; `python3 backlog/tools/check.py` names each one left.
+- Milestone Blocker: move its tasks to Future or Next (`backlog task edit <id> -m Future`); a
+  task there whose wait sat only in its description ("At the next …") gets a `requires:`
+  entry; then delete `backlog/milestones/m-2 - blocker.md` (milestones are the project's) and
+  fix links to it.
+- `python3 backlog/tools/derive.py`, `summary.py`, `check.py`.
+
 ## v0.14.0
 
 - `check.py`: the REMOVE-WHEN check leaves out every folder below the root with a backlog of its
