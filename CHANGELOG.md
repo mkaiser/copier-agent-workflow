@@ -4,6 +4,19 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.11.0
+
+- The marker for code correct only for a while is `REMOVE-WHEN(<the event that ends it>)`
+  (was `ONE-SHOT(...)`): it says what to do and when, for a migration as for a workaround that
+  lasts months, where "one-shot" fit only the run-once migration. Forms: `REMOVE-WHEN(T-###)`
+  (backlog/AGENTS.md), a fix outside the repo `REMOVE-WHEN(<what ends it>, <owner>/<repo>#<n>)`
+  (AGENTS.workflow.md, `backlog/tools/stubs.py`), the project's own in AGENTS.md.
+
+Manual:
+- Rename every `ONE-SHOT(` marker in the project to `REMOVE-WHEN(`, and a trigger written as
+  the state the code is correct in to the event that ends it (`k3s<=v1.2.3` →
+  `k3s>v1.2.3`); the project's marker checker and AGENTS.md's forms line follow.
+
 ## v0.10.0
 
 Found running a dozen agents in parallel on one shared worktree:

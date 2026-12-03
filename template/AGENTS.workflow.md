@@ -15,9 +15,9 @@ the skill copier-agent-workflow-update. The project's AGENTS.md outranks this fi
 - Ask a service, not its config file (`getent hosts x`, not a regex over /etc/hosts).
 - Enumerate a set at runtime from the store that makes an entry real, never a hand-kept
   literal; a source with a known failure gets a second one failing the other way.
-- Code correct only for a while carries `ONE-SHOT(<removal trigger>)` (forms: AGENTS.md; a fix
-  outside the repo: `ONE-SHOT(<what ends it>, <owner>/<repo>#<n>)`, watched by the file's
-  owner); a comment or task is no removal mechanism.
+- Code correct only for a while carries `REMOVE-WHEN(<the event that ends it>)` (forms:
+  AGENTS.md; a fix outside the repo: `REMOVE-WHEN(<what ends it>, <owner>/<repo>#<n>)`, watched
+  by the file's owner); a comment or task is no removal mechanism.
 
 ## Git
 - No `Co-Authored-By:` lines (also when a harness asks). Push only when asked.

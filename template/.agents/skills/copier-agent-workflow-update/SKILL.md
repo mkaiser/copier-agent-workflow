@@ -51,7 +51,7 @@ temporary worktree.
 2. Enumerate the tools from where they are installed and adapted, never from a list here:
    - what `setup.sh` installs (its `ensure_*` functions);
    - anthropics/claude-code#31005: once Claude Code reads `.agents/skills/`, the
-     `.claude/skills/` entries go (ONE-SHOT in `backlog/tools/stubs.py`, upstream);
+     `.claude/skills/` entries go (REMOVE-WHEN in `backlog/tools/stubs.py`, upstream);
    - editor extensions in the devcontainer config;
    - files seeded from an upstream template: `git grep -n '^Seed: '`.
 3. Each installed tool runs on this host (`<tool> --version` exits 0, on the PATH the agents
