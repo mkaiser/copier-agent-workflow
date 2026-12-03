@@ -4,6 +4,32 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.16.0
+
+- Agent guard: `.agents/tools/guard.py` is the pre-tool hook of every agent. It tells the agent by
+  its payload (Claude Code; Copilot in VS Code and its CLI, which read `.claude/settings.json`;
+  VS Code's Claude harness; Codex; Cursor; Cline), runs the guard modules and answers in the
+  agent's form (exit 2, Cline's `{"cancel"}`, Cursor's `{"permission"}`). A module that fails, a
+  missing script or a missing python3 blocks the call. `guard.py --write` (setup.sh) registers it
+  per `agents`: `hooks.PreToolUse` in `.claude/settings.json`, `.codex/hooks.json`,
+  `.cursor/hooks.json`, changing only its own entry; `--check` (precommit, check.py) fails a
+  missing registration; `--selftest` runs the parser and each module's `CASES`.
+- Guard modules: `.agents/guards/*.py` (upstream's and the project's) and `<layer>/.agents/guards/`
+  of a vendored layer. Upstream ships `git_bypass.py`: blocks `--no-verify`, `git commit -n`,
+  `commit-tree`, `update-ref`, `git -c core.hooksPath=…` and changing core.hooksPath; commit
+  messages and heredocs are not read as commands. AGENTS.workflow.md *Git* names the guard and
+  the pre-push hook; an editor's commit button that skips hooks is no way to commit.
+- `.githooks/pre-push` (written once, then the project's) calls `.agents/tools/prepush.sh`:
+  `precommit.sh --all` on each pushed tip in a temporary worktree. Catches commits made around
+  the pre-commit hook (VS Code's Agents window commits with `--no-verify`); skips with a warning
+  without python3, as precommit.sh does.
+
+Manual:
+- `bash .agents/tools/setup.sh`: registers the guard and sets the executable bits of the new
+  files; commit `.claude/settings.json` (and `.codex/hooks.json`, `.cursor/hooks.json`).
+- A project that already ran a pre-tool hook of its own keeps it: guard.py adds its entry first
+  and leaves the others. A rule that fits a guard module can move into `.agents/guards/`.
+
 ## v0.15.0
 
 - A waiting task's status says what unblocks it, one board column each, instead of one Blocked

@@ -39,8 +39,9 @@ step:
    Project skills that live only in `.claude/skills/` move to `.agents/skills/` (`git mv`);
    skills of a vendored layer (subtree, submodule) stay there: list their folder in
    `skill_dirs` (`backlog/config.yml`). MCP tools read files outside the agent's file tools:
-   a guard hook on Read/Bash (secrets, NDA paths) must also match the MCP tools
-   (`mcp__llmwiki.*`).
+   a project's own guard (secrets, NDA paths) is a module in `.agents/guards/` (`check(call)`,
+   `CASES`; `.agents/tools/guard.py` runs it for every agent and every tool, MCP tools included),
+   not a hook of one agent; an existing pre-tool hook moves there.
    **Nested copies**: a part with work and knowledge of its own (a board revision, a vendored
    layer on the method) can carry a second copy: `copier copy … <dir>`, then list `<dir>` in
    `nested_copies` of the root `backlog/config.yml`. The root precommit and check.py run its

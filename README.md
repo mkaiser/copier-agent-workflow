@@ -22,6 +22,12 @@ A working method for coding agents (Claude Code, Codex, Cursor), as a
   checks with Playwright (whose system libraries the devcontainer skeleton carries).
 - **One MCP list**: `.agents/mcp.json`; `.agents/tools/mcp.py` renders every agent's MCP
   file from it.
+- **One agent guard**: `.agents/tools/guard.py` is the pre-tool hook of every agent (Claude Code,
+  Copilot and VS Code's Claude harness through `.claude/settings.json`, Codex, Cursor; Cline through
+  a layer's `.clinerules/hooks/PreToolUse`); it reads each agent's payload and answers in its form.
+  Rules are guard modules in `.agents/guards/` (and `<layer>/.agents/guards/` of a vendored layer);
+  the method ships `git_bypass.py`: no commit around the hooks. `.githooks/pre-push` checks each
+  pushed tip in a temporary worktree.
 
 Per project you answer (copier.yml): `project_name` (required), topic, actor and
 cross-cutting labels, the docs folder, the gate command, the agents in use, a devcontainer
@@ -33,11 +39,11 @@ A part with work and knowledge of its own (a board revision in a monorepo) can c
 copy of the method: `copier copy` into its folder, then list the folder in `nested_copies` of the
 root `backlog/config.yml` (the root's precommit, check.py and MCP files then cover it).
 
-| Agent (`agents`) | reads skills from | MCP file written by `mcp.py` | CLI installed by `setup.sh` |
-|---|---|---|---|
-| claude-code | `.claude/skills/` only: one entry per skill (stub or symlink) | `.mcp.json` + `permissions.allow` in `.claude/settings.json` | yes |
-| codex | `.agents/skills/` | `.codex/config.toml` (marked block; trusted projects only) | `@openai/codex` |
-| cursor | `.agents/skills/`, `.cursor/skills/`, also `.claude/skills/` (shows each skill twice next to Claude entries) | `.cursor/mcp.json` | – (IDE) |
+| Agent (`agents`) | reads skills from | MCP file written by `mcp.py` | hook registered by `guard.py` | CLI installed by `setup.sh` |
+|---|---|---|---|---|
+| claude-code | `.claude/skills/` only: one entry per skill (stub or symlink) | `.mcp.json` + `permissions.allow` in `.claude/settings.json` | `hooks.PreToolUse` in `.claude/settings.json` (Copilot reads it too) | yes |
+| codex | `.agents/skills/` | `.codex/config.toml` (marked block; trusted projects only) | `.codex/hooks.json` (trusted projects only; Codex does not enforce a deny on `apply_patch` yet) | `@openai/codex` |
+| cursor | `.agents/skills/`, `.cursor/skills/`, also `.claude/skills/` (shows each skill twice next to Claude entries) | `.cursor/mcp.json` | `.cursor/hooks.json` (`failClosed`) | – (IDE) |
 
 The Claude Code entries go once Claude Code reads `.agents/skills/` (anthropics/claude-code#31005).
 
@@ -56,7 +62,7 @@ copier copy --vcs-ref <tag> --defaults --overwrite gh:mkaiser/copier-agent-workf
 In a git repository with a clean tree: `--defaults` answers what `--data` leaves open,
 `--overwrite` replaces a file the project already has (each shows in `git diff`, and
 copier-agent-workflow-port-method merges its project specifics back), except `AGENTS.md`,
-`backlog/config.yml`, the milestones, `.agents/mcp.json`, `.githooks/pre-commit`, the
+`backlog/config.yml`, the milestones, `.agents/mcp.json`, `.githooks/pre-commit` and `pre-push`, the
 devcontainer skeleton and `.vscode/extensions.json`, which are never overwritten (`.wiki/AGENTS.md` is llmwiki's, copier never writes it). The AGENTS.md
 skeleton is written to `.agents/AGENTS.skeleton.md` either way.
 
@@ -81,7 +87,8 @@ what each version needs by hand.
   each at its newest release, looked up on every run (offline: the installed one stays); a
   warning when `~/.local/bin` is not on the caller's PATH or another copy shadows a tool;
 - `core.hooksPath .githooks` (not in a copy vendored into another repo), the skill entries
-  (`backlog/tools/stubs.py`), every agent's MCP file (`.agents/tools/mcp.py`).
+  (`backlog/tools/stubs.py`), every agent's MCP file (`.agents/tools/mcp.py`), every agent's
+  pre-tool hook (`.agents/tools/guard.py --write`).
 
 It takes no options and can run any number of times. A failed update only warns (the installed
 copy stays); a tool still not installed at the end (download failed, npm or uv missing), or a

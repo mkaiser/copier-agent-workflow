@@ -9,8 +9,59 @@ cd "$DST"
 git init -q -b main
 git config user.email test@example.invalid; git config user.name test
 copier copy --trust --defaults --vcs-ref HEAD --data project_name=demo "$SRC" . >/dev/null
-python3 .agents/tools/mcp.py >/dev/null
+python3 .agents/tools/mcp.py >/dev/null && python3 .agents/tools/guard.py --write >/dev/null
 python3 backlog/tools/stubs.py
+# v0.16.0: the agent guard - registered for claude-code first in PreToolUse, a project's own entry
+# kept and nothing doubled; the hook answers each agent in its form; a commit around the hook,
+# a missing guard script, a layer's module and a broken module block.
+python3 .agents/tools/guard.py --selftest >/dev/null
+python3 .agents/tools/guard.py --check
+python3 - <<'EOF'
+import json
+pre = json.load(open(".claude/settings.json"))["hooks"]["PreToolUse"]
+assert pre[0]["matcher"] == "*" and ".agents/tools/guard.py" in pre[0]["hooks"][0]["command"], pre
+p = ".claude/settings.json"; d = json.load(open(p))
+d["hooks"]["PreToolUse"].append({"matcher": "Read", "hooks": [{"type": "command", "command": "own-hook.sh"}]})
+json.dump(d, open(p, "w"), indent=2)
+EOF
+python3 .agents/tools/guard.py --write >/dev/null && python3 .agents/tools/guard.py --check
+test "$(grep -c 'agents/tools/guard.py' .claude/settings.json)" = 1 && grep -q own-hook.sh .claude/settings.json
+CMD=$(python3 -c "import json; print(json.load(open('.claude/settings.json'))['hooks']['PreToolUse'][0]['hooks'][0]['command'])")
+hook() { local rc=0; printf '%s' "$1" | env -u CLAUDE_PROJECT_DIR bash -c "$CMD" >"$DST/.hook.out" 2>"$DST/.hook.err" || rc=$?; echo "$rc"; }
+test "$(hook '{"tool_name":"Bash","tool_input":{"command":"git commit --no-verify -m x"}}')" = 2
+grep -q 'git_bypass.py' "$DST/.hook.err"
+test "$(hook '{"tool_name":"Bash","tool_input":{"command":"git commit -m \"no --no-verify here\""}}')" = 0
+test "$(hook '{"preToolUse":{"toolName":"execute_command","parameters":{"command":"git commit -n"}}}')" = 0
+grep -q '"cancel": true' "$DST/.hook.out"
+test "$(hook '{"hook_event_name":"beforeShellExecution","cursor_version":"2","command":"git status"}')" = 0
+grep -q '"permission": "allow"' "$DST/.hook.out"
+mkdir -p layer/.agents/guards && printf 'def check(call):\n    return "secret" if any("secret" in p for p in call.paths()) else None\n' > layer/.agents/guards/secrets.py
+test "$(hook '{"tool_name":"Read","tool_input":{"file_path":"a/secret.txt"}}')" = 2
+test "$(hook '{"tool_name":"Read","tool_input":{"file_path":"a/open.txt"}}')" = 0
+printf 'def check(call):\n    return 1/0\n' > layer/.agents/guards/broken.py
+test "$(hook '{"tool_name":"Read","tool_input":{"file_path":"a/open.txt"}}')" = 2
+grep -q 'guard broken.py failed' "$DST/.hook.err"
+rm -rf layer "$DST/.hook.out" "$DST/.hook.err"
+E=$(mktemp -d); rc=0; (cd "$E" && echo '{}' | env -u CLAUDE_PROJECT_DIR bash -c "$CMD" 2>/dev/null) || rc=$?; test "$rc" = 2; rm -rf "$E"
+# codex and cursor get their own files; an unknown argument exits 2
+cp .copier-answers.yml "$DST/.answers.bak"
+python3 - <<'EOF'
+import re
+p = ".copier-answers.yml"; s = open(p).read()
+s = re.sub(r"^agents:.*?(?=^\S)", "agents: [claude-code, codex, cursor]\n", s, flags=re.S | re.M)
+open(p, "w").write(s)
+EOF
+python3 .agents/tools/guard.py --write >/dev/null && python3 .agents/tools/guard.py --check
+python3 - <<'EOF'
+import json
+c = json.load(open(".codex/hooks.json"))["hooks"]["PreToolUse"][0]
+assert c["matcher"] == "*" and ".agents/tools/guard.py" in c["hooks"][0]["command"], c
+k = json.load(open(".cursor/hooks.json"))
+assert k["version"] == 1 and all(k["hooks"][e][0]["failClosed"] for e in ("beforeShellExecution", "beforeReadFile", "beforeMCPExecution")), k
+EOF
+mv "$DST/.answers.bak" .copier-answers.yml; rm -rf .codex .cursor
+rc=0; python3 .agents/tools/guard.py --bogus 2>/dev/null || rc=$?; test "$rc" = 2
+test -z "$(find .agents -name __pycache__)"
 # Without a devcontainer, .vscode/extensions.json recommends the agents' extensions and the method's.
 python3 -c 'import json, re, sys; r = json.loads(re.sub(r"(?m)^\s*//.*$", "", open(".vscode/extensions.json").read()))["recommendations"]
 sys.exit(r != ["anthropic.claude-code", "ysamlan.vscode-backlog-md", "mhutchie.git-graph", "bierner.markdown-mermaid", "saoudrizwan.claude-dev"])'
@@ -134,7 +185,7 @@ test -f .agents/skills/copier-agent-workflow-update/SKILL.md
 N=$(mktemp -d); trap 'rm -rf "$DST" "$U" "$V" "$N"' EXIT
 cd "$N"; git init -q -b main; git config user.email test@example.invalid; git config user.name test
 copier copy --trust --defaults --vcs-ref HEAD --data project_name=demo --data 'skill_dirs=[shared/.agents/skills]' "$SRC" . >/dev/null
-python3 .agents/tools/mcp.py >/dev/null
+python3 .agents/tools/mcp.py >/dev/null && python3 .agents/tools/guard.py --write >/dev/null
 test -x .githooks/pre-commit
 grep -q '^skill_dirs: \["shared/.agents/skills"\]' backlog/config.yml
 git config core.hooksPath .githooks
@@ -159,6 +210,19 @@ rm -r .agents/skills/gone
 git add -A && git commit -qm "with hook"
 git show HEAD:backlog/SUMMARY.md | grep -q 'T-001 (Hooked task)'
 python3 backlog/tools/summary.py && python3 backlog/tools/check.py
+# v0.16.0: the pre-push hook checks the pushed tip in a temporary worktree: a commit made around
+# the pre-commit hook that breaks a check is refused, a checked one goes out.
+R=$(mktemp -d); git init -q --bare "$R"; git remote add origin "$R"
+test -x .githooks/pre-push
+git push -q origin main
+printf '# REMOVE-WHEN(T-999): gone\n' > unchecked.sh
+git add unchecked.sh && git commit -qm "around the hook" --no-verify
+rc=0; git push -q origin main 2>/dev/null || rc=$?; test "$rc" != 0
+test "$(git rev-parse origin/main)" != "$(git rev-parse HEAD)"
+test "$(git worktree list | wc -l)" = 1
+git rm -q unchecked.sh && git commit -qm "checked"
+git push -q origin main && test "$(git rev-parse origin/main)" = "$(git rev-parse HEAD)"
+git remote remove origin; rm -rf "$R"
 # A nested copy (a vendored layer on the method) checks itself from any directory.
 mkdir -p "$N/shared" && cd "$N/shared"
 copier copy --trust --defaults --vcs-ref HEAD --data project_name=shared "$SRC" . >/dev/null
@@ -179,14 +243,14 @@ test ! -e shared/.mcp.json
 sed -i 's/^nested_copies: .*/nested_copies: ["shared"]/' backlog/config.yml
 test "$(python3 backlog/tools/backlog_files.py nested)" = shared
 mkdir -p shared/.wiki/wiki
-python3 .agents/tools/mcp.py >/dev/null
+python3 .agents/tools/mcp.py >/dev/null && python3 .agents/tools/guard.py --write >/dev/null
 grep -q '"llmwiki-shared"' .mcp.json && grep -q 'mcp__llmwiki-shared__wiki_read_page' .claude/settings.json
 python3 backlog/tools/check.py
 git add -A && bash .agents/tools/precommit.sh && git commit -qm nested --no-verify
 # v0.8.2: a commit from a linked worktree (git exports GIT_DIR to its hooks) checks the nested
 # copy in its own folder (it read the root's staged config.yml)
 WT=$(mktemp -d); git worktree add -q --detach "$WT/wt" HEAD
-(cd "$WT/wt" && python3 .agents/tools/mcp.py >/dev/null && echo x > note.txt && git add note.txt && git commit -qm "from a worktree")
+(cd "$WT/wt" && python3 .agents/tools/mcp.py >/dev/null && python3 .agents/tools/guard.py --write >/dev/null && echo x > note.txt && git add note.txt && git commit -qm "from a worktree")
 git worktree remove --force "$WT/wt"; rm -rf "$WT"
 cp shared/backlog/tasks/t-001*.md "$N/t.bak"
 sed -i 's/^status: .*/status: Bogus/' shared/backlog/tasks/t-001*.md
@@ -256,6 +320,7 @@ done
 test -f backlog/recurring/README.md
 grep -q '"recurring"' backlog/config.yml
 bash -n .agents/tools/setup.sh && bash -n .githooks/pre-commit && bash -n .agents/tools/precommit.sh
+bash -n .githooks/pre-push && bash -n .agents/tools/prepush.sh && grep -qx 'bash .agents/tools/prepush.sh "$@"' .githooks/pre-push
 grep -qx 'bash .agents/tools/precommit.sh' .githooks/pre-commit
 grep -q '^check_path$' .agents/tools/setup.sh
 ! grep -nE '_VERSION=|two weeks' .agents/tools/setup.sh
@@ -270,6 +335,7 @@ python3 .agents/tools/mcp.py >/dev/null
 grep -q '"llmwiki"' .mcp.json && grep -q '"llmwiki"' .cursor/mcp.json && grep -q '^mcp_servers."llmwiki".command = "llmwiki-mcp"' .codex/config.toml
 grep -q 'mcp__llmwiki__wiki_read_page' .claude/settings.json
 python3 .agents/tools/mcp.py --check
+python3 .agents/tools/guard.py --write >/dev/null && python3 .agents/tools/guard.py --check
 python3 backlog/tools/summary.py && python3 backlog/tools/check.py
 test -f .devcontainer/Dockerfile && test ! -e .vscode/extensions.json
 # v0.8.0: the image's Python and Node come from the answers; gh's login lives in the mount
