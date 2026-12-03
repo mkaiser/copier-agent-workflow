@@ -220,10 +220,11 @@ def check_remove_when(staged, errs):
     own = tuple(f for f in bf.as_list(cfg.get("remove_when_forms")) if f)
     open_ids = {fm["id"] for _, fm, _ in bf.load("tasks", staged, errors=[])}
     # Markdown is prose about the forms, check.py (any copy) spells them out; a folder with a
-    # backlog of its own names its own tasks and forms.
+    # backlog of its own names its own tasks and forms. A submodule is a repo with its own checks:
+    # never searched, also under submodule.recurse=true (ls-files above lists it only as a gitlink).
     skip = [":!*.md", ":(exclude,glob)**/backlog/tools/check.py",
             *(f":(exclude){d}/" for d in own_backlogs())]
-    r = subprocess.run(["git", "grep", "-z", "-n", "-I", "-F", *(["--cached"] if staged else []),
+    r = subprocess.run(["git", "-c", "submodule.recurse=false", "grep", "-z", "-n", "-I", "-F", *(["--cached"] if staged else []),
                         MARKER, "--", ".", *skip], capture_output=True, text=True)
     if r.returncode > 1:
         errs.append(f"REMOVE-WHEN check: git grep failed: {r.stderr.strip()}")

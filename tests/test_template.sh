@@ -151,6 +151,17 @@ git add vendor && python3 backlog/tools/check.py && python3 backlog/tools/check.
 git rm -q --cached vendor/layer/backlog/config.yml
 { python3 backlog/tools/check.py 2>&1 || true; } | grep -q "vendor/layer/tool.sh:1: REMOVE-WHEN(T-999)"
 git rm -rq --cached vendor && rm -rf vendor
+# A submodule keeps its markers out, also with submodule.recurse=true (git grep then enters it,
+# git ls-files does not list its backlog).
+S=$(mktemp -d); (cd "$S" && git init -q -b main && mkdir -p backlog && printf 'project_name: "sub"\n' > backlog/config.yml \
+    && printf '# REMOVE-WHEN(every user moved): g\n' > tool.sh && git add -A \
+    && git -c user.email=t@example.invalid -c user.name=t commit -qm sub)
+git -c protocol.file.allow=always submodule add -q "$S" vendor/sub
+git config submodule.recurse true
+python3 backlog/tools/check.py
+python3 backlog/tools/check.py --staged
+git config --unset submodule.recurse
+git rm -qf vendor/sub && rm -rf .git/modules/vendor "$S" && git checkout -q -- .gitmodules 2>/dev/null || git rm -qf --cached .gitmodules 2>/dev/null; rm -f .gitmodules
 # v0.10.0: precommit.sh --all checks the worktree for a gate; another argument exits 2.
 bash .agents/tools/precommit.sh --all
 rc=0; bash .agents/tools/precommit.sh --bogus 2>/dev/null || rc=$?; test "$rc" = 2
@@ -223,6 +234,21 @@ test "$(git worktree list | wc -l)" = 1
 git rm -q unchecked.sh && git commit -qm "checked"
 git push -q origin main && test "$(git rev-parse origin/main)" = "$(git rev-parse HEAD)"
 git remote remove origin; rm -rf "$R"
+# v0.16.1: the pre-push check checks out submodules at the pushed pointers: the stubs of a
+# skill_dirs skill in a layer vendored as a submodule are not stale there.
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=protocol.file.allow GIT_CONFIG_VALUE_0=always   # local-path submodules
+L=$(mktemp -d); (cd "$L" && git init -q -b main && mkdir -p .agents/skills/layer-skill \
+    && printf -- '---\nname: layer-skill\ndescription: A skill of a submodule layer.\n---\n\nBody.\n' > .agents/skills/layer-skill/SKILL.md \
+    && git add -A && git -c user.email=t@example.invalid -c user.name=t commit -qm layer)
+M=$(mktemp -d); R2=$(mktemp -d); git init -q --bare "$R2"
+(cd "$M" && git init -q -b main && git config user.email test@example.invalid && git config user.name test \
+    && copier copy --trust --defaults --vcs-ref HEAD --data project_name=demo --data 'skill_dirs=[layer/.agents/skills]' "$SRC" . >/dev/null \
+    && python3 .agents/tools/mcp.py >/dev/null && python3 .agents/tools/guard.py --write >/dev/null \
+    && git config core.hooksPath .githooks && git submodule add -q "$L" layer && python3 backlog/tools/stubs.py >/dev/null \
+    && test -f .agents/skills/layer-skill/SKILL.md && git add -A && git commit -qm "layer as submodule" \
+    && git remote add origin "$R2" && git push -q origin main \
+    && test "$(git rev-parse origin/main)" = "$(git rev-parse HEAD)")
+unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0; rm -rf "$L" "$M" "$R2"
 # A nested copy (a vendored layer on the method) checks itself from any directory.
 mkdir -p "$N/shared" && cd "$N/shared"
 copier copy --trust --defaults --vcs-ref HEAD --data project_name=shared "$SRC" . >/dev/null

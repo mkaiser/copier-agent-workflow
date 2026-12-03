@@ -25,7 +25,12 @@ while read -r lref lsha _rref _rsha; do
     t=$(mktemp -d)
     echo "prepush: checking $lref (${lsha:0:7}) in a temporary worktree - $(date +%T)"
     git worktree add -q --detach "$t" "$lsha" </dev/null
-    if ! (cd "$t" && bash .agents/tools/precommit.sh --all) </dev/null; then
+    # Submodules at the pushed pointers: a layer vendored as a submodule (skill_dirs, guard modules)
+    # is part of what the checks read; an empty folder fails its skill stubs as stale.
+    if ! git -C "$t" submodule update --init --quiet </dev/null; then
+        echo "prepush: $lref (${lsha:0:7}): its submodules could not be checked out (pointer not pushed?)" >&2
+        rc=1
+    elif ! (cd "$t" && bash .agents/tools/precommit.sh --all) </dev/null; then
         echo "prepush: $lref (${lsha:0:7}) fails the method's checks - fix it in a new commit;" \
              "never push around the hook" >&2
         rc=1

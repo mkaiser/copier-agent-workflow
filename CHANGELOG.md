@@ -4,6 +4,21 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.16.1
+
+- `prepush.sh` checks out the submodules of the pushed tip in its temporary worktree before the
+  checks. Without them a layer vendored as a submodule was an empty folder there, check.py read
+  the stubs of its `skill_dirs` skills as entries of skills that no longer exist, and every push
+  of such a project was refused although the gate passed in the real tree. A submodule pointer
+  that is not on its server now fails the push: push the submodule first.
+- `check.py`: the REMOVE-WHEN scan never enters a submodule, also under `submodule.recurse=true`
+  (`git grep` entered it, `own_backlogs()` lists a submodule only as its gitlink): a vendored
+  layer's own marker forms failed as unknown. A submodule is a repo with its own checks.
+
+Manual:
+- A project that listed a vendored layer's marker form in `remove_when_forms` only because of
+  the scan drops that entry.
+
 ## v0.16.0
 
 - Agent guard: `.agents/tools/guard.py` is the pre-tool hook of every agent. It tells the agent by
