@@ -54,6 +54,20 @@ git checkout -q -- AGENTS.md
 echo 'See T-001.' >> .agents/skills/own-skill/SKILL.md
 { python3 backlog/tools/check.py 2>&1 || true; } | grep -q "own-skill/SKILL.md:.*'T-001' needs the form"
 git checkout -q -- .agents/skills/own-skill/SKILL.md
+# v0.12.0: REMOVE-WHEN markers in code: an open task, a fix outside the repo and a declared
+# project form pass; a closed task and an unknown form fail; markdown (prose about the forms) never.
+printf '# REMOVE-WHEN(T-001): a\n# REMOVE-WHEN(it ships, owner/repo#7): b\n' > tmp_marker.py
+git add tmp_marker.py   # tracked files only: git grep
+python3 backlog/tools/check.py
+printf '# REMOVE-WHEN(soon): c\n' >> tmp_marker.py
+{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "tmp_marker.py:3: unknown REMOVE-WHEN form"
+sed -i 's/^remove_when_forms: \[\]$/remove_when_forms: ["soon"]/' backlog/config.yml
+python3 backlog/tools/check.py
+git add tmp_marker.py backlog/config.yml && python3 backlog/tools/check.py --staged
+printf 'REMOVE-WHEN(nonsense)\n' > tmp_marker.md && git add tmp_marker.md && python3 backlog/tools/check.py
+printf '# REMOVE-WHEN(T-999): d\n' >> tmp_marker.py
+{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "REMOVE-WHEN(T-999): T-999 is not an open task"
+git reset -q -- tmp_marker.py tmp_marker.md && rm tmp_marker.py tmp_marker.md && git checkout -q -- backlog/config.yml
 # v0.10.0: precommit.sh --all checks the worktree for a gate; another argument exits 2.
 bash .agents/tools/precommit.sh --all
 rc=0; bash .agents/tools/precommit.sh --bogus 2>/dev/null || rc=$?; test "$rc" = 2

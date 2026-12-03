@@ -4,6 +4,26 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.12.0
+
+- `check.py` (worktree and staged) enforces the `REMOVE-WHEN` markers in tracked files that are
+  not markdown: `REMOVE-WHEN(T-###)` fails once the task is not open (the marked code goes in
+  the commit that archives it); a fix outside the repo (`REMOVE-WHEN(<what ends it>,
+  <owner>/<repo>#<n>)`) passes, watched by the file's owner; any other form fails unless
+  `remove_when_forms` in `backlog/config.yml` lists a prefix of its content (`"k3s>"`): those
+  are the project's own, enforced by a check of its own. The rule was upstream, the
+  enforcement only in projects that wrote a checker: elsewhere a marker was a comment again.
+  Nested copies check their own markers; every `backlog/tools/check.py` (it spells out the
+  forms) is skipped.
+
+Manual:
+- `backlog/config.yml`: `remove_when_forms: [...]` with the prefixes of the project's own forms
+  (copier adds `remove_when_forms: []`).
+- A project checker of its own: keep only the project's forms; the task form and the unknown-form
+  check are check.py's now.
+- Code that spells a form out (a checker's docstring, a usage text): word it so it does not read
+  as a marker (`REMOVE-WHEN with k3s>…`), or check.py fails on it.
+
 ## v0.11.0
 
 - The marker for code correct only for a while is `REMOVE-WHEN(<the event that ends it>)`

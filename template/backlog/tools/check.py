@@ -28,6 +28,12 @@ Fails on:
     (`docs_dir`), AGENTS.md and the project's skills (.agents/skills; a vendored layer's
     `skill_dirs` refer to its own backlog) (a bare id of a task closed before the archive
     existed passes: it has no brief to show);
+  - a temporary-code marker (AGENTS.workflow.md) in a tracked file that is not markdown (the
+    prose that explains the forms): `REMOVE-WHEN(T-###)` naming a task that is not open (the
+    code goes in the commit that archives it), or a form that is neither that, nor a fix outside
+    the repo (`REMOVE-WHEN(<what ends it>, <owner>/<repo>#<n>)`: watched by the file's owner),
+    nor one of the project's own (`remove_when_forms` in config.yml: prefixes of the marker's
+    content, such as `k3s>`, that a project check enforces); nested copies check their own;
   - backlog/SUMMARY.md that differs from its render;
   - a skill entry missing or out of sync: every skill in .agents/skills/<name> needs a Claude
     Code entry in .claude/skills (stub or symlink), the skills of each `skill_dirs` folder
@@ -178,6 +184,39 @@ def check_refs(staged, errs, known):
                 errs.append(f"{path}:{n}: task reference {m.group(0)!r} needs the form `T-### (brief)`")
 
 
+MARKER = "REMOVE-WHEN("
+REMOVE_WHEN = re.compile(r"REMOVE-WHEN\(([^()\n]*)\)")
+TASK_TRIGGER = re.compile(r"T-\d{3}")
+UPSTREAM_TRIGGER = re.compile(r"[^()\n]+, [\w.-]+/[\w.-]+#\d+")
+
+
+def check_remove_when(staged, errs):
+    cfg = bf.config(staged)
+    own = tuple(f for f in bf.as_list(cfg.get("remove_when_forms")) if f)
+    open_ids = {fm["id"] for _, fm, _ in bf.load("tasks", staged, errors=[])}
+    skip = [":!*.md", ":(exclude,glob)**/backlog/tools/check.py"]   # this file (and vendored copies) spells out the forms + [f":!{d}/" for d in bf.nested_copies(cfg)]
+    r = subprocess.run(["git", "grep", "-z", "-n", "-I", "-F", *(["--cached"] if staged else []),
+                        MARKER, "--", ".", *skip], capture_output=True, text=True)
+    if r.returncode > 1:
+        errs.append(f"REMOVE-WHEN check: git grep failed: {r.stderr.strip()}")
+        return
+    for rec in r.stdout.splitlines():
+        path, n, line = rec.split("\0", 2)
+        pos = line.find(MARKER)
+        while pos >= 0:
+            m = REMOVE_WHEN.match(line, pos)
+            what = m.group(1) if m else None
+            if what is not None and TASK_TRIGGER.fullmatch(what):
+                if what not in open_ids:
+                    errs.append(f"{path}:{n}: REMOVE-WHEN({what}): {what} is not an open task;"
+                                " the marked code goes in the commit that archives it")
+            elif what is None or not (UPSTREAM_TRIGGER.fullmatch(what) or (own and what.startswith(own))):
+                errs.append(f"{path}:{n}: unknown REMOVE-WHEN form {line[pos:pos + 50]!r}: use"
+                            " REMOVE-WHEN(T-###), REMOVE-WHEN(<what ends it>, <owner>/<repo>#<n>)"
+                            " or a form of `remove_when_forms` (backlog/config.yml)")
+            pos = line.find(MARKER, pos + len(MARKER))
+
+
 def check_summary(staged, errs):
     want = summary.render(staged)
     have = staged_text(summary.OUT) if staged else (
@@ -305,6 +344,7 @@ def main(argv):
             errs.append(r.stderr.strip() or "mcp.py --check failed")
     known = check_tasks(staged, errs)
     check_refs(staged, errs, known)
+    check_remove_when(staged, errs)
     check_summary(staged, errs)
     check_stubs(staged, errs)
     check_conflicts(staged, errs)

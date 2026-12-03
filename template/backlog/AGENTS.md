@@ -46,7 +46,9 @@ Part of copier-agent-workflow (*Porting*). Tool: [Backlog.md](https://github.com
 - Done: what survives goes where it is read (how it works → docs; a runnable check →
   tests; an untested path → a new task), then `backlog task archive <id>`. A dependency on an
   archived task is removed in the same commit.
-- `REMOVE-WHEN(T-###)` marks code to remove when that task closes (correct only while it is open).
+- `REMOVE-WHEN(T-###)` marks code to remove when that task closes (correct only while it is open);
+  check.py fails while the marker outlives the task, and on a form it does not know
+  (`remove_when_forms` in config.yml: the project's own, which a project check enforces).
 - Super tasks, two kinds:
   - Epic (one piece of work in parts): a parent task; each part sets `parent_task_id:
     T-###` (keeps its id; new parts: `backlog task create -p T-###`). Order between parts:
