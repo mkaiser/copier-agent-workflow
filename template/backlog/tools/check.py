@@ -33,7 +33,9 @@ Fails on:
     code goes in the commit that archives it), or a form that is neither that, nor a fix outside
     the repo (`REMOVE-WHEN(<what ends it>, <owner>/<repo>#<n>)`: watched by the file's owner),
     nor one of the project's own (`remove_when_forms` in config.yml: prefixes of the marker's
-    content, such as `k3s>`, that a project check enforces); nested copies check their own;
+    content, such as `k3s>`, that a project check enforces); a folder with a backlog of its own
+    (a nested copy, a vendored layer such as a subtree: `*/backlog/config.yml` in git) is left
+    out: its markers name its own tasks and forms, checked by its own check.py;
   - backlog/SUMMARY.md that differs from its render;
   - a skill entry missing or out of sync: every skill in .agents/skills/<name> needs a Claude
     Code entry in .claude/skills (stub or symlink), the skills of each `skill_dirs` folder
@@ -190,11 +192,23 @@ TASK_TRIGGER = re.compile(r"T-\d{3}")
 UPSTREAM_TRIGGER = re.compile(r"[^()\n]+, [\w.-]+/[\w.-]+#\d+")
 
 
+def own_backlogs():
+    """Folders below this copy's root with a backlog of their own (`*/backlog/config.yml` in git):
+    nested copies and vendored layers. Read from git, not from `nested_copies`: a vendored layer
+    is listed nowhere else."""
+    r = subprocess.run(["git", "ls-files", "-z", "--", "*/backlog/config.yml"],
+                       capture_output=True, text=True)
+    return sorted({p[:-len("/backlog/config.yml")] for p in r.stdout.split("\0") if p})
+
+
 def check_remove_when(staged, errs):
     cfg = bf.config(staged)
     own = tuple(f for f in bf.as_list(cfg.get("remove_when_forms")) if f)
     open_ids = {fm["id"] for _, fm, _ in bf.load("tasks", staged, errors=[])}
-    skip = [":!*.md", ":(exclude,glob)**/backlog/tools/check.py"]   # this file (and vendored copies) spells out the forms + [f":!{d}/" for d in bf.nested_copies(cfg)]
+    # Markdown is prose about the forms, check.py (any copy) spells them out; a folder with a
+    # backlog of its own names its own tasks and forms.
+    skip = [":!*.md", ":(exclude,glob)**/backlog/tools/check.py",
+            *(f":(exclude){d}/" for d in own_backlogs())]
     r = subprocess.run(["git", "grep", "-z", "-n", "-I", "-F", *(["--cached"] if staged else []),
                         MARKER, "--", ".", *skip], capture_output=True, text=True)
     if r.returncode > 1:

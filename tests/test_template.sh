@@ -68,6 +68,14 @@ printf 'REMOVE-WHEN(nonsense)\n' > tmp_marker.md && git add tmp_marker.md && pyt
 printf '# REMOVE-WHEN(T-999): d\n' >> tmp_marker.py
 { python3 backlog/tools/check.py 2>&1 || true; } | grep -q "REMOVE-WHEN(T-999): T-999 is not an open task"
 git reset -q -- tmp_marker.py tmp_marker.md && rm tmp_marker.py tmp_marker.md && git checkout -q -- backlog/config.yml
+# v0.14.0: a folder with a backlog of its own (a vendored layer, a nested copy) keeps its markers
+# out: they name its own tasks and forms.
+mkdir -p vendor/layer/backlog && printf 'project_name: "layer"\n' > vendor/layer/backlog/config.yml
+printf '# REMOVE-WHEN(T-999): e\n# REMOVE-WHEN(every user moved): f\n' > vendor/layer/tool.sh
+git add vendor && python3 backlog/tools/check.py && python3 backlog/tools/check.py --staged
+git rm -q --cached vendor/layer/backlog/config.yml
+{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "vendor/layer/tool.sh:1: REMOVE-WHEN(T-999)"
+git rm -rq --cached vendor && rm -rf vendor
 # v0.10.0: precommit.sh --all checks the worktree for a gate; another argument exits 2.
 bash .agents/tools/precommit.sh --all
 rc=0; bash .agents/tools/precommit.sh --bogus 2>/dev/null || rc=$?; test "$rc" = 2

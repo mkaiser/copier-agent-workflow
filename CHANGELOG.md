@@ -4,6 +4,18 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.14.0
+
+- `check.py`: the REMOVE-WHEN check leaves out every folder below the root with a backlog of its
+  own (`*/backlog/config.yml` in git): a vendored layer (a subtree of another repo using the
+  method) and a nested copy. Their markers name their own tasks and forms: checked against the
+  root's backlog, a layer's `REMOVE-WHEN(T-012)` passed or failed on an unrelated task of the
+  same id, and its own forms failed as unknown in every project carrying it. A nested copy's
+  markers are checked by its own check.py, a vendored layer's in its own repo. The exclusion of
+  `nested_copies` meant to do this for nested copies never ran (it sat in a comment).
+
+Manual: none. A `remove_when_forms` entry added only for a vendored layer's forms can go.
+
 ## v0.13.0
 
 - Skill `copier-agent-workflow-playwright`: driving a web app in a headless browser (own npm
