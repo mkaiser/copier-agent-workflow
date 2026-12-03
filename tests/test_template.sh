@@ -47,6 +47,16 @@ python3 backlog/tools/stubs.py >/dev/null
 grep -q 'Claude Code stub: follow `.agents/skills/own-skill/SKILL.md`' .claude/skills/own-skill/SKILL.md
 git add -A && git commit -qm "own skill"
 python3 backlog/tools/stubs.py | (! grep -q .)   # the template's own stubs are already current
+# v0.10.0: a task reference in AGENTS.md or a skill needs its brief too.
+echo 'See T-001.' >> AGENTS.md
+{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "AGENTS.md:.*'T-001' needs the form"
+git checkout -q -- AGENTS.md
+echo 'See T-001.' >> .agents/skills/own-skill/SKILL.md
+{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "own-skill/SKILL.md:.*'T-001' needs the form"
+git checkout -q -- .agents/skills/own-skill/SKILL.md
+# v0.10.0: precommit.sh --all checks the worktree for a gate; another argument exits 2.
+bash .agents/tools/precommit.sh --all
+rc=0; bash .agents/tools/precommit.sh --bogus 2>/dev/null || rc=$?; test "$rc" = 2
 # Without the Backlog.md CLI (CI), check.py skips doctor and still checks the rest.
 # python3 alone on PATH: its folder may hold the CLI too (npm -g into /usr/local/bin).
 P=$(mktemp -d); ln -s "$(command -v python3)" "$P/python3"

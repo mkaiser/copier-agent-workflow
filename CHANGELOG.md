@@ -4,6 +4,36 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.10.0
+
+Found running a dozen agents in parallel on one shared worktree:
+- AGENTS.workflow.md *Git*: the temp-index recipe takes its message from a file of its own
+  (`MSG=$(mktemp)`, `git commit -F "$MSG"`); git reads the message only after the hook, so two
+  agents sharing one file name committed each other's message. `cannot lock ref 'HEAD'`:
+  retry until it lands (with a hook of minutes, losing eight times in a row happened), and
+  never commit around the hook (`commit-tree`, `update-ref`, `--no-verify`): that content lands
+  unchecked, and the shared index keeps blobs a later commit reverts to.
+- AGENTS.workflow.md *Code*: a fix outside the repo has a ONE-SHOT form of its own,
+  `ONE-SHOT(<what ends it>, <owner>/<repo>#<n>)` (as in `backlog/tools/stubs.py`), so a
+  project's marker checker can accept it instead of failing or ignoring free text.
+- `.agents/tools/precommit.sh --all`: the method's checks over the worktree for a project's
+  gate (renders `backlog/SUMMARY.md` from the worktree, nested copies' too, then `check.py`).
+  A gate calling it gets upstream's new checks with `copier update`, where a copied tool list
+  drifts; it also ends the gate's standing "SUMMARY.md differs from its render" while other
+  sessions have task edits in the worktree. Any other argument exits 2.
+- `check.py`: task references without their brief are found in AGENTS.md and
+  `.agents/skills/` too (worktree and staged), not only in backlog/ and the docs.
+- `check.py`: the v0.5.0 check for a milestone titled Recurrent is gone.
+
+Manual:
+- Gate: replace `python3 backlog/tools/check.py` (or a copy of the precommit tool list) with
+  `bash .agents/tools/precommit.sh --all`, and say so in AGENTS.md's Gate line.
+- Fix the bare task references the wider check now reports in AGENTS.md and the skills
+  (`T-### (brief)`).
+- A project's ONE-SHOT checker: accept the form `ONE-SHOT(<what ends it>, <owner>/<repo>#<n>)`.
+- A project updating from before v0.5.0: rename milestone Recurrent to Recurring by hand
+  (v0.5.0's manual step); nothing checks it any more.
+
 ## v0.9.2
 
 - `setup.sh` exits 1 when a tool is still not installed at the end of the run (download or build
