@@ -17,7 +17,8 @@ A working method for coding agents (Claude Code, Codex, Cursor), as a
   knowledge store) in step with docs and code.
 - **Skills** (Agent Skills format in `.agents/skills/`, entries for Claude Code in
   `.claude/skills/`): backlog housekeeping, closing a session, recurring code and doc reviews,
-  memory sweep, wiki cleanup, porting a project, updating the method and its tools.
+  memory sweep, wiki cleanup, porting a project, updating the method and its tools, browser
+  checks with Playwright (whose system libraries the devcontainer skeleton carries).
 - **One MCP list**: `.agents/mcp.json`; `.agents/tools/mcp.py` renders every agent's MCP
   file from it.
 

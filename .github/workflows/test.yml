@@ -13,7 +13,8 @@ jobs:
       - run: pip install copier && npm install -g backlog.md
       - run: bash tests/test_template.sh
   devcontainer-image:
-    # The skeleton's Dockerfile, built and run: its base images, the Node copy, the user, PATH.
+    # The skeleton's Dockerfile, built and run: its base images, the Node copy, the user, PATH,
+    # and a headless Chromium that launches (its system libraries are in the image).
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -32,7 +33,10 @@ jobs:
             test "$(id -un)" = user && sudo -n true
             case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) exit 1;; esac
             python3 -m venv /tmp/v && /tmp/v/bin/pip --version
-            git --version && curl --version >/dev/null && jq --version'
+            git --version && curl --version >/dev/null && jq --version
+            mkdir /tmp/b && cd /tmp/b && npm init -y >/dev/null && npm i --no-audit --no-fund playwright >/dev/null
+            npx --no-install playwright install chromium >/dev/null
+            node -e "require(\"playwright\").chromium.launch().then(b => b.close())"'
           # the toolchain installs in it: setup.sh as postCreateCommand runs it (a copy, owned by user)
           git add -A && git -c user.email=t@example.invalid -c user.name=t commit -qm skeleton --no-verify
           chmod -R a+rX "$D"   # mktemp's 0700, and the container's user is not the runner's

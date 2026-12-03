@@ -25,6 +25,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates curl git sudo less procps jq locales libatomic1 \
     && rm -rf /var/lib/apt/lists/*
 
+# Chromium's system libraries for Playwright (skill copier-agent-workflow-playwright), from
+# Playwright's own list for this Debian release, never a hand-kept one: `playwright install
+# chromium` succeeds without them and the browser then dies at launch (libgbm.so.1 missing).
+# The browser itself follows the project's pinned playwright and is installed per project.
+RUN npx -y playwright@latest install-deps chromium \
+    && rm -rf /var/lib/apt/lists/* /root/.npm
+
 # en_US.UTF-8: VS Code passes the host's LANG into the container; the slim image has only C.UTF-8.
 RUN sed -i 's/^# *\(en_US.UTF-8 UTF-8\)/\1/' /etc/locale.gen && locale-gen
 ENV LANG=en_US.UTF-8

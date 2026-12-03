@@ -4,6 +4,25 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.13.0
+
+- Skill `copier-agent-workflow-playwright`: driving a web app in a headless browser (own npm
+  package with a pinned Playwright, chromium and its system libraries, exploring with
+  screenshots, the probe and its wrapper, credentials, traps of forms and canvas apps).
+- Devcontainer skeleton: chromium's system libraries, from Playwright's own list for the image's
+  Debian release (`npx -y playwright@latest install-deps chromium`), never a hand-kept one.
+  `playwright install chromium` succeeds without them and the browser then dies at launch
+  (found in a project whose own devcontainer listed four of them by hand and lacked libgbm1).
+  CI builds the image and launches chromium in it.
+
+Manual:
+- A devcontainer of the project's own (`own_devcontainer`), or a skeleton written before this
+  version (copier writes it once): add as root after the apt packages
+  `RUN npx -y playwright@latest install-deps chromium && rm -rf /var/lib/apt/lists/* /root/.npm`
+  (a Debian or Ubuntu base Playwright supports), and drop hand-listed browser libraries.
+- A browser skill of the project's own: keep its project specifics and point to this one for the
+  basics.
+
 ## v0.12.0
 
 - `check.py` (worktree and staged) enforces the `REMOVE-WHEN` markers in tracked files that are
