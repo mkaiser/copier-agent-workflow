@@ -21,7 +21,9 @@ temporary worktree.
 
 1. Read CHANGELOG.md of the template from the recorded version to the target tag: what
    changed, what a project must do by hand (new answers, renamed files, migrations).
-2. `W=$(mktemp -d); git worktree add --detach "$W" HEAD; cd "$W"`
+2. `W=$(mktemp -d) && git worktree add --detach "$W" HEAD && cd "$W"`, chained with `&&`: if a
+   step fails, nothing runs in the shared tree. Before step 3, `git rev-parse --show-toplevel`
+   must print `$W`.
 3. `copier update --vcs-ref <tag> --defaults` (`--data key=value` for new questions; answers
    stay in `.copier-answers.yml`). With `core.fileMode=false` copier may stage mode changes
    of its files, either way (`git diff --cached --summary`): `git reset -q`; `setup.sh` in

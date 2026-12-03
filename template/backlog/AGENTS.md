@@ -20,6 +20,10 @@ Part of copier-agent-workflow (*Porting*). Tool: [Backlog.md](https://github.com
 - Metadata only through the CLI: `backlog task create|edit|archive`. Ids are minted under a
   lock; never pick a number by hand. Two fields the CLI cannot set go into the frontmatter by
   hand: `requires:` and a part's `parent_task_id:` (*Super tasks*).
+- Where the CLI does not run (check.py says so: a glibc binary on musl), edit the frontmatter
+  by hand and run `derive.py` and `check.py` after it; a new task takes the next id after the
+  highest in `tasks/` and `archive/tasks/`, created by one session at a time (check.py fails an
+  id used twice). Archive: `git mv` the file to `archive/tasks/`.
 - Body: edit freely, keep the `<!-- SECTION:… -->` markers. Description first line: one
   sentence, what is to be done (it is the index's *What*).
 - Title = the brief, 1–4 words. Refer to a task as `T-### (brief)` everywhere: commits,

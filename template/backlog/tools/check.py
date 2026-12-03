@@ -6,7 +6,8 @@ where the Backlog.md CLI is not installed, as in CI, or does not run on the host
   check.py --staged   check what the commit carries (the git index; honours GIT_INDEX_FILE)
 
 Fails on:
-  - a task file that does not parse, or whose id does not match its filename;
+  - a task file that does not parse, or whose id does not match its filename; an id two open
+    tasks share or an archived task holds (`backlog doctor` finds them only where the CLI runs);
   - a title over 4 words (the title is the task's brief, written `T-### (brief)`);
   - a status or milestone the config does not list; labels that are not exactly one topic
     label (`topic_labels`) first, plus any of the other configured `labels`; not exactly one
@@ -124,6 +125,10 @@ def check_tasks(staged, errs):
                         " without -p and add `parent_task_id:` to its frontmatter (backlog/AGENTS.md)")
         elif num is None or not fnum or int(fnum.group(1)) != num:
             errs.append(f"{path}: id {tid!r} does not match the filename")
+        if tid in tasks:
+            errs.append(f"{path}: id {tid!r} is also {tasks[tid][0]}: ids are never reused")
+        elif tid in archived:
+            errs.append(f"{path}: id {tid!r} belongs to an archived task: ids are never reused")
         tasks[tid] = (path, fm)
     for tid, (path, fm) in tasks.items():
         title = str(fm.get("title", ""))
@@ -186,7 +191,9 @@ def check_refs(staged, errs, known):
         files = {p: t for p, t in bf.staged_blobs(*REF_DIRS, "AGENTS.md").items() if p.endswith(".md")}
     else:
         files = {}
-        paths = [p for d in REF_DIRS for p in glob.glob(f"{d}/**/*.md", recursive=True)]
+        # dot folders too (a wiki in `doc/<x>/.wiki/`), as the staged run reads them from the index
+        paths = [os.path.join(r, f) for d in REF_DIRS for r, _, fs in os.walk(d) for f in sorted(fs)
+                 if f.endswith(".md")]
         for p in paths + (["AGENTS.md"] if os.path.isfile("AGENTS.md") else []):
             with open(p, encoding="utf-8") as fh:
                 files[p] = fh.read()

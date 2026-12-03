@@ -4,6 +4,23 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.16.3
+
+- `check.py`: the task-reference check reads dot folders in the worktree too (`doc/<x>/.wiki/`),
+  as the staged run does from the index: the gate passed and the pre-commit hook failed on the
+  same reference (found in a project with a second wiki in `doc/<device>/.wiki/`).
+- `check.py` fails a task id two open tasks share or an archived task holds. Only `backlog
+  doctor` found them, and check.py skips it where the Backlog.md CLI does not run.
+- backlog/AGENTS.md: where the CLI does not run (its glibc binary on musl), task metadata is
+  edited by hand, a new task takes the next free id, one session at a time; derive.py and
+  check.py after it. The rule allowed only the CLI, which such a host cannot run.
+- Skill copier-agent-workflow-update: the worktree commands are chained with `&&` and the
+  worktree is checked before `copier update`. With `;`, a failed `git worktree add` let copier
+  run in the shared worktree.
+
+Manual: none. A project with old bare task references in a dot folder under its docs now sees
+them in the gate too: fix them (`T-### (brief)`).
+
 ## v0.16.2
 
 - A part of an epic keeps an id of its own: backlog/AGENTS.md said to create one with
