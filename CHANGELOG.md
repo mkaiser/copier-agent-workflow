@@ -4,6 +4,19 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.16.2
+
+- A part of an epic keeps an id of its own: backlog/AGENTS.md said to create one with
+  `backlog task create -p T-###`, but Backlog.md then mints a sub-id (`T-###.01`, file
+  `t-###.01 - …`), which check.py fails as an id that does not match its filename. The rule
+  now says to create the part without `-p` and add `parent_task_id:` to its frontmatter, and
+  names the two fields the CLI cannot set (`requires:`, `parent_task_id:`). check.py names a
+  sub-id as such, with the fix.
+
+Manual:
+- A task created with `-p` (file `t-###.NN - …`): create it again without `-p`, add
+  `parent_task_id:`, delete the sub-id file.
+
 ## v0.16.1
 
 - `prepush.sh` checks out the submodules of the pushed tip in its temporary worktree before the

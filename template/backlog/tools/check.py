@@ -119,7 +119,10 @@ def check_tasks(staged, errs):
         tid = fm.get("id", "")
         num = bf.task_num(tid)
         fnum = re.match(r"t-(\d+) - ", os.path.basename(path))
-        if num is None or not fnum or int(fnum.group(1)) != num:
+        if re.fullmatch(r"T-\d+\.\d+", str(tid)):
+            errs.append(f"{path}: id {tid!r} is a sub-id (`backlog task create -p`): create the part"
+                        " without -p and add `parent_task_id:` to its frontmatter (backlog/AGENTS.md)")
+        elif num is None or not fnum or int(fnum.group(1)) != num:
             errs.append(f"{path}: id {tid!r} does not match the filename")
         tasks[tid] = (path, fm)
     for tid, (path, fm) in tasks.items():

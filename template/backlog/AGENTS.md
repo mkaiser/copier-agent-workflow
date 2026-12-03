@@ -18,7 +18,8 @@ Part of copier-agent-workflow (*Porting*). Tool: [Backlog.md](https://github.com
 
 ## Tasks
 - Metadata only through the CLI: `backlog task create|edit|archive`. Ids are minted under a
-  lock; never pick a number by hand.
+  lock; never pick a number by hand. Two fields the CLI cannot set go into the frontmatter by
+  hand: `requires:` and a part's `parent_task_id:` (*Super tasks*).
 - Body: edit freely, keep the `<!-- SECTION:… -->` markers. Description first line: one
   sentence, what is to be done (it is the index's *What*).
 - Title = the brief, 1–4 words. Refer to a task as `T-### (brief)` everywhere: commits,
@@ -63,7 +64,8 @@ Part of copier-agent-workflow (*Porting*). Tool: [Backlog.md](https://github.com
   (`remove_when_forms` in config.yml: the project's own, which a project check enforces).
 - Super tasks, two kinds:
   - Epic (one piece of work in parts): a parent task; each part sets `parent_task_id:
-    T-###` (keeps its id; new parts: `backlog task create -p T-###`). Order between parts:
+    T-###` and keeps an id of its own: create a new part without `-p` (that mints a sub-id
+    `T-###.01`, which check.py fails), then add `parent_task_id:` to its frontmatter. Order between parts:
     dependencies. The board shows the parent's progress; archive it after its last part.
   - Event (happens once, work rides on it: a rebuild, a migration, an image bump): an event
     task; what must go in first is its dependency, what can only happen at or after it

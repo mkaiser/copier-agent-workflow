@@ -77,6 +77,11 @@ python3 backlog/tools/summary.py
 git add -A && git commit -qm init
 python3 backlog/tools/check.py
 python3 backlog/tools/check.py --staged
+# v0.16.2: `create -p` mints a sub-id; check.py names the fix (a part keeps an id of its own).
+backlog task create "Sub part" -p T-001 -m Next -l repo,agent -d "A part." --plain >/dev/null
+{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "is a sub-id (\`backlog task create -p\`)"
+git checkout -q -- backlog && git clean -qfd backlog
+python3 backlog/tools/check.py
 python3 backlog/tools/next.py | grep -A1 '^Recurring, due:' | grep -q 'T-003 (Weekly review)'
 # A recurring task has a status of its own, never Ready: derive.py sets it, check.py holds it.
 grep -qx 'status: Recurring' backlog/tasks/t-003*.md
