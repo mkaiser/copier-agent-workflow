@@ -4,6 +4,16 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.16.5
+
+- setup.sh `ensure_exec_bits`: a file already executable is left alone, and a chmod that fails
+  prints one line (`[githooks] cannot set +x on <file> (not its owner?)`) instead of chmod's
+  error. A clone written by Git for Windows into a devcontainer bind mount holds root-owned 777
+  files: every container start printed seven `chmod: … Operation not permitted` lines although
+  the bits were set.
+
+Manual: none.
+
 ## v0.16.4
 
 - Skill copier-agent-workflow-update: for the gate in the temporary worktree, link the

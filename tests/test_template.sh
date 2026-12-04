@@ -302,6 +302,14 @@ echo '# unstaged edit' >> .githooks/pre-commit
 ( source <(sed -n '/^ensure_exec_bits()/,/^}/p' .agents/tools/setup.sh); ensure_exec_bits >/dev/null )
 test "$(git ls-files -s .githooks/pre-commit | cut -c1-6)" = 100755 && test "$(git rev-parse :.githooks/pre-commit)" = "$blob"
 sed -i '$d' .githooks/pre-commit
+# v0.16.5: no chmod on a file already executable (root-owned 777 files of a Windows clone); a chmod that
+# fails says so in one line instead of chmod's own error
+( source <(sed -n '/^ensure_exec_bits()/,/^}/p' .agents/tools/setup.sh)
+  chmod() { echo called >> "$N/chmod.log"; return 1; }
+  rm -f "$N/chmod.log"; out=$(ensure_exec_bits 2>&1); test ! -e "$N/chmod.log" && test -z "$out"
+  command chmod -x .agents/tools/mcp.py; out=$(ensure_exec_bits 2>&1)
+  [[ $out == '[githooks] cannot set +x on .agents/tools/mcp.py (not its owner?)' ]]
+  command chmod +x .agents/tools/mcp.py )
 # v0.9.2: a tool not installed at the end of setup.sh is MISSING (exit code 1); an installed one whose
 # update failed only warns
 ( source <(sed -n '/^RERUN=/,/^}/p; /^current()/,/^}/p' .agents/tools/setup.sh)
