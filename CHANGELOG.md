@@ -4,6 +4,17 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.16.4
+
+- Skill copier-agent-workflow-update: for the gate in the temporary worktree, link the
+  gitignored folders it needs (`node_modules/`, a virtualenv) from the shared tree, and remove
+  the links right after the gate. A fresh worktree has none of them, so in a project with npm
+  checks the gate failed on tsc although the update was fine. A `dir/` ignore pattern does not
+  match a symlink, so a link left in place is untracked: a commit could take it and `git
+  worktree remove` refuses. Step 2 keeps the shared tree's path in `$S`.
+
+Manual: none.
+
 ## v0.16.3
 
 - `check.py`: the task-reference check reads dot folders in the worktree too (`doc/<x>/.wiki/`),
