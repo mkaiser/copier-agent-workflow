@@ -28,6 +28,8 @@ A working method for coding agents (Claude Code, Codex, Cursor), as a
   Rules are guard modules in `.agents/guards/` (and `<layer>/.agents/guards/` of a vendored layer);
   the method ships `git_bypass.py`: no commit around the hooks. `.githooks/pre-push` checks each
   pushed tip in a temporary worktree.
+- **Context cost**: `.agents/tools/sessionCost.py` shows what a fresh Claude Code session sends
+  before any work (per session, and per part of one session's first request).
 
 Per project you answer (copier.yml): `project_name` (required), topic, actor and
 cross-cutting labels, the docs folder, the gate command, the agents in use, a devcontainer
@@ -75,6 +77,11 @@ breaks every command lookup without an error.
 Then let an agent run the skill **copier-agent-workflow-port-method** with you: AGENTS.md,
 tools (`.agents/tools/setup.sh` from the install script or devcontainer, MCP servers in
 `.agents/mcp.json`), gate wiring, migrating the existing todo list, wiki, recurring tasks.
+
+backlog/ alone, without copier, needs what `backlog/config.yml` and the milestones of the
+template hold (labels incl. `recurring`, `topic_labels`, `actor_labels`, `docs_dir`,
+`skill_dirs`, `claude_skill_links`, the six milestones), the skills in `.agents/skills/`,
+`stubs.py`, and `.agents/tools/precommit.sh` called from a pre-commit hook.
 
 Update later with the skill **copier-agent-workflow-update** (`copier update` in a
 temporary worktree, because copier refuses a dirty tree, then `setup.sh`). CHANGELOG.md lists

@@ -465,6 +465,28 @@ sed -i 's/"X-Static": "v"/"X-Static": "pre-${env:KEY}"/' .agents/mcp.json
 sed -i 's/pre-\${env:KEY}/v/; s/"MODE": "x"/"MODE": "${MODE}"/' .agents/mcp.json
 { python3 .agents/tools/mcp.py 2>&1 || true; } | grep -q 'write environment values as'
 cp "$W/mcp.json.bak" .agents/mcp.json && python3 .agents/tools/mcp.py >/dev/null
+# v0.16.6: mcp.py sets attribution empty when missing (no Co-Authored-By) and keeps a project's own
+python3 - <<'EOF'
+import json; p = ".claude/settings.json"; d = json.load(open(p))
+assert d["attribution"] == {"commit": "", "pr": ""}, d.get("attribution")
+d["attribution"] = {"commit": "x"}; open(p, "w").write(json.dumps(d))
+EOF
+python3 .agents/tools/mcp.py >/dev/null && python3 .agents/tools/mcp.py --check
+python3 -c 'import json; a = json.load(open(".claude/settings.json"))["attribution"]; assert a == {"commit": "x"}, a'
+# v0.16.6: sessionCost.py reads a transcript's first-call usage and its recorded request
+SC=$(mktemp -d); mkdir -p "$SC/.claude/projects/-p-x"
+python3 - "$SC/.claude/projects/-p-x/s1.jsonl" <<'EOF'
+import json, sys
+rows = [{"type": "user", "timestamp": "2026-01-01T00:00:00Z", "message": {"content": "<command-name>/clear</command-name>"}},
+        {"type": "api-request-shape", "shape": {"system": [{"type": "text", "text": "S" * 300}], "tools": [{"name": "Bash"}, {"name": "mcp__w__q"}]}},
+        {"type": "api-request-blob", "hash": "h1", "message": {"role": "user", "content": [{"type": "text", "text": "A" * 300}]}},
+        {"type": "api-request", "tail": ["h1"]},
+        {"type": "assistant", "message": {"model": "m", "usage": {"input_tokens": 1, "cache_read_input_tokens": 100, "cache_creation_input_tokens": 120}}}]
+open(sys.argv[1], "w").write("\n".join(json.dumps(r) for r in rows) + "\n")
+EOF
+HOME="$SC" python3 .agents/tools/sessionCost.py --project /p/x history | grep -Eq 'clear +221 +100 +120 +m$'
+HOME="$SC" python3 .agents/tools/sessionCost.py breakdown "$SC/.claude/projects/-p-x/s1.jsonl" | grep -q 'mcp w'
+rm -rf "$SC"
 # symlink mode survives a copier update from v0.5.0 (the update wrote stubs through the links)
 Y=$(mktemp -d); trap 'rm -rf "$DST" "$U" "$V" "$N" "$W" "$Y"' EXIT
 cd "$Y"; git init -q -b main; git config user.email test@example.invalid; git config user.name test

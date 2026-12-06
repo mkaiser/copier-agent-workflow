@@ -4,6 +4,37 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.16.6
+
+A session's fixed context is re-read on every turn, so text that appears twice costs on every
+turn (measured in infra T-326 (Session start tokens): 42.3k tokens before the first word).
+
+- AGENTS.workflow.md: open an instruction file with the file-read tool, never `cat`. Claude
+  Code attaches a folder's AGENTS.md on the first read there unless that read was the file
+  itself; a shell read is invisible to it, so backlog/AGENTS.md (~3.8k tokens) arrived twice
+  in a backlog session. The header names every template-owned file and why a project never
+  patches them, so no project AGENTS.md needs its own paragraph for it. *LLM wiki* drops the
+  tool lists (the permissions hold them) and the note on how the server delivers
+  `.wiki/AGENTS.md`.
+- `mcp.py` writes `attribution: {commit: "", pr: ""}` into `.claude/settings.json` when the key
+  is missing: Claude Code then stops asking every session for the Co-Authored-By line that
+  AGENTS.workflow.md forbids (one reminder and one override less in the context). A project's
+  own `attribution` stays.
+- backlog/AGENTS.md (−1.2k chars): *Porting* moved to the README (agents never port from
+  inside a project), the list of the method's skills dropped (the agent's skill listing has
+  them), the tools named once.
+- AGENTS.md seed: the Code placeholder asks for the project's own REMOVE-WHEN forms only.
+- `.agents/tools/sessionCost.py`: what a fresh Claude Code session sends, from the session
+  transcripts: first-call usage per session (`history`) and the size of each part of one
+  session's first request (`breakdown --skills`), with an A/B recipe for settings.
+
+Manual: run `bash .agents/tools/setup.sh` (it runs `mcp.py`) and commit `.claude/settings.json`.
+In the project's AGENTS.md, delete what AGENTS.workflow.md now says: a paragraph on the
+template-owned files and why they are not patched, REMOVE-WHEN forms other than the project's
+own, "auto-memory is an inbox". Optional: `python3 .agents/tools/sessionCost.py breakdown
+<newest transcript> --skills` and hide skills or connectors the project never uses
+(`skillOverrides`, `disableClaudeAiConnectors`, `enableArtifact` in `.claude/settings.json`).
+
 ## v0.16.5
 
 - setup.sh `ensure_exec_bits`: a file already executable is left alone, and a chmod that fails
