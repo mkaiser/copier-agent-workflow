@@ -4,6 +4,28 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.16.8
+
+- Prompt-cache keep-alive for Claude Code (from infra T-339 (Keep-alive auto-mode denial)):
+  `.agents/tools/keepAlive.py` as a SessionStart hook (startup, resume) tells the agent to
+  create a session cron job answering "waiting for input" every 30 min; `mcp.py` registers the
+  hook unless one already runs keepAlive.py. A session idle past the 1 h cache lifetime
+  otherwise rewrites its whole context at ~2x input; a ping is a cache read (~0.1x).
+- Auto mode's classifier denied the hook's `CronCreate` in 3 of 3 headless sessions (and in a
+  VS Code session): the request comes from a hook, not the person. A `permissions.allow`
+  entry does not help, and Claude Code ignores `autoMode` in a project's
+  `.claude/settings.json` and `settings.local.json` (tested); it reads user, flag and managed
+  settings. `setup.sh` therefore runs `keepAlive.py --install`: one rule in
+  `~/.claude/settings.json` (`$CLAUDE_CONFIG_DIR`) `autoMode.allow`, after `"$defaults"` so the
+  built-in rules stay; an existing list is kept and the rule added or replaced. With it 3 of 3
+  were allowed.
+- Opt out: `CLAUDE_KEEPALIVE=0` when starting the session; in a session, say it may go idle
+  (the agent deletes its job; auto mode allows deleting a job the session created).
+
+Manual: a project with a keep-alive hook of its own deletes it (its script and its
+`hooks.SessionStart` entry in `.claude/settings.json`) and repoints its docs to the README's
+*Cache keep-alive*; then `setup.sh`.
+
 ## v0.16.7
 
 - Skill copier-agent-workflow-update, step 5: stage copier's changes (`git add -A`) and run

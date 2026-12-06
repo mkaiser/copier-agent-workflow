@@ -487,6 +487,27 @@ EOF
 HOME="$SC" python3 .agents/tools/sessionCost.py --project /p/x history | grep -Eq 'clear +221 +100 +120 +m$'
 HOME="$SC" python3 .agents/tools/sessionCost.py breakdown "$SC/.claude/projects/-p-x/s1.jsonl" | grep -q 'mcp w'
 rm -rf "$SC"
+# v0.16.8: keep-alive hook registered once; its instruction, its opt-out; the user rule merged once,
+# the built-in rules and a user's own rules kept
+python3 - <<'EOF2'
+import json
+s = json.load(open(".claude/settings.json"))["hooks"]["SessionStart"]
+assert sum(".agents/tools/keepAlive.py" in h["command"] for e in s for h in e["hooks"]) == 1, s
+assert s[0]["matcher"] == "startup|resume", s
+EOF2
+echo '{}' | python3 .agents/tools/keepAlive.py | grep -q 'CronCreate with cron'
+test -z "$(echo '{}' | CLAUDE_KEEPALIVE=0 python3 .agents/tools/keepAlive.py)"
+KA=$(mktemp -d)
+CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install | grep -q written
+CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install | grep -q 'rule in'
+printf '{\n    "autoMode": {"allow": ["$defaults", "Mine: x"]},\n    "model": "m"\n}\n' > "$KA/settings.json"
+CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install >/dev/null
+python3 - "$KA/settings.json" <<'EOF2'
+import json, sys
+d = json.load(open(sys.argv[1])); a = d["autoMode"]["allow"]
+assert a[:2] == ["$defaults", "Mine: x"] and len(a) == 3 and a[2].startswith("Prompt-Cache Keep-Alive:") and d["model"] == "m", d
+EOF2
+rm -rf "$KA"
 # symlink mode survives a copier update from v0.5.0 (the update wrote stubs through the links)
 Y=$(mktemp -d); trap 'rm -rf "$DST" "$U" "$V" "$N" "$W" "$Y"' EXIT
 cd "$Y"; git init -q -b main; git config user.email test@example.invalid; git config user.name test

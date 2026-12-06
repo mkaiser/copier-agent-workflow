@@ -30,6 +30,13 @@ A working method for coding agents (Claude Code, Codex, Cursor), as a
   pushed tip in a temporary worktree.
 - **Context cost**: `.agents/tools/sessionCost.py` shows what a fresh Claude Code session sends
   before any work (per session, and per part of one session's first request).
+- **Cache keep-alive** (Claude Code): `.agents/tools/keepAlive.py`, a SessionStart hook
+  `mcp.py` registers, has each session create a cron job that pings every 30 min while it idles:
+  the prompt cache (1 h) stays warm, a break of 1 h to ~10 h costs a few cache reads instead of
+  one full rewrite. Auto mode denies a job a hook asked for, and Claude Code takes `autoMode`
+  rules only from user settings: `setup.sh` adds one to `~/.claude/settings.json`
+  (`keepAlive.py --install`, after `"$defaults"`). Opt out with `CLAUDE_KEEPALIVE=0` at start,
+  or tell a session it may go idle.
 
 Per project you answer (copier.yml): `project_name` (required), topic, actor and
 cross-cutting labels, the docs folder, the gate command, the agents in use, a devcontainer
