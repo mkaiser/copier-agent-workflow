@@ -4,6 +4,24 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.16.7
+
+- Skill copier-agent-workflow-update, step 5: stage copier's changes (`git add -A`) and run
+  `setup.sh` once more before the gate. A file copier deleted stayed in the index, and a
+  project test listing files by `git ls-files` failed on it although the update was fine; and
+  `git add` under `core.fileMode=false` dropped the executable bit of the new scripts, so the
+  pre-commit hook refused the first commit. A project linter excluding only the older template
+  folders fails on `.agents/guards/` (v0.16.0): the step says to exclude it the same way.
+- Same skill, step 6: the fast-forward also fails on another session's uncommitted edit to a
+  file the commit changes; for `backlog/SUMMARY.md`, save it, check it out, fast-forward and
+  regenerate it. Found in the Sungrow Modbus project's update to v0.16.5.
+- Skill copier-agent-workflow-review-code, step 2: repetition is its own item (the same thing
+  with small variations, here or in another unit, becomes one function or one table; left
+  when the copies are expected to diverge), and a test for a fix is one that fails with the
+  fix reverted.
+
+Manual: none.
+
 ## v0.16.6
 
 A session's fixed context is re-read on every turn, so text that appears twice costs on every
