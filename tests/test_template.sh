@@ -486,6 +486,18 @@ open(sys.argv[1], "w").write("\n".join(json.dumps(r) for r in rows) + "\n")
 EOF
 HOME="$SC" python3 .agents/tools/sessionCost.py --project /p/x history | grep -Eq 'clear +221 +100 +120 +m$'
 HOME="$SC" python3 .agents/tools/sessionCost.py breakdown "$SC/.claude/projects/-p-x/s1.jsonl" | grep -q 'mcp w'
+# v0.16.10: overrides names a skillOverrides key that no listed skill has, and passes when all do
+python3 - <<'EOF'
+import json; p = ".claude/settings.json"; d = json.load(open(p))
+d["skillOverrides"] = {"p:docx": "off", "p:gone": "off"}; open(p, "w").write(json.dumps(d))
+EOF
+echo '{"type":"system","subtype":"init","skills":["p:docx"],"slash_commands":[]}' > "$SC/init.jsonl"
+if HOME="$SC" python3 .agents/tools/sessionCost.py overrides --listing "$SC/init.jsonl" > "$SC/out"; then exit 1; fi
+grep -q 'names no skill: p:gone' "$SC/out"
+if grep -q 'p:docx' "$SC/out"; then exit 1; fi
+echo '{"type":"system","subtype":"init","skills":["p:docx","p:gone"],"slash_commands":[]}' > "$SC/init.jsonl"
+HOME="$SC" python3 .agents/tools/sessionCost.py overrides --listing "$SC/init.jsonl" | grep -q '2 of 2'
+python3 .agents/tools/mcp.py >/dev/null && python3 .agents/tools/mcp.py --check
 rm -rf "$SC"
 # v0.16.8: keep-alive hook registered once; its instruction, its opt-out; the user rule merged once,
 # the built-in rules and a user's own rules kept

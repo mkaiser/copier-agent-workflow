@@ -29,7 +29,8 @@ A working method for coding agents (Claude Code, Codex, Cursor), as a
   the method ships `git_bypass.py`: no commit around the hooks. `.githooks/pre-push` checks each
   pushed tip in a temporary worktree.
 - **Context cost**: `.agents/tools/sessionCost.py` shows what a fresh Claude Code session sends
-  before any work (per session, and per part of one session's first request).
+  before any work (per session, and per part of one session's first request), and checks that
+  each `skillOverrides` key still names a skill; the update skill proposes what to hide.
 - **Cache keep-alive** (Claude Code): `.agents/tools/keepAlive.py`, a SessionStart hook
   `mcp.py` registers, has each session create a cron job that pings every 30 min while it idles:
   the prompt cache (1 h) stays warm, a break of 1 h to ~10 h costs a few cache reads instead of

@@ -4,6 +4,25 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.16.10
+
+- Skill copier-agent-workflow-update, new part 4 *Session cost*: compare the first-call tokens
+  with the last run's (`sessionCost.py history`), break a grown or never-measured one down,
+  and propose to the maintainer what the project never uses to hide (Artifacts, claude.ai
+  connectors, skills); the status log notes the tokens. The template ships no such setting:
+  what a project can do without, and what an account brings, differ per project. In the
+  Sungrow Modbus project, hiding Artifacts, the claude.ai connectors and 13 bundled document
+  and browser skills took a headless start from 40.5k to 27.6k tokens.
+- Skill copier-agent-workflow-port-method, step 2: ask once which of them the project hides.
+- `sessionCost.py overrides`: the `skillOverrides` keys (project, local and user settings)
+  that name no skill, exit 1. Claude Code ignores such a key without a word, so a skill a
+  release renamed comes back unnoticed. One headless run (Haiku, one turn) with every key
+  forced on through `--settings` lists every skill there is; `--listing` reads a saved one.
+  The docstring names the three settings and that project settings can only turn them off.
+
+Manual: none. Optional: `python3 .agents/tools/sessionCost.py overrides` if the project
+already hides skills.
+
 ## v0.16.9
 
 - Keep-alive: a missing auto mode rule is no longer silent. The hook checks the user's
