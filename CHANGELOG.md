@@ -4,6 +4,16 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.16.9
+
+- Keep-alive: a missing auto mode rule is no longer silent. The hook checks the user's
+  settings and, without the rule (a new machine or container before `setup.sh`), says the
+  CronCreate will be denied; on a denial the agent tells the person in one line (`setup.sh` for
+  the next sessions, `/loop` for this one). Skill copier-agent-workflow-update: auto mode may
+  deny `setup.sh` (it writes that rule): report it, the maintainer runs it.
+
+Manual: none (beyond v0.16.8's).
+
 ## v0.16.8
 
 - Prompt-cache keep-alive for Claude Code (from infra T-339 (Keep-alive auto-mode denial)):

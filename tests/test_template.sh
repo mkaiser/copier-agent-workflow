@@ -496,6 +496,12 @@ assert sum(".agents/tools/keepAlive.py" in h["command"] for e in s for h in e["h
 assert s[0]["matcher"] == "startup|resume", s
 EOF2
 echo '{}' | python3 .agents/tools/keepAlive.py | grep -q 'CronCreate with cron'
+KA=$(mktemp -d)
+echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | grep -q 'lacks the keep-alive auto mode rule'
+CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install >/dev/null
+! echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | grep -q 'lacks the'
+echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | grep -q 'If CronCreate is denied, tell the person'
+rm -rf "$KA"
 test -z "$(echo '{}' | CLAUDE_KEEPALIVE=0 python3 .agents/tools/keepAlive.py)"
 KA=$(mktemp -d)
 CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install | grep -q written

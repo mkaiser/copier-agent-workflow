@@ -39,7 +39,9 @@ temporary worktree.
    executable bit of a new file, which the pre-commit hook refuses and the second run stages.
    A new folder of the template's code (`.agents/guards/`) fails a project linter that
    excludes only the older ones (`.agents/tools/`): exclude it the same way. Then the gate
-   (`backlog/tools/check.py` included). The worktree lacks the gitignored folders the gate needs (`node_modules/`, a virtualenv), and
+   (`backlog/tools/check.py` included). Auto mode may deny `setup.sh` (it writes the
+   keep-alive rule into the user's Claude Code settings): report it and ask the maintainer to
+   run it; never work around the denial. The worktree lacks the gitignored folders the gate needs (`node_modules/`, a virtualenv), and
    the gate fails on them (tsc, a missing module): link each from the shared tree for the run
    (`ln -s "$S/node_modules" .`) and remove the links right after it (`rm node_modules`, no
    slash). A `dir/` ignore pattern does not match a symlink: left in place, the link is an

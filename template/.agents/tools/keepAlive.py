@@ -13,7 +13,9 @@ period; 60 min would sit on the cache's lifetime).
 Auto mode's classifier denies a CronCreate a hook asked for (not the person); Claude Code
 reads `autoMode` only from user, flag or managed settings, never from a project's, so setup.sh
 merges the rule into ~/.claude/settings.json ($CLAUDE_CONFIG_DIR), after the built-in rules
-("$defaults"). Opt out: CLAUDE_KEEPALIVE=0 at session start; in a session, ask it to go idle.
+("$defaults"). Without the rule (a new machine or container before setup.sh) the hook says so,
+and the agent tells the person when the CronCreate is denied. Opt out: CLAUDE_KEEPALIVE=0 at
+session start; in a session, ask it to go idle.
 Upstream-owned (copier-agent-workflow).
 """
 import json
@@ -29,10 +31,27 @@ RULE = (RULE_NAME + " the project's SessionStart hook (.agents/tools/keepAlive.p
         "Persistence.")
 
 
+def settings_path():
+    return os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"),
+                        "settings.json")
+
+
+def has_rule():
+    try:
+        with open(settings_path(), encoding="utf-8") as f:
+            allow = json.load(f).get("autoMode", {}).get("allow") or []
+    except (OSError, ValueError):
+        return False
+    return any(r.startswith(RULE_NAME) for r in allow)
+
+
 def hook():
     json.load(sys.stdin)  # the hook input; only its arrival matters
     if os.environ.get("CLAUDE_KEEPALIVE") == "0":
         return
+    missing = "" if has_rule() else (
+        f"This machine's {settings_path()} lacks the keep-alive auto mode rule: in auto mode the "
+        "CronCreate will be denied. ")
     minute = random.randint(1, 29)  # never :00 or :30, where every scheduler fires
     context = (
         "Prompt-cache keep-alive (.agents/tools/keepAlive.py): before answering the first prompt, "
@@ -41,15 +60,16 @@ def hook():
         f"with 'keep-alive', call CronCreate with cron \"{minute},{minute + 30} * * * *\", "
         "recurring true, prompt 'keep-alive: answer exactly \"waiting for input\"; no tools, "
         "nothing else'. When the person says the session may go idle, delete that job with "
-        "CronDelete. Do not mention it unless asked."
+        "CronDelete. " + missing + "If CronCreate is denied, tell the person in one line: the session "
+        "has no keep-alive; `bash .agents/tools/setup.sh` adds the rule for the next sessions, "
+        "`/loop 30m reply only \"waiting for input\"` keeps this one. Otherwise do not mention it."
     )
     json.dump({"hookSpecificOutput": {"hookEventName": "SessionStart",
                                       "additionalContext": context}}, sys.stdout)
 
 
 def install():
-    path = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude"),
-                        "settings.json")
+    path = settings_path()
     try:
         with open(path, encoding="utf-8") as f:
             text = f.read()
