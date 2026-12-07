@@ -4,6 +4,26 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.16.11
+
+Every instruction file a session loads is read on every turn, so what two of them say is paid
+twice (agentic-eda's review of its session start).
+
+- AGENTS.workflow.md, *Docs*: *Where knowledge goes* (design, how-to, a code decision → docs;
+  findings → `.wiki/`; a rule → AGENTS.md; a procedure → a skill, read before acting; history →
+  git), so the AGENTS.md seed no longer repeats it in every project; *Auto-memory is an inbox*
+  points to it. *LLM wiki*: a vendored layer's wiki may be read as files where AGENTS.md says so
+  (each MCP server sends its instructions in every session).
+- AGENTS.md seed: no "Read AGENTS.workflow.md first" (the import loads it); the gate and install
+  script lines without the upstream internals; *Docs* asks only for the project's own kinds of
+  knowledge; no *Backlog* section and no *Procedures* line (AGENTS.workflow.md has both).
+- backlog/AGENTS.md, *Host contract*: AGENTS.md names the gate, the tracker and its own kinds of
+  knowledge; commits follow AGENTS.workflow.md.
+
+Manual: carry `git diff .agents/AGENTS.skeleton.md` into AGENTS.md: delete what
+AGENTS.workflow.md now says (the "read first" sentence, the generic *Where knowledge goes*, the
+*Backlog* section's work-tracking line, the *Procedures* line, the precommit internals).
+
 ## v0.16.10
 
 - Skill copier-agent-workflow-update, new part 4 *Session cost*: compare the first-call tokens

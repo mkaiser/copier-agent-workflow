@@ -120,5 +120,5 @@ Tools (`backlog/tools/`; each runs in its own copy's root, from any directory):
   own): precommit and `tools/check.py` run their checks too; their tasks stay in their backlog.
 
 ## Host contract
-The project's root AGENTS.md names: the gate, the commit procedure, where knowledge goes
-(docs, tests), and the issue tracker.
+The project's root AGENTS.md names the gate and the issue tracker, and where its knowledge goes
+beyond AGENTS.workflow.md (*Docs*); commits follow AGENTS.workflow.md (*Git*).
