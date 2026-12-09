@@ -4,6 +4,14 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.16.14
+
+- `.wiki/tools/check.py` (no flags): a path git stopped tracking that is still on disk (made
+  gitignored, such as a local settings file) no longer counts as removed. Before, every page
+  naming `.claude/settings.local.json` was reported once the file left git, though it exists.
+
+Manual: none.
+
 ## v0.16.13
 
 - A Verify task names the run that proves it: a `requires:` entry `event: <the run>`

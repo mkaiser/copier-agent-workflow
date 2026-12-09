@@ -349,6 +349,13 @@ test -z "$(python3 .wiki/tools/check.py --staged 2>&1)"
 printf 'c2\n' > src/c.txt && git add src/c.txt
 python3 .wiki/tools/check.py --staged 2>&1 | grep -q 'src/c.txt changed and no .wiki page'
 git reset -q
+# v0.16.14: a named path git deleted is removed; one still on disk (now gitignored) is not
+printf -- '---\ntitle: Z\ntype: concept\n---\nSee `src/gone.txt` and `src/local.txt`.\n' > .wiki/wiki/concepts/z.md
+echo g > src/gone.txt; echo l > src/local.txt; git add .wiki src && git commit -qm z --no-verify
+git rm -q src/gone.txt; git rm -q --cached src/local.txt; git commit -qm untrack --no-verify
+out=$(python3 .wiki/tools/check.py); [[ $out == *'names removed paths: src/gone.txt' ]]
+[[ $out != *local.txt* ]]
+rm -f src/local.txt .wiki/wiki/concepts/z.md; git add -A .wiki && git commit -qm z-gone --no-verify
 # a host without a working python3 (Windows Store alias): the hook skips with a warning, exit 0
 P=$(mktemp -d) && printf '#!/bin/sh\necho "Python was not found" >&2\nexit 9009\n' > "$P/python3" && chmod +x "$P/python3"
 out=$(PATH="$P:$PATH" bash .agents/tools/precommit.sh 2>&1) && [[ $out == *'no working python3'* ]]
