@@ -477,8 +477,8 @@ git checkout -q -- .devcontainer/devcontainer.json
 # v0.17.0: cline is an agents choice: base layer mounts and env, its hook, its per-user MCP file, cline.py
 C=$(mktemp -d); (cd "$C" && git init -q -b main && copier copy --trust --defaults --vcs-ref HEAD --data project_name=demo \
     --data 'agents=[claude-code, cline]' --data devcontainer=true "$SRC" . >/dev/null 2>&1)
-grep -q '/.cline-shared,target=/home/user/.cline-shared,type=bind' "$C/.devcontainer/devcontainer.json"
-grep -q '/.cline-chat,target=/home/user/.vscode-server/data/User/globalStorage/saoudrizwan.claude-dev' "$C/.devcontainer/devcontainer.json"
+grep -q '/.cline/devcontainer/shared,target=/home/user/.cline-shared,type=bind' "$C/.devcontainer/devcontainer.json"
+grep -q '/.cline/devcontainer/chat,target=/home/user/.vscode-server/data/User/globalStorage/saoudrizwan.claude-dev' "$C/.devcontainer/devcontainer.json"
 grep -q '"CLINE_PROVIDER_SETTINGS_PATH": "/home/user/.cline-shared/providers.json"' "$C/.devcontainer/devcontainer.json"
 grep -q '"saoudrizwan.claude-dev"' "$C/.devcontainer/devcontainer.json" && ! grep -q 'saoudrizwan.claude-dev"' .devcontainer/devcontainer.json
 ! python3 "$C/.agents/tools/guard.py" --check 2>/dev/null
@@ -514,16 +514,16 @@ test "$(stat -c %a "$CH/shared/providers.json")" = 600
 python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); assert d == {"other": 1}, d' "$CH/.cline/data/globalState.json"
 sed -i 's#https://l.example#https://llm.example.invalid#' "$CH/shared/providers.json"
 HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$CH/shared/providers.json python3 "$C/.agents/tools/cline.py" | grep -q 'still holds placeholders'
-# init-host: a placeholder providers.json in ~/.cline-shared, user-only, never overwritten; cline.py names it
-IH=$(mktemp -d); (cd "$C" && HOME=$IH sh .agents/tools/init-host.sh) | grep -q 'created .*/.cline-shared/providers.json'
-test "$(stat -c %a "$IH/.cline-shared/providers.json")" = 600 && test -d "$IH/.cline-chat"
-python3 -c 'import json, sys; s = json.load(open(sys.argv[1]))["providers"]["litellm"]["settings"]; assert s["apiKey"] == "PUT-API-KEY-HERE" and s["baseUrl"].startswith("https://"), s' "$IH/.cline-shared/providers.json"
-echo '{"kept": 1}' > "$IH/.cline-shared/providers.json"; (cd "$C" && HOME=$IH sh .agents/tools/init-host.sh >/dev/null)
-grep -q kept "$IH/.cline-shared/providers.json"
-rm "$IH/.cline-shared/providers.json"; (cd "$C" && HOME=$IH sh .agents/tools/init-host.sh >/dev/null)
-HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$IH/.cline-shared/providers.json python3 "$C/.agents/tools/cline.py" | grep -q 'still holds placeholders'
+# init-host: a placeholder providers.json in ~/.cline/devcontainer/shared, user-only, never overwritten; cline.py names it
+IH=$(mktemp -d); (cd "$C" && HOME=$IH sh .agents/tools/init-host.sh) | grep -q 'created .*/.cline/devcontainer/shared/providers.json'
+test "$(stat -c %a "$IH/.cline/devcontainer/shared/providers.json")" = 600 && test -d "$IH/.cline/devcontainer/chat"
+python3 -c 'import json, sys; s = json.load(open(sys.argv[1]))["providers"]["litellm"]["settings"]; assert s["apiKey"] == "PUT-API-KEY-HERE" and s["baseUrl"].startswith("https://"), s' "$IH/.cline/devcontainer/shared/providers.json"
+echo '{"kept": 1}' > "$IH/.cline/devcontainer/shared/providers.json"; (cd "$C" && HOME=$IH sh .agents/tools/init-host.sh >/dev/null)
+grep -q kept "$IH/.cline/devcontainer/shared/providers.json"
+rm "$IH/.cline/devcontainer/shared/providers.json"; (cd "$C" && HOME=$IH sh .agents/tools/init-host.sh >/dev/null)
+HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$IH/.cline/devcontainer/shared/providers.json python3 "$C/.agents/tools/cline.py" | grep -q 'still holds placeholders'
 rm -rf "$IH"; IH=$(mktemp -d); (cd "$W" && HOME=$IH sh .agents/tools/init-host.sh >/dev/null)
-test ! -e "$IH/.cline-shared" && rm -rf "$IH"   # without cline: no shared folder, no file
+test ! -e "$IH/.cline" && rm -rf "$IH"   # without cline: no shared folder, no file
 rm -rf "$C" "$CH"
 # Claude entries as symlinks: stubs.py writes them, check.py accepts them (worktree and index).
 sed -i 's/^claude_skill_links: .*/claude_skill_links: "symlink"/' backlog/config.yml

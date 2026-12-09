@@ -4,6 +4,18 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.17.1
+
+- Cline's host folders move under `~/.cline/devcontainer/`: `chat/` (was `~/.cline-chat`) and
+  `shared/` (was `~/.cline-shared`, the shared `providers.json`), one folder beside Cline's own
+  `~/.cline/data` instead of two more in the home folder. Inside the container nothing changes
+  (`/home/user/.cline-shared`, `CLINE_PROVIDER_SETTINGS_PATH`).
+
+Manual (agent `cline`), on each host, before the next container start: move `~/.cline-chat` to
+`~/.cline/devcontainer/chat` and `~/.cline-shared` to `~/.cline/devcontainer/shared` (Windows:
+in `%USERPROFILE%`, Explorer or `move`); then rebuild the container. Without the move the
+container starts with an empty chat history and init-host writes a placeholder provider.
+
 ## v0.17.0
 
 - The devcontainer is layered and rendered on every update, no longer a skeleton written once.

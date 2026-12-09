@@ -9,7 +9,7 @@
   stored `false` is removed here (a backup first), so every container start turns the guard back
   on. A running Cline keeps its in-memory value until the window reloads.
 - API provider (URL, key, model): the devcontainer sets CLINE_PROVIDER_SETTINGS_PATH to
-  providers.json in the host's ~/.cline-shared (a bind mount), so every container shares one file
+  providers.json in the host's ~/.cline/devcontainer/shared (a bind mount at ~/.cline-shared), so every container shares one file
   and Cline writes changes made in its UI there. A missing shared file is seeded once from this
   container's ~/.cline/data/settings/providers.json; a single provider without
   `lastUsedProvider` gets it (a fresh container has no globalState to pick one). A file still
@@ -72,7 +72,7 @@ def provider_shared(shared=None, local=LOCAL):
                 " the current devcontainer.json)"]
     d = os.path.dirname(shared)
     if not os.path.isdir(d):
-        return [f"[cline] WARNING: {d} missing - the host mount ~/.cline-shared is not there"]
+        return [f"[cline] WARNING: {d} missing - the host mount (~/.cline/devcontainer/shared) is not there"]
     out = [] if mounted(d) else [f"[cline] WARNING: {d} is no host mount - the API provider is per container"]
     data = read_json(shared)
     seeded = False
@@ -94,7 +94,7 @@ def provider_shared(shared=None, local=LOCAL):
     used = (providers.get(name) or {}).get("settings") or {}
     if any(p in json.dumps(used) for p in PLACEHOLDERS):
         out.append(f"[cline] WARNING: {shared} still holds placeholders - fill in baseUrl, apiKey and model on the"
-                   " host (~/.cline-shared/providers.json), then reload the window")
+                   " host (~/.cline/devcontainer/shared/providers.json), then reload the window")
     else:
         out.append(f"[cline] API provider from {shared}: {name or '-'} {used.get('baseUrl') or '-'}"
                    f" model {used.get('model') or '-'}")

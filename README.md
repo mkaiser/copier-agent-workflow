@@ -158,12 +158,12 @@ yourself first. Run it in one of three ways:
    - **Extensions:** the agents' VS Code extensions, the Backlog.md board, Git Graph (the
      sessions' commits on the shared worktree), the Mermaid preview (diagrams in docs and the
      wiki).
-   - **Cline** (`cline` in `agents`): its chat history (`~/.cline-chat`) and its API provider
-     (`~/.cline-shared/providers.json`, `CLINE_PROVIDER_SETTINGS_PATH`) are mounted from the
-     host; the rest of `~/.cline` stays per container. The provider is entered once and every
+   - **Cline** (`cline` in `agents`): its chat history and its API provider (`providers.json`,
+     `CLINE_PROVIDER_SETTINGS_PATH`) are mounted from the host's `~/.cline/devcontainer/`
+     (`chat/`, `shared/`); the rest of `~/.cline` stays per container. The provider is entered once and every
      container of every project uses it: `initializeCommand` writes a placeholder
      `providers.json` (user-only) when there is none; fill in `baseUrl`, `apiKey` and `model`
-     on the host (Windows: `%USERPROFILE%\.cline-shared\providers.json`), or set the provider
+     on the host (Windows: `%USERPROFILE%\.cline\devcontainer\shared\providers.json`), or set the provider
      in Cline's UI, which writes the shared file.
      `.agents/tools/cline.py` (run by `setup.sh`) seeds a missing shared file from the
      container's own, reports the provider (never the key), and turns Cline's "Enable Hooks"

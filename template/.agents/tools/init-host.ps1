@@ -23,11 +23,11 @@ foreach ($line in Get-Content -LiteralPath '.devcontainer/devcontainer.json') {
         }
     }
 }
-# Cline's shared API provider (agent cline: the mount ~/.cline-shared): a placeholder providers.json when there is
+# Cline's shared API provider (agent cline: the mount ~/.cline/devcontainer/shared): a placeholder providers.json when there is
 # none, filled in by the user in Explorer (or written by Cline's UI); readable by the user only. baseUrl must stay a
 # valid URL (Cline rejects the file otherwise). .agents/tools/cline.py reports it while the placeholders are in.
-$shared = Select-String -LiteralPath '.devcontainer/devcontainer.json' -SimpleMatch -Pattern '${localEnv:USERPROFILE}/.cline-shared,' -Quiet
-$file = Join-Path $userHome '.cline-shared\providers.json'
+$shared = Select-String -LiteralPath '.devcontainer/devcontainer.json' -SimpleMatch -Pattern '${localEnv:USERPROFILE}/.cline/devcontainer/shared,' -Quiet
+$file = Join-Path $userHome '.cline\devcontainer\shared\providers.json'
 if ($shared -and -not (Test-Path -LiteralPath $file)) {
     $now = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
     $json = '{"version": 1, "lastUsedProvider": "litellm", "providers": {"litellm": {"settings": {"provider": "litellm", ' +
