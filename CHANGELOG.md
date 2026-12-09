@@ -4,6 +4,17 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.16.12
+
+- Task status Built is now Verify. "Built" read as "the image is built" in projects that build
+  images, and it named what is done rather than what is missing; Verify names the next step
+  (the live run that proves the change), like the waiting columns name what unblocks a task.
+
+Manual: in `backlog/config.yml` `statuses`, replace `"Built"` with `"Verify"` (copier merges it
+unless the project reordered the list), then move the tasks:
+`grep -l '^status: Built$' backlog/tasks/*.md | xargs -r sed -i 's/^status: Built$/status: Verify/'`;
+`python3 backlog/tools/check.py`.
+
 ## v0.16.11
 
 Every instruction file a session loads is read on every turn, so what two of them say is paid

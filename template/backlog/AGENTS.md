@@ -28,7 +28,7 @@ Part of copier-agent-workflow (using backlog/ without it: its README). Tool: [Ba
 - Title = the brief, 1–4 words. Refer to a task as `T-### (brief)` everywhere: commits,
   docs, code, chat. Never link a task file by path (it follows the title).
 - Fields:
-  - `status`: waiting | Ready → WIP → Built (in the repo, awaiting live verification) → Done.
+  - `status`: waiting | Ready → WIP → Verify (in the repo, awaiting live verification) → Done.
     Waiting and Ready are derived (`tools/derive.py`); a waiting status names what unblocks
     the task, one board column each:
     - Decision: milestone Decision, the maintainer's answer.
