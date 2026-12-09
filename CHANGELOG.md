@@ -4,7 +4,7 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
-## Unreleased (v0.17.0)
+## v0.17.0
 
 - The devcontainer is layered and rendered on every update, no longer a skeleton written once.
   copier writes `.devcontainer/base.jsonc` (the template's part, from the answers) on every
