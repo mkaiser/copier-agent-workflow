@@ -4,7 +4,7 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
-## Unreleased
+## v0.17.2
 
 - Cline in a fresh container now starts with the shared API provider, without its setup screen.
   Cline's extension (4.1.28) does not read `CLINE_PROVIDER_SETTINGS_PATH` itself (its core
