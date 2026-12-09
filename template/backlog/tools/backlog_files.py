@@ -184,7 +184,8 @@ def nested_copies(cfg=None):
 # Files the template ships executable. core.fileMode=false (Windows checkouts) drops the bit on
 # `git add`, and git then skips .githooks/pre-commit without an error.
 EXECUTABLE = (".githooks/pre-commit", ".githooks/pre-push", ".agents/tools/setup.sh", ".agents/tools/mcp.py",
-              ".agents/tools/devcontainer.py", ".agents/tools/guard.py", ".agents/tools/prepush.sh", ".agents/tools/init-host.sh")
+              ".agents/tools/devcontainer.py", ".agents/tools/guard.py", ".agents/tools/prepush.sh",
+              ".agents/tools/init-host.sh", ".clinerules/hooks/PreToolUse")
 
 
 def unexecutable():

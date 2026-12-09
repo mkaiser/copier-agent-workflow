@@ -56,7 +56,7 @@ agents:
   type: str
   help: "The coding agents used here: setup.sh installs their CLIs, mcp.py writes their MCP files, guard.py registers their pre-tool hook, the devcontainer skeleton mounts their homes"
   multiselect: true
-  choices: [claude-code, codex, cursor]
+  choices: [claude-code, codex, cursor, cline]
   default: [claude-code]
 
 devcontainer:
@@ -85,12 +85,12 @@ own_devcontainer:
 vscode_extensions:
   type: yaml
   when: false
-  help: "Computed: the agents' VS Code extensions, the Backlog.md board, Git Graph, the Mermaid preview and Cline (devcontainer.json, or .vscode/extensions.json without any devcontainer)"
+  help: "Computed: the agents' VS Code extensions, the Backlog.md board, Git Graph, the Mermaid preview (devcontainer.json, or .vscode/extensions.json without any devcontainer)"
   default: >-
     {{ (["anthropic.claude-code"] if "claude-code" in agents else [])
        + (["openai.chatgpt"] if "codex" in agents else [])
-       + ["ysamlan.vscode-backlog-md", "mhutchie.git-graph", "bierner.markdown-mermaid",
-          "saoudrizwan.claude-dev"] }}
+       + (["saoudrizwan.claude-dev"] if "cline" in agents else [])
+       + ["ysamlan.vscode-backlog-md", "mhutchie.git-graph", "bierner.markdown-mermaid"] }}
 
 claude_skill_links:
   type: str

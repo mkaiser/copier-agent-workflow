@@ -24,8 +24,8 @@ A working method for coding agents (Claude Code, Codex, Cursor), as a
 - **One MCP list**: `.agents/mcp.json`; `.agents/tools/mcp.py` renders every agent's MCP
   file from it.
 - **One agent guard**: `.agents/tools/guard.py` is the pre-tool hook of every agent (Claude Code,
-  Copilot and VS Code's Claude harness through `.claude/settings.json`, Codex, Cursor; Cline through
-  a layer's `.clinerules/hooks/PreToolUse`); it reads each agent's payload and answers in its form.
+  Copilot and VS Code's Claude harness through `.claude/settings.json`, Codex, Cursor, Cline
+  through `.clinerules/hooks/PreToolUse`); it reads each agent's payload and answers in its form.
   Rules are guard modules in `.agents/guards/` (and `<layer>/.agents/guards/` of a vendored layer);
   the method ships `git_bypass.py`: no commit around the hooks. `.githooks/pre-push` checks each
   pushed tip in a temporary worktree.
@@ -55,6 +55,7 @@ root `backlog/config.yml` (the root's precommit, check.py and MCP files then cov
 | claude-code | `.claude/skills/` only: one entry per skill (stub or symlink) | `.mcp.json` + `permissions.allow` in `.claude/settings.json` | `hooks.PreToolUse` in `.claude/settings.json` (Copilot reads it too) | yes |
 | codex | `.agents/skills/` | `.codex/config.toml` (marked block; trusted projects only) | `.codex/hooks.json` (trusted projects only; Codex does not enforce a deny on `apply_patch` yet) | `@openai/codex` |
 | cursor | `.agents/skills/`, `.cursor/skills/`, also `.claude/skills/` (shows each skill twice next to Claude entries) | `.cursor/mcp.json` | `.cursor/hooks.json` (`failClosed`) | – (IDE) |
+| cline | `.agents/skills/`, `.cline/skills/`, also `.claude/skills/` | per user: `~/.cline/data/settings/cline_mcp_settings.json` (merged, never checked) | `.clinerules/hooks/PreToolUse` (runs only with "Enable Hooks" on: `cline.py`) | – (VS Code extension) |
 
 The Claude Code entries go once Claude Code reads `.agents/skills/` (anthropics/claude-code#31005).
 
@@ -153,7 +154,14 @@ yourself first. Run it in one of three ways:
      paths, too) apply in the container.
    - **Extensions:** the agents' VS Code extensions, the Backlog.md board, Git Graph (the
      sessions' commits on the shared worktree), the Mermaid preview (diagrams in docs and the
-     wiki) and Cline.
+     wiki).
+   - **Cline** (`cline` in `agents`): its chat history (`~/.cline-chat`) and its API provider
+     (`~/.cline-shared/providers.json`, `CLINE_PROVIDER_SETTINGS_PATH`) are mounted from the
+     host; the rest of `~/.cline` stays per container. The provider is entered once (Cline's
+     UI writes the shared file) and every container of every project uses it.
+     `.agents/tools/cline.py` (run by `setup.sh`) seeds a missing shared file from the
+     container's own, reports the provider (never the key), and turns Cline's "Enable Hooks"
+     back on, without which Cline skips the agent guard.
    - **Start:** `postCreateCommand` and `postStartCommand` both run
      `bash .agents/tools/setup.sh`; after the first start it only checks and rewrites.
      `"waitFor": "postStartCommand"` makes VS Code connect only after that: an agent started

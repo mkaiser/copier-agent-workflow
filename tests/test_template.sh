@@ -64,7 +64,7 @@ rc=0; python3 .agents/tools/guard.py --bogus 2>/dev/null || rc=$?; test "$rc" = 
 test -z "$(find .agents -name __pycache__)"
 # Without a devcontainer, .vscode/extensions.json recommends the agents' extensions and the method's.
 python3 -c 'import json, re, sys; r = json.loads(re.sub(r"(?m)^\s*//.*$", "", open(".vscode/extensions.json").read()))["recommendations"]
-sys.exit(r != ["anthropic.claude-code", "ysamlan.vscode-backlog-md", "mhutchie.git-graph", "bierner.markdown-mermaid", "saoudrizwan.claude-dev"])'
+sys.exit(r != ["anthropic.claude-code", "ysamlan.vscode-backlog-md", "mhutchie.git-graph", "bierner.markdown-mermaid"])'
 # v0.8.0: a devcontainer of the project's own installs the extensions: no .vscode/extensions.json
 O=$(mktemp -d); (cd "$O" && git init -q -b main && copier copy --trust --defaults --vcs-ref HEAD \
     --data project_name=demo --data own_devcontainer=true "$SRC" . >/dev/null && test ! -e .vscode/extensions.json)
@@ -463,6 +463,47 @@ grep -q 'was not generated (no header) - not overwritten' "$W/task.err"
 grep -q '^// edited by the project' .devcontainer/devcontainer.json
 ! python3 .agents/tools/devcontainer.py --check 2>/dev/null
 git checkout -q -- .devcontainer/devcontainer.json
+# v0.17.0: cline is an agents choice: base layer mounts and env, its hook, its per-user MCP file, cline.py
+C=$(mktemp -d); (cd "$C" && git init -q -b main && copier copy --trust --defaults --vcs-ref HEAD --data project_name=demo \
+    --data 'agents=[claude-code, cline]' --data devcontainer=true "$SRC" . >/dev/null 2>&1)
+grep -q '/.cline-shared,target=/home/user/.cline-shared,type=bind' "$C/.devcontainer/devcontainer.json"
+grep -q '/.cline-chat,target=/home/user/.vscode-server/data/User/globalStorage/saoudrizwan.claude-dev' "$C/.devcontainer/devcontainer.json"
+grep -q '"CLINE_PROVIDER_SETTINGS_PATH": "/home/user/.cline-shared/providers.json"' "$C/.devcontainer/devcontainer.json"
+grep -q '"saoudrizwan.claude-dev"' "$C/.devcontainer/devcontainer.json" && ! grep -q 'saoudrizwan.claude-dev"' .devcontainer/devcontainer.json
+! python3 "$C/.agents/tools/guard.py" --check 2>/dev/null
+python3 "$C/.agents/tools/guard.py" --write >/dev/null && test -x "$C/.clinerules/hooks/PreToolUse"
+python3 "$C/.agents/tools/guard.py" --check
+chmod -x "$C/.clinerules/hooks/PreToolUse"; ! python3 "$C/.agents/tools/guard.py" --check 2>/dev/null
+python3 "$C/.agents/tools/guard.py" --write >/dev/null && test -x "$C/.clinerules/hooks/PreToolUse"
+mkdir -p "$C/.agents/guards"; printf 'def check(call):\n    return "no" if "secret" in call.paths() else None\n' > "$C/.agents/guards/t.py"
+echo '{"preToolUse": {"toolName": "read_file", "parameters": {"path": "secret"}}}' | "$C/.clinerules/hooks/PreToolUse" | grep -q '"cancel": true'
+echo '{"preToolUse": {"toolName": "read_file", "parameters": {"path": "open"}}}' | "$C/.clinerules/hooks/PreToolUse" | grep -q '"cancel": false'
+rm "$C/.agents/guards/t.py"
+CH=$(mktemp -d); mkdir -p "$CH/.cline/data/settings" "$CH/shared"
+echo '{"mcpServers": {"own": {"command": "x"}, "llmwiki": {"command": "old"}}}' > "$CH/.cline/data/settings/cline_mcp_settings.json"
+HOME=$CH python3 "$C/.agents/tools/mcp.py" >/dev/null
+python3 - "$CH/.cline/data/settings/cline_mcp_settings.json" "$C" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))["mcpServers"]
+assert d["own"] == {"command": "x"} and d["llmwiki"]["command"] == "llmwiki-mcp", d
+assert d["llmwiki"]["args"] == [sys.argv[2] + "/.wiki"] and "readOnlyTools" not in d["llmwiki"], d
+PY
+test -f "$CH/.cline/data/settings/cline_mcp_settings.json.bak"
+HOME=$CH python3 "$C/.agents/tools/mcp.py" --check
+# cline.py: no shared file and nothing to seed; seeded from the container's file; placeholders; hooks back on
+out=$(HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$CH/shared/providers.json python3 "$C/.agents/tools/cline.py")
+[[ $out == *"no API provider in $CH/shared/providers.json yet"* ]]
+echo '{"version": 1, "providers": {"litellm": {"settings": {"provider": "litellm", "baseUrl": "https://l.example", "apiKey": "SECRET-KEY", "model": "m1"}}}}' \
+    > "$CH/.cline/data/settings/providers.json"
+echo '{"hooksEnabled": false, "other": 1}' > "$CH/.cline/data/globalState.json"
+out=$(HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$CH/shared/providers.json python3 "$C/.agents/tools/cline.py")
+[[ $out == *"seeded $CH/shared/providers.json"* && $out == *"lastUsedProvider set to litellm"* && $out == *"litellm https://l.example model m1"* ]]
+[[ $out != *SECRET-KEY* && $out == *"'Enable Hooks' was off"* ]]
+test "$(stat -c %a "$CH/shared/providers.json")" = 600
+python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); assert d == {"other": 1}, d' "$CH/.cline/data/globalState.json"
+sed -i 's#https://l.example#https://llm.example.invalid#' "$CH/shared/providers.json"
+HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$CH/shared/providers.json python3 "$C/.agents/tools/cline.py" | grep -q 'still holds placeholders'
+rm -rf "$C" "$CH"
 # Claude entries as symlinks: stubs.py writes them, check.py accepts them (worktree and index).
 sed -i 's/^claude_skill_links: .*/claude_skill_links: "symlink"/' backlog/config.yml
 python3 backlog/tools/stubs.py >/dev/null
