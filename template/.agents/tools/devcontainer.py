@@ -30,6 +30,11 @@ and every listed file must exist: a layer is never merged silently, nor left out
   devcontainer.py --check    exit 1 when devcontainer.json differs from its render (precommit)
   devcontainer.py --task     as the first form, but a refusal exits 0 (copier's task after copy
                              and update: the update completes, --check keeps failing)
+  ... --project <dir>        render <dir>'s devcontainer.json (its project.jsonc and layers) on
+                             this copy's base.jsonc: a repository without a copy of the method
+                             whose devcontainer opens a vendored copy as its workspace (an
+                             agentic-eda hub: `.agentic-eda/.agents/tools/devcontainer.py
+                             --project .`); the base's relative paths then are the copy's
 Without base.jsonc (no `devcontainer` answer) it does nothing. Stdlib only. Runs in its own
 copy's root (.agents/tools/../..), from any directory. Upstream-owned.
 """
@@ -99,7 +104,7 @@ def merge(into, add, where, path=""):
             into[k] = v
 
 
-def layers():
+def layers(base=BASE):
     """[(path, data)] in merge order; LayerError on a missing or an unlisted layer"""
     project = load(PROJECT) if os.path.exists(PROJECT) else {}
     listed = project.get("layers", [])
@@ -113,17 +118,17 @@ def layers():
     errs += [f"{p}: a layer file not in {PROJECT} \"layers\" (list it, or delete it)" for p in unlisted]
     if errs:
         raise LayerError("\n".join(errs))
-    out = [(BASE, load(BASE))] + [(p, load(p)) for p in listed] + [(PROJECT, project)]
+    out = [(base, load(base))] + [(p, load(p)) for p in listed] + [(PROJECT, project)]
     for p, d in out[1:-1]:
         if "layers" in d:
             raise LayerError(f"{p}: only {PROJECT} lists layers")
     return out
 
 
-def render():
+def render(base=BASE, rerun="python3 .agents/tools/devcontainer.py"):
     """the text of devcontainer.json"""
     result, names = {}, []
-    for path, data in layers():
+    for path, data in layers(base):
         names.append(path)
         repl = data.get("replace", {})
         if not isinstance(repl, dict):
@@ -131,7 +136,7 @@ def render():
         result.update(json.loads(json.dumps(repl)))
         merge(result, {k: v for k, v in data.items() if k not in META}, path)
     head = [HEADER, "// Merged from, in this order: " + ", ".join(names) + ".",
-            f"// The project's own entries go into {PROJECT}; then: python3 .agents/tools/devcontainer.py"]
+            f"// The project's own entries go into {PROJECT}; then: {rerun}"]
     return "\n".join(head) + "\n" + json.dumps(result, indent=4, ensure_ascii=False) + "\n"
 
 
@@ -140,15 +145,33 @@ def diff(old, new):
 
 
 def main(argv):
-    mode = argv[1] if len(argv) > 1 else ""
-    if mode not in ("", "--check", "--task") or len(argv) > 2:
-        print("usage: devcontainer.py [--check | --task]", file=sys.stderr)
+    args, project = argv[1:], None
+    if "--project" in args:
+        i = args.index("--project")
+        project = args[i + 1] if i + 1 < len(args) else ""
+        del args[i:i + 2]
+    mode = args[0] if args else ""
+    if mode not in ("", "--check", "--task") or len(args) > 1 or project == "":
+        print("usage: devcontainer.py [--check | --task] [--project <dir>]", file=sys.stderr)
         return 2
-    os.chdir(ROOT)
-    if not os.path.exists(BASE):
+    base = os.path.join(ROOT, BASE)
+    if project is not None:
+        os.chdir(project)
+        if not os.path.isdir(DIR):
+            print(f"devcontainer.py: {project} has no {DIR}/", file=sys.stderr)
+            return 1
+        base = os.path.relpath(base)
+        rerun = "python3 " + os.path.relpath(os.path.join(ROOT, ".agents", "tools", "devcontainer.py")) + " --project ."
+    else:
+        os.chdir(ROOT)
+        base, rerun = BASE, "python3 .agents/tools/devcontainer.py"
+    if not os.path.exists(base):
+        if project is not None:
+            print(f"devcontainer.py: no {base} - this copy answers devcontainer: false", file=sys.stderr)
+            return 1
         return 0
     try:
-        new = render()
+        new = render(base, rerun)
     except LayerError as e:
         print(f"devcontainer.py: {e}", file=sys.stderr)
         return 0 if mode == "--task" else 1
@@ -157,13 +180,13 @@ def main(argv):
         return 0
     if mode == "--check":
         print(f"devcontainer.py --check: {TARGET} differs from its render"
-              + (" (run: python3 .agents/tools/devcontainer.py)" if old and old.startswith(HEADER) else "")
+              + (f" (run: {rerun})" if old and old.startswith(HEADER) else "")
               + "\n" + (diff(old, new) if old else ""), file=sys.stderr)
         return 1
     if old is not None and not old.startswith(HEADER):
         print(f"devcontainer.py: {TARGET} was not generated (no header) - not overwritten. Move its own"
               f" entries into {PROJECT} (or a layer), until the diff below shows nothing to keep, then"
-              f" delete it and run python3 .agents/tools/devcontainer.py.\n" + diff(old, new), file=sys.stderr)
+              f" delete it and run {rerun}.\n" + diff(old, new), file=sys.stderr)
         return 0 if mode == "--task" else 1
     with open(TARGET, "w", encoding="utf-8", newline="\n") as f:
         f.write(new)

@@ -13,7 +13,8 @@ Per version: what changed, and what a project must do by hand on `copier update`
   order of `layers`, then project.jsonc into `.devcontainer/devcontainer.json` (generated). Maps
   are merged, lists appended, lifecycle commands chained, other values replaced; a `replace` map
   sets keys outright (README, *Devcontainer and toolchain*). copier runs it after copy and update
-  (a task); precommit and `check.py` run `--check`. Before, a template change to the devcontainer
+  (a task); precommit and `check.py` run `--check`; `--project <dir>` renders another folder's
+  devcontainer.json on this copy's base (a hub without a copy of its own). Before, a template change to the devcontainer
   never reached a project, and a vendored layer could only own the whole file
   (`own_devcontainer`).
 

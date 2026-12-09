@@ -450,6 +450,17 @@ rm .devcontainer/layer-a.jsonc .devcontainer/layer-b.jsonc
 sed -i 's#"layers": \[.*\]#"layers": []#' .devcontainer/project.jsonc
 sed -i 's#^    "layers": \[\],#&\n    "containerEnv": { "MINE": "1" },#' .devcontainer/project.jsonc
 python3 .agents/tools/devcontainer.py >/dev/null && test "$(dc 'd["containerEnv"]["MINE"]')" = 1
+# --project <dir>: a repository without a copy (a hub) renders its devcontainer.json on this copy's base
+H=$(mktemp -d); mkdir -p "$H/.devcontainer" "$H/sub"; cp -r . "$H/sub/" 2>/dev/null || true
+printf '{ "layers": [".devcontainer/hub.jsonc"] }\n' > "$H/.devcontainer/project.jsonc"
+printf '{ "replace": { "workspaceFolder": "/w/sub" } }\n' > "$H/.devcontainer/hub.jsonc"
+(cd "$H/sub" && python3 .agents/tools/devcontainer.py --project .. | grep -q 'wrote .devcontainer/devcontainer.json')
+grep -q 'Merged from, in this order: sub/.devcontainer/base.jsonc, .devcontainer/hub.jsonc, .devcontainer/project.jsonc' "$H/.devcontainer/devcontainer.json"
+grep -q 'then: python3 sub/.agents/tools/devcontainer.py --project .' "$H/.devcontainer/devcontainer.json"
+grep -q '"workspaceFolder": "/w/sub"' "$H/.devcontainer/devcontainer.json" && grep -q '"CLAUDE_CONFIG_DIR"' "$H/.devcontainer/devcontainer.json"
+(cd "$H" && python3 sub/.agents/tools/devcontainer.py --check --project .)
+rc=0; python3 .agents/tools/devcontainer.py --project 2>/dev/null || rc=$?; test "$rc" = 2
+rm -rf "$H"
 # copier update keeps project.jsonc and renders again; a devcontainer.json without the header is never overwritten
 git add -A && git commit -qm v5 --no-verify
 copier copy --trust --defaults --overwrite --vcs-ref HEAD --data project_name=demo \
