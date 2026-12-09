@@ -164,10 +164,14 @@ yourself first. Run it in one of three ways:
      container of every project uses it: `initializeCommand` writes a placeholder
      `providers.json` (user-only) when there is none; fill in `baseUrl`, `apiKey` and `model`
      on the host (Windows: `%USERPROFILE%\.cline\devcontainer\shared\providers.json`), or set the provider
-     in Cline's UI, which writes the shared file.
+     in Cline's UI while there is no shared file (Cline's core copies it there; a later UI change
+     stays in that container).
      `.agents/tools/cline.py` (run by `setup.sh`) seeds a missing shared file from the
      container's own, reports the provider (never the key), and turns Cline's "Enable Hooks"
-     back on, without which Cline skips the agent guard.
+     back on, without which Cline skips the agent guard. Cline's extension reads only its own
+     `~/.cline/data` (the core reads the shared path), so in a fresh container `cline.py` copies
+     the shared file there and writes provider, model and the welcome flag into its
+     `globalState.json` (LiteLLM; other providers: the model is chosen once in the UI).
    - **Start:** `postCreateCommand` and `postStartCommand` both run
      `bash .agents/tools/setup.sh`; after the first start it only checks and rewrites.
      `"waitFor": "postStartCommand"` makes VS Code connect only after that: an agent started

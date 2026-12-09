@@ -4,6 +4,15 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## Unreleased
+
+- Cline in a fresh container now starts with the shared API provider, without its setup screen.
+  Cline's extension (4.1.28) does not read `CLINE_PROVIDER_SETTINGS_PATH` itself (its core
+  does): it takes URL and key from `~/.cline/data/settings/providers.json`, provider and model
+  from `globalState.json`. `cline.py` copies the shared file there when the container has none and
+  writes `welcomeViewCompleted`, the plan / act provider and model (LiteLLM; a model already chosen
+  stays). Before, the provider had to be entered again in every new container.
+
 ## v0.17.1
 
 - Cline's host folders move under `~/.cline/devcontainer/`: `chat/` (was `~/.cline-chat`) and

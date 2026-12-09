@@ -14,6 +14,11 @@
   container's ~/.cline/data/settings/providers.json; a single provider without
   `lastUsedProvider` gets it (a fresh container has no globalState to pick one). A file still
   holding init-host's placeholders is reported. The key is never printed.
+- Cline 4.1.28's extension does not read that path itself (only its core does, which writes
+  there): its UI takes URL and key from ~/.cline/data/settings/providers.json and the provider,
+  the model and the welcome flag from globalState.json. So a fresh container (no local file) gets
+  the shared file copied in and, for a provider in MODEL_KEYS, those globalState keys; a model
+  already chosen there stays. A running Cline sees it after a window reload.
 Stdlib only. Upstream-owned.
 """
 import json
@@ -24,6 +29,9 @@ import sys
 STATE = os.path.expanduser("~/.cline/data/globalState.json")
 LOCAL = os.path.expanduser("~/.cline/data/settings/providers.json")
 PLACEHOLDERS = ("PUT-API-KEY-HERE", "PUT-MODEL-ID-HERE", "llm.example.invalid")
+# provider id -> the middle of its globalState model key (planMode<X>ModelId, actMode<X>ModelId);
+# checked live: litellm (Cline 4.1.28). Others get the local providers.json only.
+MODEL_KEYS = {"litellm": "LiteLlm"}
 
 
 def read_json(path):
@@ -64,6 +72,27 @@ def mounted(d):
         return True  # no /proc (not Linux): nothing to tell
 
 
+def seed_local(data, local=LOCAL, state=STATE):
+    """a fresh container's Cline: the shared provider into its own files; the lines to print"""
+    if os.path.exists(local):
+        return []
+    name = data.get("lastUsedProvider") or ""
+    model = (((data.get("providers") or {}).get(name) or {}).get("settings") or {}).get("model")
+    os.makedirs(os.path.dirname(local), exist_ok=True)
+    write_private(local, data)
+    out = [f"[cline] {local} seeded from the shared file"]
+    stem = MODEL_KEYS.get(name)
+    if not (stem and model):
+        return out + [f"[cline] provider {name or '-'}: choose the model once in Cline (no globalState seed for it)"]
+    st = read_json(state) or {}
+    if st.get(f"actMode{stem}ModelId"):
+        return out
+    st.update({"welcomeViewCompleted": True, "planModeApiProvider": name, "actModeApiProvider": name,
+               f"planMode{stem}ModelId": model, f"actMode{stem}ModelId": model})
+    write_private(state, st)
+    return out + [f"[cline] {state}: provider {name}, model {model} (reload the window if Cline is running)"]
+
+
 def provider_shared(shared=None, local=LOCAL):
     """seed and check the shared providers.json; the lines to print"""
     shared = shared if shared is not None else os.environ.get("CLINE_PROVIDER_SETTINGS_PATH", "").strip()
@@ -98,6 +127,7 @@ def provider_shared(shared=None, local=LOCAL):
     else:
         out.append(f"[cline] API provider from {shared}: {name or '-'} {used.get('baseUrl') or '-'}"
                    f" model {used.get('model') or '-'}")
+        out += seed_local(data, local)
     return out
 
 

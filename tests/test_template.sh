@@ -512,6 +512,16 @@ out=$(HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$CH/shared/providers.json python3 "$
 [[ $out != *SECRET-KEY* && $out == *"'Enable Hooks' was off"* ]]
 test "$(stat -c %a "$CH/shared/providers.json")" = 600
 python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); assert d == {"other": 1}, d' "$CH/.cline/data/globalState.json"
+# a fresh container: the shared provider into its own providers.json and globalState; a chosen model stays
+rm "$CH/.cline/data/settings/providers.json" "$CH/.cline/data/globalState.json"
+out=$(HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$CH/shared/providers.json python3 "$C/.agents/tools/cline.py")
+[[ $out == *"providers.json seeded from the shared file"* && $out == *"provider litellm, model m1"* && $out != *SECRET-KEY* ]]
+cmp -s "$CH/shared/providers.json" "$CH/.cline/data/settings/providers.json"
+test "$(stat -c %a "$CH/.cline/data/settings/providers.json")" = 600
+python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); assert d == {"welcomeViewCompleted": True, "planModeApiProvider": "litellm", "actModeApiProvider": "litellm", "planModeLiteLlmModelId": "m1", "actModeLiteLlmModelId": "m1"}, d' "$CH/.cline/data/globalState.json"
+rm "$CH/.cline/data/settings/providers.json"; echo '{"actModeLiteLlmModelId": "mine"}' > "$CH/.cline/data/globalState.json"
+HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$CH/shared/providers.json python3 "$C/.agents/tools/cline.py" >/dev/null
+grep -q '"mine"' "$CH/.cline/data/globalState.json" && ! grep -q m1 "$CH/.cline/data/globalState.json"
 sed -i 's#https://l.example#https://llm.example.invalid#' "$CH/shared/providers.json"
 HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$CH/shared/providers.json python3 "$C/.agents/tools/cline.py" | grep -q 'still holds placeholders'
 # init-host: a placeholder providers.json in ~/.cline/devcontainer/shared, user-only, never overwritten; cline.py names it
