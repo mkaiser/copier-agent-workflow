@@ -29,6 +29,9 @@ Part of copier-agent-workflow (using backlog/ without it: its README). Tool: [Ba
   docs, code, chat. Never link a task file by path (it follows the title).
 - Fields:
   - `status`: waiting | Ready → WIP → Verify (in the repo, awaiting live verification) → Done.
+    A Verify task names the run that proves it: `requires: "event: <the run>"` (`hands:` where
+    a person runs it) or a dependency on its event task (*Super tasks*); derive.py leaves the
+    status, SUMMARY.md shows the need.
     Waiting and Ready are derived (`tools/derive.py`); a waiting status names what unblocks
     the task, one board column each:
     - Decision: milestone Decision, the maintainer's answer.

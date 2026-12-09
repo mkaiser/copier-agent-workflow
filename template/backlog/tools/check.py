@@ -27,6 +27,8 @@ Fails on:
     Recurring (derive.py), or missing from config.yml `labels` / `statuses`;
   - a task in milestone Recurring with neither a `due_date` (time-based) nor a `requires:`
     trigger (event-based);
+  - a Verify task that names no run to prove it: no `event:` or `hands:` entry in
+    `requires:` and no open task in `dependencies` (an event task);
   - a reference to an open or archived task without its brief (`T-182` instead of
     `T-182 (brief)`), or in the old `T182` form, in the markdown of backlog/, the docs
     (`docs_dir`), AGENTS.md and the project's skills (.agents/skills; a vendored layer's
@@ -170,6 +172,12 @@ def check_tasks(staged, errs):
                         f" {bf.RECURRING}: run backlog/tools/derive.py")
         if recurring and not (fm.get("due_date") or fm.get("requires")):
             errs.append(f"{path}: a Recurring task needs a due_date or a requires: trigger")
+        if fm.get("status") == bf.VERIFY and not (
+                any(bf.need_kind(r) in [bf.NEED_KINDS[k] for k in bf.VERIFY_KINDS]
+                    for r in bf.as_list(fm.get("requires")))
+                or any(d in tasks for d in fm.get("dependencies", []) or [])):
+            errs.append(f"{path}: a Verify task names the run that proves it: a `requires:` entry"
+                        " `event: …` (`hands: …` where a person runs it) or a dependency on its event task")
         parent = fm.get("parent_task_id")
         if parent and parent not in tasks:
             errs.append(f"{path}: parent {parent} " + ("is archived but this subtask is open"

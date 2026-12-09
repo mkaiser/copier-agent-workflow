@@ -90,6 +90,14 @@ sed -i 's/^status: Recurring$/status: Ready/' backlog/tasks/t-003*.md
 python3 backlog/tools/derive.py | grep -q 'T-003: Ready -> Recurring'
 python3 backlog/tools/check.py
 grep -q '^| \[T-002 (Second task)\].*| Dependency | 1 |' backlog/SUMMARY.md
+# v0.16.13: a Verify task names the run that proves it (an event: or hands: need, or an open dependency).
+f=$(ls backlog/tasks/t-001*.md); cp "$f" "$DST/.t1"
+sed -i 's/^status: Ready$/status: Verify/' "$f"
+{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q 'a Verify task names the run that proves it'
+sed -i 's/^dependencies: \[\]$/dependencies: []\nrequires:\n  - "event: next recreate"/' "$f"
+python3 backlog/tools/derive.py >/dev/null; grep -qx 'status: Verify' "$f"
+python3 backlog/tools/summary.py && python3 backlog/tools/check.py
+cp "$DST/.t1" "$f"; python3 backlog/tools/summary.py
 # v0.15.0: a waiting task's status names what unblocks it: the kind of each `requires:` entry,
 # a dependency, milestone Decision; the first of WAITING wins. An entry without a kind fails.
 backlog task create "Needs hands" -m Future -l repo,person -d "Needs a person." --plain >/dev/null

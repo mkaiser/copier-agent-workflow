@@ -249,6 +249,8 @@ DECISION = "Decision"              # the milestone of open questions for the mai
 RECURRING = "Recurring"            # the milestone of recurring work (skill + trigger)
 RECURRING_LABEL = "recurring"      # set by derive.py on exactly its tasks
 RECURRING_STATUS = "Recurring"     # their status (derive.py): a board column of its own
+VERIFY = "Verify"                  # in the repo, awaiting the live run that proves it
+VERIFY_KINDS = ("event", "hands")  # the `requires:` kinds that name that run
 # A `requires:` entry starts with its kind, which names the status it gives the task.
 NEED_KINDS = {
     "go": "Go",                              # the maintainer's OK or a time slot; the answer is known

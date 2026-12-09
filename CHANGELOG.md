@@ -4,6 +4,18 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## v0.16.13
+
+- A Verify task names the run that proves it: a `requires:` entry `event: <the run>`
+  (`hands: …` where a person runs it) or a dependency on its event task. check.py fails a
+  Verify task without one; derive.py leaves the status Verify; SUMMARY.md shows the need. Before,
+  what would prove a change sat in the task body or nowhere, so after a recreate nobody could
+  list what it was to verify (in infra, 33 of 36 Verify tasks named nothing).
+
+Manual: `python3 backlog/tools/check.py` lists each Verify task without one; read its body and
+add the run (`requires:` by hand, *Tasks* in backlog/AGENTS.md), or a dependency on the event
+task several share.
+
 ## v0.16.12
 
 - Task status Built is now Verify. "Built" read as "the image is built" in projects that build
