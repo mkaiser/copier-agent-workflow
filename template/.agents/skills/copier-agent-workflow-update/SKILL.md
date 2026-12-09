@@ -33,7 +33,11 @@ temporary worktree.
 5. `bash .agents/tools/setup.sh` (newest releases, skill entries, MCP files: it runs stubs.py and
    mcp.py), `python3 backlog/tools/derive.py`, the CHANGELOG's manual steps; `git diff
    .agents/AGENTS.skeleton.md` shows what changed in the AGENTS.md skeleton: carry it into
-   AGENTS.md (never overwritten). Then stage everything (`git add -A`) and run `setup.sh`
+   AGENTS.md (never overwritten). With the `devcontainer` answer copier's task re-rendered
+   `.devcontainer/devcontainer.json` (`.agents/tools/devcontainer.py`); when it refused (a
+   devcontainer.json without the generated header), move the file's own entries into
+   `.devcontainer/project.jsonc` as its diff shows, delete it, run `devcontainer.py`. A changed
+   devcontainer.json needs a rebuild: tell the maintainer. Then stage everything (`git add -A`) and run `setup.sh`
    once more: a file copier deleted stays in the index until staged, and a test that lists
    files by `git ls-files` fails on it; and with `core.fileMode=false`, `git add` drops the
    executable bit of a new file, which the pre-commit hook refuses and the second run stages.

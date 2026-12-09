@@ -14,9 +14,14 @@ _skip_if_exists:
   - ".agents/mcp.json"
   - ".githooks/pre-commit"
   - ".githooks/pre-push"
-  - ".devcontainer/devcontainer.json"
+  - ".devcontainer/project.jsonc"
   - ".devcontainer/Dockerfile"
   - ".vscode/extensions.json"
+# devcontainer.json is merged from base.jsonc, the layers and project.jsonc (.agents/tools/devcontainer.py);
+# it never overwrites a devcontainer.json without its generated header (one from before the layers).
+_tasks:
+  - command: python3 .agents/tools/devcontainer.py --task
+    when: "{{ devcontainer }}"
 
 project_name:
   type: str
@@ -56,7 +61,7 @@ agents:
 
 devcontainer:
   type: bool
-  help: Write a devcontainer skeleton (.devcontainer/, written once, then the project's)
+  help: "A devcontainer from the template: .devcontainer/base.jsonc on every update, merged with the layers and the project's .devcontainer/project.jsonc into devcontainer.json; the Dockerfile is written once, then the project's"
   default: false
 
 python_version:

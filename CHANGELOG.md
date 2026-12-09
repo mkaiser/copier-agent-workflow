@@ -4,6 +4,26 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+## Unreleased (v0.17.0)
+
+- The devcontainer is layered and rendered on every update, no longer a skeleton written once.
+  copier writes `.devcontainer/base.jsonc` (the template's part, from the answers) on every
+  update and `.devcontainer/project.jsonc` (the project's part, with the list `layers`) once.
+  The new `.agents/tools/devcontainer.py` merges base, then the layers of vendored layers in the
+  order of `layers`, then project.jsonc into `.devcontainer/devcontainer.json` (generated). Maps
+  are merged, lists appended, lifecycle commands chained, other values replaced; a `replace` map
+  sets keys outright (README, *Devcontainer and toolchain*). copier runs it after copy and update
+  (a task); precommit and `check.py` run `--check`. Before, a template change to the devcontainer
+  never reached a project, and a vendored layer could only own the whole file
+  (`own_devcontainer`).
+
+Manual (projects with `devcontainer: true`): copier's task leaves the old devcontainer.json
+alone (no generated header) and prints its diff to the render. Move what the project added
+(mounts, env, commands, extensions, ports) into `.devcontainer/project.jsonc`, delete
+devcontainer.json, run `python3 .agents/tools/devcontainer.py` until `--check` passes, then
+rebuild the container. Projects with `own_devcontainer: true` whose devcontainer comes from a
+vendored layer: nothing, until that layer ships a layer file; then answer `devcontainer: true`.
+
 ## v0.16.14
 
 - `.wiki/tools/check.py` (no flags): a path git stopped tracking that is still on disk (made

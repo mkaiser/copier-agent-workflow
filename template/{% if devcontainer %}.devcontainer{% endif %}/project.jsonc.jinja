@@ -1,0 +1,17 @@
+// This project's part of .devcontainer/devcontainer.json (copier writes it once; the project owns it).
+// .agents/tools/devcontainer.py merges .devcontainer/base.jsonc (copier-agent-workflow), the layers
+// listed below in order, then this file; after a change: python3 .agents/tools/devcontainer.py, then
+// rebuild the container. Keys as in devcontainer.json; maps are merged, lists appended, a lifecycle
+// command chained after the earlier ones, other values replaced; "replace" sets a key outright.
+{
+    // Layer files of vendored layers, in merge order (each written by its layer, e.g.
+    // ".devcontainer/agentic-eda.jsonc"); every other .devcontainer/*.jsonc is an error.
+    "layers": [],
+
+    // Examples:
+    // "mounts": ["type=tmpfs,target=${containerWorkspaceFolder}/secrets"],   // hide a folder from the agents
+    // "containerEnv": { "MY_SETTING": "1" },
+    // "forwardPorts": [6052],
+    // "postCreateCommand": "bash .devcontainer/my-setup.sh",                // runs after setup.sh
+    // "customizations": { "vscode": { "extensions": ["publisher.extension"] } }
+}

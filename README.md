@@ -6,7 +6,8 @@ A working method for coding agents (Claude Code, Codex, Cursor), as a
 - **Assisted devcontainer setup**: answer `devcontainer=true` and *Reopen in Container* gives
   a ready agent workspace. The agents' homes (logins, settings, memory) are mounted from the
   host, and on every start `.agents/tools/setup.sh` installs the agent CLIs, Backlog.md and
-  llmwiki, then wires each agent's skills and MCP servers. Without a container, the same
+  llmwiki, then wires each agent's skills and MCP servers. A vendored layer and the project add
+  their parts as layers, merged into devcontainer.json. Without a container, the same
   script sets up the machine. Details: [Devcontainer and toolchain](#devcontainer-and-toolchain).
 - **AGENTS.workflow.md**: portable rules (style, git in a shared worktree, docs, verifying),
   never edited in a project: a change goes upstream.
@@ -19,7 +20,7 @@ A working method for coding agents (Claude Code, Codex, Cursor), as a
 - **Skills** (Agent Skills format in `.agents/skills/`, entries for Claude Code in
   `.claude/skills/`): backlog housekeeping, closing a session, recurring code and doc reviews,
   memory sweep, wiki cleanup, porting a project, updating the method and its tools, browser
-  checks with Playwright (whose system libraries the devcontainer skeleton carries).
+  checks with Playwright (whose system libraries the template's Dockerfile carries).
 - **One MCP list**: `.agents/mcp.json`; `.agents/tools/mcp.py` renders every agent's MCP
   file from it.
 - **One agent guard**: `.agents/tools/guard.py` is the pre-tool hook of every agent (Claude Code,
@@ -40,8 +41,8 @@ A working method for coding agents (Claude Code, Codex, Cursor), as a
   or tell a session it may go idle.
 
 Per project you answer (copier.yml): `project_name` (required), topic, actor and
-cross-cutting labels, the docs folder, the gate command, the agents in use, a devcontainer
-skeleton (with its Python and Node versions) or a devcontainer of the project's own, the form
+cross-cutting labels, the docs folder, the gate command, the agents in use, the template's
+devcontainer (with its Python and Node versions) or a devcontainer of the project's own, the form
 of the Claude Code skill entries, and the skill folders of a
 vendored layer (if any). The answers copied into `backlog/config.yml` (labels, `docs_dir`,
 `skill_dirs`, `claude_skill_links`) change there later, not with `copier update --data`.
@@ -73,7 +74,7 @@ In a git repository with a clean tree: `--defaults` answers what `--data` leaves
 `--overwrite` replaces a file the project already has (each shows in `git diff`, and
 copier-agent-workflow-port-method merges its project specifics back), except `AGENTS.md`,
 `backlog/config.yml`, the milestones, `.agents/mcp.json`, `.githooks/pre-commit` and `pre-push`, the
-devcontainer skeleton and `.vscode/extensions.json`, which are never overwritten (`.wiki/AGENTS.md` is llmwiki's, copier never writes it). The AGENTS.md
+devcontainer's `project.jsonc` and `Dockerfile` and `.vscode/extensions.json`, which are never overwritten (`.wiki/AGENTS.md` is llmwiki's, copier never writes it). The AGENTS.md
 skeleton is written to `.agents/AGENTS.skeleton.md` either way.
 
 On Windows (`core.fileMode=false`) `git add` drops the executable bits of the copied scripts:
@@ -112,9 +113,24 @@ Python 3, git and curl; npm global installs (Backlog.md, codex) use sudo where n
 belongs to root (passwordless, it runs unattended) or a user-owned prefix. On macOS install gh
 yourself first. Run it in one of three ways:
 
-1. **The template's skeleton** (`--data devcontainer=true`). copier writes
-   `.devcontainer/devcontainer.json` and `.devcontainer/Dockerfile` once; from then on they
-   belong to the project and `copier update` never touches them.
+1. **The template's devcontainer** (`--data devcontainer=true`), in layers:
+   `.agents/tools/devcontainer.py` merges three kinds of JSONC file (devcontainer.json's keys,
+   comments allowed) into `.devcontainer/devcontainer.json` (generated, never edited):
+   - `.devcontainer/base.jsonc`: the template's part below, rewritten by every `copier update`;
+   - the **layers** of vendored layers (e.g. `.devcontainer/agentic-eda.jsonc`, each written by
+     its layer), in the order of the list `layers` in `project.jsonc`;
+   - `.devcontainer/project.jsonc`: the project's own entries, last; written once, then the
+     project's (as `.devcontainer/Dockerfile`).
+
+   Merge per key: maps merged, lists appended (an entry already present skipped), a lifecycle
+   command chained after the earlier ones (`initializeCommand` with ` && `, which cmd.exe
+   reads; the others with `; `), any other value replaced (`build`, `workspaceFolder`); a
+   file's `replace` map sets keys outright (a layer that takes over `postStartCommand`). Every
+   `.devcontainer/*.jsonc` must be listed in `layers` and every listed file must exist.
+   copier runs `devcontainer.py` after copy and update (a task: `--trust`); by hand after a
+   change to `project.jsonc` or a layer. The pre-commit hook runs `devcontainer.py --check`.
+   It never overwrites a `devcontainer.json` without its generated header (one written by
+   hand): it prints the diff instead.
    - **Host:** Docker (Docker Desktop on Windows/macOS, Docker Engine on Linux/WSL) and VS Code
      with the *Dev Containers* extension (Cursor has its own Dev Containers support). Then
      *Dev Containers: Reopen in Container*. The first build takes a few minutes and needs
@@ -145,19 +161,19 @@ yourself first. Run it in one of three ways:
      one after a rebuild minutes, because the toolchain is installed again.
      `postAttachCommand` drops the `safe.directory` entries a Windows host's `~/.gitconfig`
      brings in (`C:/...`), on which git warns at every call.
-   - **Adapt it in the project:**
+   - **Adapt it in the project** (`project.jsonc`, then `python3 .agents/tools/devcontainer.py`):
      - apt packages in the Dockerfile;
      - more mounts in `mounts`: a read-only secrets folder, or
        `type=tmpfs,target=${containerWorkspaceFolder}/<dir>` to hide a folder from the agents;
      - variables in `containerEnv`;
-     - after a Dockerfile change: *Rebuild Container*.
-2. **A devcontainer of the project's own**, or one a vendored layer owns: answer
-   `devcontainer=false` and `own_devcontainer=true` (one file can have only one owner;
-   `devcontainer.json` has no include; no `.vscode/extensions.json` is written beside it).
+     - after a change to devcontainer.json or the Dockerfile: *Rebuild Container*.
+2. **A devcontainer of the project's own**, not merged from layers: answer
+   `devcontainer=false` and `own_devcontainer=true` (no `.vscode/extensions.json` is written
+   beside it). A vendored layer that adds to the devcontainer uses 1 with a layer file instead.
    - Call `bash .agents/tools/setup.sh` from `postCreateCommand` and `postStartCommand`, or
-     from the layer's own setup script before its own steps.
+     from the project's own setup script before its own steps.
    - Mount the agent homes (and set `CLAUDE_CONFIG_DIR`, `GH_CONFIG_DIR`), create their
-     sources with the skeleton's `initializeCommand`, set `"waitFor": "postStartCommand"` and
+     sources with the `initializeCommand` of 1, set `"waitFor": "postStartCommand"` and
      the `postAttachCommand`, as in 1; install the extensions of 1.
    - The image: the prerequisites above, `~/.local/bin` on PATH.
 3. **No container:** run `bash .agents/tools/setup.sh` on the machine (the prerequisites
@@ -166,8 +182,8 @@ yourself first. Run it in one of three ways:
    1; VS Code offers them when the folder opens.
 
 After `copier update`: run `setup.sh` (the skill copier-agent-workflow-update does; in a container the next
-start does), so new releases, skill entries and MCP files arrive. Changes to the skeleton's
-Dockerfile are the project's, and need a rebuild.
+start does), so new releases, skill entries and MCP files arrive. A changed `devcontainer.json`
+(the update re-renders it) and changes to the project's Dockerfile need a rebuild.
 
 Pitfalls:
 - MCP servers go into `.agents/mcp.json`, never into `.mcp.json` or the other rendered files.

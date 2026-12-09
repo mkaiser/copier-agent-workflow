@@ -50,9 +50,11 @@ Fails on:
   - a conflict marker in backlog/;
   - a milestone id defined twice, a milestone or task file that does not parse;
   - (worktree mode) `.agents/tools/mcp.py --check`: a rendered MCP file out of date;
+    `.agents/tools/devcontainer.py --check`: devcontainer.json out of date with its layers;
     `.agents/tools/guard.py --check` / `--selftest`: the agent guard not registered, a guard module
     failing its CASES.
-  - a file the template ships executable (`.githooks/*`, `.agents/tools/*.sh`, `mcp.py`, `guard.py`)
+  - a file the template ships executable (`.githooks/*`, `.agents/tools/*.sh`, `mcp.py`,
+    `devcontainer.py`, `guard.py`)
     recorded in git without the executable bit (core.fileMode=false drops it on `git add`; git
     then skips the hook silently): `bash .agents/tools/setup.sh` stages the bit;
   - a `nested_copies` entry (config.yml) that holds no copy of the method; (worktree mode) a
@@ -389,6 +391,10 @@ def main(argv):
         r = subprocess.run([sys.executable, ".agents/tools/mcp.py", "--check"], capture_output=True, text=True)
         if r.returncode != 0:
             errs.append(r.stderr.strip() or "mcp.py --check failed")
+    if not staged and os.path.exists(".agents/tools/devcontainer.py"):
+        r = subprocess.run([sys.executable, ".agents/tools/devcontainer.py", "--check"], capture_output=True, text=True)
+        if r.returncode != 0:
+            errs.append(r.stderr.strip() or "devcontainer.py --check failed")
     if not staged and os.path.exists(".agents/tools/guard.py"):
         for arg in ("--check", "--selftest"):
             r = subprocess.run([sys.executable, ".agents/tools/guard.py", arg], capture_output=True, text=True)
