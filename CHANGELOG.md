@@ -21,7 +21,8 @@ Per version: what changed, and what a project must do by hand on `copier update`
   API provider (`~/.cline-shared`, `CLINE_PROVIDER_SETTINGS_PATH`: one providers.json for every
   container); `guard.py --write` writes `.clinerules/hooks/PreToolUse` (executable); `mcp.py`
   merges the servers into Cline's per-user MCP file; the new `.agents/tools/cline.py` (setup.sh)
-  seeds and reports the shared provider and turns "Enable Hooks" back on. Before, a layer
+  seeds and reports the shared provider and turns "Enable Hooks" back on. init-host writes a
+  placeholder `~/.cline-shared/providers.json` (user-only) when there is none. Before, a layer
   (agentic-eda) had to ship all of it. The Cline extension is now installed only with `cline`.
 
 Manual (projects with `devcontainer: true`): copier's task leaves the old devcontainer.json

@@ -157,8 +157,11 @@ yourself first. Run it in one of three ways:
      wiki).
    - **Cline** (`cline` in `agents`): its chat history (`~/.cline-chat`) and its API provider
      (`~/.cline-shared/providers.json`, `CLINE_PROVIDER_SETTINGS_PATH`) are mounted from the
-     host; the rest of `~/.cline` stays per container. The provider is entered once (Cline's
-     UI writes the shared file) and every container of every project uses it.
+     host; the rest of `~/.cline` stays per container. The provider is entered once and every
+     container of every project uses it: `initializeCommand` writes a placeholder
+     `providers.json` (user-only) when there is none; fill in `baseUrl`, `apiKey` and `model`
+     on the host (Windows: `%USERPROFILE%\.cline-shared\providers.json`), or set the provider
+     in Cline's UI, which writes the shared file.
      `.agents/tools/cline.py` (run by `setup.sh`) seeds a missing shared file from the
      container's own, reports the provider (never the key), and turns Cline's "Enable Hooks"
      back on, without which Cline skips the agent guard.

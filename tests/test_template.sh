@@ -503,6 +503,16 @@ test "$(stat -c %a "$CH/shared/providers.json")" = 600
 python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); assert d == {"other": 1}, d' "$CH/.cline/data/globalState.json"
 sed -i 's#https://l.example#https://llm.example.invalid#' "$CH/shared/providers.json"
 HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$CH/shared/providers.json python3 "$C/.agents/tools/cline.py" | grep -q 'still holds placeholders'
+# init-host: a placeholder providers.json in ~/.cline-shared, user-only, never overwritten; cline.py names it
+IH=$(mktemp -d); (cd "$C" && HOME=$IH sh .agents/tools/init-host.sh) | grep -q 'created .*/.cline-shared/providers.json'
+test "$(stat -c %a "$IH/.cline-shared/providers.json")" = 600 && test -d "$IH/.cline-chat"
+python3 -c 'import json, sys; s = json.load(open(sys.argv[1]))["providers"]["litellm"]["settings"]; assert s["apiKey"] == "PUT-API-KEY-HERE" and s["baseUrl"].startswith("https://"), s' "$IH/.cline-shared/providers.json"
+echo '{"kept": 1}' > "$IH/.cline-shared/providers.json"; (cd "$C" && HOME=$IH sh .agents/tools/init-host.sh >/dev/null)
+grep -q kept "$IH/.cline-shared/providers.json"
+rm "$IH/.cline-shared/providers.json"; (cd "$C" && HOME=$IH sh .agents/tools/init-host.sh >/dev/null)
+HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$IH/.cline-shared/providers.json python3 "$C/.agents/tools/cline.py" | grep -q 'still holds placeholders'
+rm -rf "$IH"; IH=$(mktemp -d); (cd "$W" && HOME=$IH sh .agents/tools/init-host.sh >/dev/null)
+test ! -e "$IH/.cline-shared" && rm -rf "$IH"   # without cline: no shared folder, no file
 rm -rf "$C" "$CH"
 # Claude entries as symlinks: stubs.py writes them, check.py accepts them (worktree and index).
 sed -i 's/^claude_skill_links: .*/claude_skill_links: "symlink"/' backlog/config.yml
