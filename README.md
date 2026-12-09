@@ -131,7 +131,8 @@ yourself first. Run it in one of three ways:
    copier runs `devcontainer.py` after copy and update (a task: `--trust`); by hand after a
    change to `project.jsonc` or a layer. The pre-commit hook runs `devcontainer.py --check`.
    It never overwrites a `devcontainer.json` without its generated header (one written by
-   hand): it prints the diff instead. A repository without a copy of the method whose
+   hand): it prints the diff instead (inside `copier update` copier merges such a file into the
+   render, conflict markers included: the migration in the CHANGELOG). A repository without a copy of the method whose
    devcontainer opens a vendored copy as its workspace (an agentic-eda hub) renders its own
    `devcontainer.json` on that copy's base: `python3 <copy>/.agents/tools/devcontainer.py --project .`.
    - **Host:** Docker (Docker Desktop on Windows/macOS, Docker Engine on Linux/WSL) and VS Code

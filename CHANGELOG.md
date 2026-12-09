@@ -12,26 +12,29 @@ Per version: what changed, and what a project must do by hand on `copier update`
   The new `.agents/tools/devcontainer.py` merges base, then the layers of vendored layers in the
   order of `layers`, then project.jsonc into `.devcontainer/devcontainer.json` (generated). Maps
   are merged, lists appended, lifecycle commands chained, other values replaced; a `replace` map
-  sets keys outright (README, *Devcontainer and toolchain*). copier runs it after copy and update
-  (a task); precommit and `check.py` run `--check`; `--project <dir>` renders another folder's
-  devcontainer.json on this copy's base (a hub without a copy of its own). Before, a template change to the devcontainer
-  never reached a project, and a vendored layer could only own the whole file
-  (`own_devcontainer`).
+  sets keys outright (README, *Devcontainer and toolchain*). copier runs it after copy and
+  update (a task); precommit and `check.py` run `--check`; `--project <dir>` renders another
+  folder's devcontainer.json on this copy's base (a hub without a copy of its own). Before, a
+  template change to the devcontainer never reached a project, and a vendored layer could only
+  own the whole file (`own_devcontainer`).
 
-- `cline` is an `agents` choice. The base layer mounts its chat history (`~/.cline-chat`) and its
-  API provider (`~/.cline-shared`, `CLINE_PROVIDER_SETTINGS_PATH`: one providers.json for every
-  container); `guard.py --write` writes `.clinerules/hooks/PreToolUse` (executable); `mcp.py`
-  merges the servers into Cline's per-user MCP file; the new `.agents/tools/cline.py` (setup.sh)
-  seeds and reports the shared provider and turns "Enable Hooks" back on. init-host writes a
-  placeholder `~/.cline-shared/providers.json` (user-only) when there is none. Before, a layer
-  (agentic-eda) had to ship all of it. The Cline extension is now installed only with `cline`.
+- `cline` is an `agents` choice. The base layer mounts its chat history (`~/.cline-chat`) and
+  its API provider (`~/.cline-shared`, `CLINE_PROVIDER_SETTINGS_PATH`: one providers.json for
+  every container); `guard.py --write` writes `.clinerules/hooks/PreToolUse` (executable);
+  `mcp.py` merges the servers into Cline's per-user MCP file; the new `.agents/tools/cline.py`
+  (setup.sh) seeds and reports the shared provider and turns "Enable Hooks" back on. init-host
+  writes a placeholder `~/.cline-shared/providers.json` (user-only) when there is none. Before,
+  a layer (agentic-eda) had to ship all of it. The Cline extension is now installed only with
+  `cline`.
 
-Manual (projects with `devcontainer: true`): copier's task leaves the old devcontainer.json
-alone (no generated header) and prints its diff to the render. Move what the project added
+Manual (projects with `devcontainer: true`, or one whose devcontainer.json is the project's
+own): copier's update merges the old devcontainer.json into the generated one, often with
+conflict markers; what it shows besides the render is the project's own. Move those entries
 (mounts, env, commands, extensions, ports) into `.devcontainer/project.jsonc`, delete
 devcontainer.json, run `python3 .agents/tools/devcontainer.py` until `--check` passes, then
-rebuild the container. Projects with `own_devcontainer: true` whose devcontainer comes from a
-vendored layer: nothing, until that layer ships a layer file; then answer `devcontainer: true`.
+rebuild the container. A project whose devcontainer comes from a vendored layer: that layer's
+CHANGELOG says what replaces the file.
+
 Projects that used Cline without it being an agent: add it (`copier update --trust --data
 'agents=[claude-code, cline]'`, the rest of the list as before), then rebuild; without it the
 extension leaves `.vscode/extensions.json` / devcontainer.json.
