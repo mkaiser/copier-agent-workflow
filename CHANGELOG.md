@@ -8,6 +8,37 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## v0.18.0
+
+- OpenCode (`opencode`) and Kilo (`kilo`) are `agents` choices. Kilo (VS Code extension and CLI)
+  is a fork of OpenCode still on OpenCode's 1.x API (its `[v2-port]` is under way); OpenCode 2
+  changed config and plugin API, so the two get one shared config file and a guard plugin each:
+  - `mcp.py` renders `opencode.json` (both read it; OpenCode 2 migrates the 1.x `mcp` form):
+    the servers both get, and `instructions` naming AGENTS.workflow.md, since AGENTS.md's
+    `@AGENTS.workflow.md` is Claude Code's import, which neither expands; the file's other keys
+    stay. Kilo refuses a project config holding `{env:…}`, so a server with `${env:…}` goes to
+    `.opencode/opencode.json` (OpenCode only) and to Kilo's per-user `~/.config/kilo/kilo.json`
+    (merged, written only).
+  - `guard.py --write` writes `.opencode/plugins/agent-guard.ts` (OpenCode 2's permission
+    `evaluate` hook: every permission check, subagents' too, denied with guard.py's reason) and
+    `.kilo/plugins/agent-guard.ts` (`tool.execute.before` throws it). Both refuse every call
+    when guard.py or python3 is missing. The OpenCode plugin is verified live (OpenCode 2.4.4:
+    shell and read blocked, in a subagent too); the Kilo plugin's hook is tested under Node,
+    not yet inside Kilo.
+  - `setup.sh` installs OpenCode's newest release binary into `~/.local/bin` and the newest
+    `@kilocode/cli`; the devcontainer mounts their data and config from the host's
+    `~/.opencode-devcontainer/` and `~/.kilo-devcontainer/`, and recommends the Kilo extension.
+  - Skills need nothing: both read `.agents/skills/` (and `.claude/skills/`; the `.agents/` skill
+    wins over a Claude stub of the same name).
+- The Dockerfile skeleton creates `~/.local/share` and `~/.config` as the user: Docker creates a
+  bind-mount target's missing parents root-owned.
+
+Manual (projects adding `opencode` or `kilo`: `copier update --trust --data 'agents=[…]'`):
+commit `opencode.json`, the plugins and, after Kilo's first start, `.kilo/.gitignore`; drop a
+project's own OpenCode mounts or install (the base layer has them now: a second mount of the
+same target stops the container); a Dockerfile from before this release (written once, the
+project's) needs the `mkdir` of `~/.local/share` and `~/.config` by hand.
+
 ## v0.17.3
 
 - The status rename of v0.16.12 (Built to Verify) is a copier migration now:

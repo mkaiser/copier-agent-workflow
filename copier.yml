@@ -63,7 +63,7 @@ agents:
   type: str
   help: "The coding agents used here: setup.sh installs their CLIs, mcp.py writes their MCP files, guard.py registers their pre-tool hook, the devcontainer skeleton mounts their homes"
   multiselect: true
-  choices: [claude-code, codex, cursor, cline]
+  choices: [claude-code, codex, cursor, cline, opencode, kilo]
   default: [claude-code]
 
 devcontainer:
@@ -97,6 +97,7 @@ vscode_extensions:
     {{ (["anthropic.claude-code"] if "claude-code" in agents else [])
        + (["openai.chatgpt"] if "codex" in agents else [])
        + (["saoudrizwan.claude-dev"] if "cline" in agents else [])
+       + (["kilocode.kilo-code"] if "kilo" in agents else [])
        + ["ysamlan.vscode-backlog-md", "mhutchie.git-graph", "bierner.markdown-mermaid"] }}
 
 claude_skill_links:

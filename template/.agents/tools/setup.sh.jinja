@@ -8,9 +8,9 @@
 # devcontainer (postCreate and postStart); a second run only checks and rewrites. Linux/WSL.
 # A failed update only warns (the installed copy stays); a tool still not installed at the end, or
 # a failing stubs.py or mcp.py, makes the exit code 1, so the caller sees a missing toolchain.
-# uv, gh, copier, llmwiki-mcp, claude go to ~/.local/bin (put it first on PATH: the run warns
-# when the caller's PATH misses it or another copy shadows a tool); npm globals (Backlog.md,
-# codex) to npm's prefix.
+# uv, gh, copier, llmwiki-mcp, claude, opencode go to ~/.local/bin (put it first on PATH: the run
+# warns when the caller's PATH misses it or another copy shadows a tool); npm globals (Backlog.md,
+# codex, kilo) to npm's prefix.
 AGENTS="{{ agents if agents is string else agents | join(' ') }}"   # copier answer `agents`
 {% raw -%}
 set -uo pipefail
@@ -153,6 +153,31 @@ ensure_agent_codex() {
 }
 ensure_agent_cursor() { echo "[cursor] IDE agent, nothing to install"; }
 ensure_agent_cline() { echo "[cline] IDE agent (VS Code extension), nothing to install"; }
+ensure_agent_opencode() {   # release tarball, the binary into ~/.local/bin
+    local have new arch tmp
+    have=$(opencode --version 2>/dev/null | grep -o '[0-9][0-9.]*' | head -1)
+    new=$(latest_github anomalyco/opencode)
+    current opencode "$have" "$new" && return
+    case "$(uname -m)" in aarch64|arm64) arch=arm64;; *) arch=x64; grep -qw avx2 /proc/cpuinfo 2>/dev/null || arch=x64-baseline;; esac
+    ldd --version 2>&1 | grep -qi musl && arch="$arch-musl"
+    tmp=$(mktemp -d)
+    if curl -fsSL "https://github.com/anomalyco/opencode/releases/download/v$new/opencode-linux-$arch.tar.gz" | tar -xz -C "$tmp" \
+        && mkdir -p "$HOME/.local/bin" && install -m 755 "$tmp/opencode" "$HOME/.local/bin/opencode"; then
+        echo "[opencode] Installed $new"
+    else
+        failed opencode opencode "install failed (network?)"
+    fi
+    rm -rf "$tmp"
+}
+ensure_agent_kilo() {   # the Kilo CLI; the VS Code extension (kilocode.kilo-code) bundles its own
+    command -v npm >/dev/null 2>&1 || { failed kilo kilo "Node.js/npm not found"; return; }
+    local have new
+    have=$(kilo --version 2>/dev/null | grep -o '[0-9][0-9.]*' | head -1)
+    new=$(npm view @kilocode/cli version 2>/dev/null)
+    current kilo "$have" "$new" && return
+    npm_global "@kilocode/cli@$new" \
+        && echo "[kilo] Installed $new" || failed kilo kilo "npm install failed"
+}
 
 # core.fileMode=false (Windows checkouts) drops the executable bit on `git add`; git then skips
 # .githooks/pre-commit without an error. Sets the bit on disk and stages it in git: only the mode,
@@ -195,7 +220,7 @@ ensure_backlog_md
 ensure_llmwiki
 for a in $AGENTS; do
     if declare -F "ensure_agent_${a//-/_}" >/dev/null; then "ensure_agent_${a//-/_}"
-    else echo "[agents] WARNING: unknown agent '$a' in the copier answers (agents: claude-code, codex, cursor, cline)" >&2; fi
+    else echo "[agents] WARNING: unknown agent '$a' in the copier answers (agents: claude-code, codex, cursor, cline, opencode, kilo)" >&2; fi
 done
 check_path() {   # the caller's shell must run what was installed here, not another copy
     case ":$CALLER_PATH:" in
@@ -203,7 +228,7 @@ check_path() {   # the caller's shell must run what was installed here, not anot
         *) echo "[path] WARNING: ~/.local/bin is not on PATH: put it first (devcontainer: ENV PATH in the image)" >&2; return ;;
     esac
     local t want got
-    for t in uv gh copier backlog llmwiki-mcp claude codex; do
+    for t in uv gh copier backlog llmwiki-mcp claude codex opencode kilo; do
         want=$(command -v "$t") || continue
         got=$(PATH="$CALLER_PATH"; hash -r; command -v "$t") || got="nothing"
         [[ "$got" == "$want" ]] || echo "[path] WARNING: $t runs $got, not $want: remove it or put ~/.local/bin first" >&2

@@ -44,5 +44,7 @@ RUN groupadd --gid ${USER_GID} ${USERNAME} \
 USER ${USERNAME}
 WORKDIR /home/${USERNAME}
 ENV PATH="/home/${USERNAME}/.local/bin:${PATH}"
-# Created as user, so the VS Code server can install itself into it.
-RUN mkdir -p /home/${USERNAME}/.vscode-server
+# Created as user, so the VS Code server can install itself into it; ~/.local/share and ~/.config
+# too: Docker creates a bind-mount target's missing parents root-owned (opencode, kilo:
+# ~/.local/share/<agent>, ~/.config/<agent>), and nothing else could write there.
+RUN mkdir -p /home/${USERNAME}/.vscode-server /home/${USERNAME}/.local/share /home/${USERNAME}/.config

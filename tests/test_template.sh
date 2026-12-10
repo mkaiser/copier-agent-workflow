@@ -535,6 +535,62 @@ HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$IH/.cline/devcontainer/shared/providers.j
 rm -rf "$IH"; IH=$(mktemp -d); (cd "$W" && HOME=$IH sh .agents/tools/init-host.sh >/dev/null)
 test ! -e "$IH/.cline" && rm -rf "$IH"   # without cline: no shared folder, no file
 rm -rf "$C" "$CH"
+# v0.18.0: opencode and kilo: the shared opencode.json (instructions, servers without an environment
+# reference), .opencode/opencode.json and Kilo's per-user file for the others, the guard plugins
+# (blocking through guard.py, and when it is missing), mounts and the Kilo extension
+C=$(mktemp -d); (cd "$C" && git init -q -b main && copier copy --trust --defaults --vcs-ref HEAD --data project_name=demo \
+    --data 'agents=[claude-code, opencode, kilo]' --data devcontainer=true "$SRC" . >/dev/null 2>&1)
+grep -q '/.opencode-devcontainer/data,target=/home/user/.local/share/opencode,type=bind' "$C/.devcontainer/devcontainer.json"
+grep -q '/.kilo-devcontainer/config,target=/home/user/.config/kilo,type=bind' "$C/.devcontainer/devcontainer.json"
+grep -q '"kilocode.kilo-code"' "$C/.devcontainer/devcontainer.json"
+grep -q '^AGENTS="claude-code opencode kilo"' "$C/.agents/tools/setup.sh" && grep -q '^ensure_agent_opencode()' "$C/.agents/tools/setup.sh"
+python3 - "$C/.agents/mcp.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d["mcpServers"]["api"] = {"type": "http", "url": "https://x.example/mcp", "headers": {"Authorization": "Bearer ${env:API_TOKEN}"}}
+d["mcpServers"]["oc"] = {"command": "oc-tool", "agents": ["opencode"]}
+json.dump(d, open(sys.argv[1], "w"), indent=2)
+PY
+echo '{"model": "mine/m", "instructions": ["CONTRIBUTING.md"]}' > "$C/opencode.json"
+KH=$(mktemp -d); mkdir -p "$KH/kilo"; echo '{"mcp": {"own": {"type": "local", "command": ["x"]}}}' > "$KH/kilo/kilo.json"
+XDG_CONFIG_HOME=$KH python3 "$C/.agents/tools/mcp.py" >/dev/null && python3 "$C/.agents/tools/mcp.py" --check
+python3 - "$C" "$KH/kilo/kilo.json" <<'PY'
+import json, sys
+c = sys.argv[1]
+shared = json.load(open(f"{c}/opencode.json"))
+assert shared["model"] == "mine/m" and shared["instructions"] == ["CONTRIBUTING.md", "AGENTS.workflow.md"], shared
+assert shared["mcp"] == {"llmwiki": {"type": "local", "command": ["llmwiki-mcp", ".wiki"]}}, shared
+assert "{env:" not in open(f"{c}/opencode.json").read()
+only = json.load(open(f"{c}/.opencode/opencode.json"))["mcp"]
+assert only["api"] == {"type": "remote", "url": "https://x.example/mcp", "headers": {"Authorization": "Bearer {env:API_TOKEN}"}}, only
+assert only["oc"] == {"type": "local", "command": ["oc-tool"]} and "instructions" not in only, only
+kilo = json.load(open(sys.argv[2]))["mcp"]
+assert set(kilo) == {"own", "api"} and kilo["api"]["headers"]["Authorization"] == "Bearer {env:API_TOKEN}", kilo
+PY
+test -f "$KH/kilo/kilo.json.bak"
+! python3 "$C/.agents/tools/guard.py" --check 2>/dev/null
+python3 "$C/.agents/tools/guard.py" --write >/dev/null && python3 "$C/.agents/tools/guard.py" --check
+grep -q 'ctx.permission.hook("evaluate"' "$C/.opencode/plugins/agent-guard.ts"
+grep -q '"tool.execute.before"' "$C/.kilo/plugins/agent-guard.ts"
+mkdir -p "$C/.agents/guards"; printf 'def check(call):\n    return "no" if "secret" in call.paths() or "forbidden" in call.commands() else None\n' > "$C/.agents/guards/t.py"
+(cd "$C" && echo '{"opencode": {"action": "read", "resources": ["secret"]}}' | python3 .agents/tools/guard.py 2>/dev/null) && exit 1
+(cd "$C" && echo '{"opencode": {"action": "shell", "resources": ["forbidden"]}}' | python3 .agents/tools/guard.py 2>/dev/null) && exit 1
+(cd "$C" && echo '{"kilo": {"tool": "read", "args": {"filePath": "secret"}}}' | python3 .agents/tools/guard.py 2>/dev/null) && exit 1
+(cd "$C" && echo '{"opencode": {"action": "read", "resources": ["open"]}}' | python3 .agents/tools/guard.py)
+# the Kilo plugin's hook itself (Node strips its types): blocks through guard.py, and when guard.py is missing
+if node -e 'process.exit(+process.versions.node.split(".")[0] < 23)' 2>/dev/null; then
+    cat > "$KH/h.mjs" <<'JS'
+const hooks = await (await import(process.argv[2])).AgentGuard({})
+const run = (tool, args) => hooks["tool.execute.before"]({ tool, sessionID: "s", callID: "c" }, { args }).then(() => "allowed", (e) => "blocked: " + e.message)
+console.log(await run("read", { filePath: "secret" }), "|", await run("bash", { command: "ls" }))
+JS
+    out=$(node "$KH/h.mjs" "$C/.kilo/plugins/agent-guard.ts")
+    [[ $out == "blocked: blocked by t.py: no | allowed" ]] || { echo "kilo plugin: $out"; exit 1; }
+    mv "$C/.agents/tools/guard.py" "$KH/guard.py"
+    [[ $(node "$KH/h.mjs" "$C/.kilo/plugins/agent-guard.ts") == "blocked: agent guard missing: "* ]]
+    mv "$KH/guard.py" "$C/.agents/tools/guard.py"
+fi
+rm -rf "$C" "$KH"
 # Claude entries as symlinks: stubs.py writes them, check.py accepts them (worktree and index).
 sed -i 's/^claude_skill_links: .*/claude_skill_links: "symlink"/' backlog/config.yml
 python3 backlog/tools/stubs.py >/dev/null

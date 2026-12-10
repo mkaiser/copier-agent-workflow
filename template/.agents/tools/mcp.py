@@ -30,6 +30,15 @@ Per agent of the copier answer `agents` (.copier-answers.yml):
                names replaced, others kept, a backup before a change; `type: "http"` becomes
                "streamableHttp", an argument naming a path of the project (".wiki") absolute,
                `${env:NAME}` passed as written. Written only, never checked (outside the repo).
+  opencode     opencode.json (shared with kilo): `mcp` in the V1 form both read (OpenCode 2
+  kilo         migrates it): {type: "local", command: [command, *args], environment} or {type:
+               "remote", url, headers}, `${env:NAME}` as `{env:NAME}`; `instructions` gets
+               AGENTS.workflow.md (AGENTS.md's `@AGENTS.workflow.md` is Claude Code's import, which
+               neither expands); the file's other keys stay. Kilo rejects a project file holding
+               `{env:…}` (it trusts environment references only in user config), so opencode.json
+               holds the servers both agents get without one; the others go to .opencode/
+               opencode.json (opencode: OpenCode reads it, Kilo does not) and to Kilo's per-user
+               file ~/.config/kilo/kilo.json (kilo; merged like Cline's, paths absolute, written only)
   mcp.py            write the project files
   mcp.py --check    exit 1 when a project file differs from its render (gate, precommit)
 Nested copies (`nested_copies` in backlog/config.yml): each with an initialised wiki
@@ -214,18 +223,16 @@ def cline_servers(source):
     for name, s in servers_for(source, "cline").items():
         if s.get("type") == "http":
             s = {**s, "type": "streamableHttp"}
-        if isinstance(s.get("args"), list):
-            s = {**s, "args": [os.path.join(ROOT, a) if isinstance(a, str) and a.startswith(".")
-                               and os.path.exists(os.path.join(ROOT, a)) else a for a in s["args"]]}
-        out[name] = s
+        out[name] = absolute_args(s)
     return out
 
 
-def write_cline(source, path=CLINE_USER):
-    """merge the source's servers into Cline's per-user file (a symlink is written through)"""
+def write_user(path, key, servers):
+    """merge servers into an agent's per-user file under key: those of the source's names replaced,
+    others kept, a backup before a change (a symlink is written through)"""
     old = read(path)
     data = json.loads(old) if old and old.strip() else {}
-    data.setdefault("mcpServers", {}).update(cline_servers(source))
+    data.setdefault(key, {}).update(servers)
     new = dump(data)
     if new == old:
         return
@@ -236,6 +243,65 @@ def write_cline(source, path=CLINE_USER):
     with open(path, "w", encoding="utf-8") as f:
         f.write(new)
     print(f"mcp.py: wrote {path}")
+
+
+OPENCODE = "opencode.json"
+OPENCODE_ONLY = ".opencode/opencode.json"
+OPENCODE_SCHEMA = "https://opencode.ai/config.json"
+WORKFLOW = "AGENTS.workflow.md"
+KILO_USER = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "kilo", "kilo.json")
+
+
+def uses_env(s):
+    found = []
+    deep(s, lambda t: found.append(bool(ENV.search(t))) or t)
+    return any(found)
+
+
+def absolute_args(s):
+    """an argument naming a path of the project (".wiki") absolute: for a per-user file"""
+    if not isinstance(s.get("args"), list):
+        return s
+    return {**s, "args": [os.path.join(ROOT, a) if isinstance(a, str) and a.startswith(".")
+                          and os.path.exists(os.path.join(ROOT, a)) else a for a in s["args"]]}
+
+
+def opencode_server(s):
+    """one source server in OpenCode's V1 `mcp` form (Kilo reads it, OpenCode 2 migrates it)"""
+    s = deep(s, lambda t: ENV.sub(r"{env:\1}", t))
+    if s.get("url") is not None:
+        out = {"type": "remote", "url": s["url"]}
+        if s.get("headers"):
+            out["headers"] = s["headers"]
+        return out
+    out = {"type": "local", "command": [s["command"], *(s.get("args") or [])]}
+    if s.get("env"):
+        out["environment"] = s["env"]
+    return out
+
+
+def opencode_split(source, chosen):
+    """(shared, opencode only, kilo only): the servers of opencode.json (both agents, no
+    environment reference), of .opencode/opencode.json and of Kilo's per-user file"""
+    o = servers_for(source, "opencode") if "opencode" in chosen else None
+    k = servers_for(source, "kilo") if "kilo" in chosen else None
+    both = [x for x in (o, k) if x is not None]
+    shared = {n: v for n, v in both[0].items() if all(n in x for x in both) and not uses_env(v)}
+    rest = lambda x: {n: v for n, v in (x or {}).items() if n not in shared}
+    return shared, rest(o), rest(k)
+
+
+def opencode_config(old_text, servers, instructions=True):
+    """an OpenCode config with `mcp` from the source and AGENTS.workflow.md in `instructions`
+    (added only); the project's other keys stay"""
+    data = json.loads(old_text) if old_text and old_text.strip() else {}
+    data.setdefault("$schema", OPENCODE_SCHEMA)
+    if instructions and os.path.exists(WORKFLOW) and WORKFLOW not in data.setdefault("instructions", []):
+        data["instructions"].append(WORKFLOW)
+    data["mcp"] = {n: opencode_server(v) for n, v in servers.items()}
+    if not data["mcp"]:
+        del data["mcp"]
+    return dump(data, indent_of(old_text))
 
 
 def read(path):
@@ -257,6 +323,11 @@ def renders(source):
         out[".cursor/mcp.json"] = dump({"mcpServers": servers_for(source, "cursor")})
     if "codex" in chosen:
         out[".codex/config.toml"] = with_block(read(".codex/config.toml"), codex_block(servers_for(source, "codex")))
+    if "opencode" in chosen or "kilo" in chosen:
+        shared, opencode_only, _ = opencode_split(source, chosen)
+        out[OPENCODE] = opencode_config(read(OPENCODE), shared)
+        if opencode_only or read(OPENCODE_ONLY) is not None:
+            out[OPENCODE_ONLY] = opencode_config(read(OPENCODE_ONLY), opencode_only, instructions=False)
     return out
 
 
@@ -321,7 +392,11 @@ def main(argv):
         print(f"mcp.py: {', '.join(stale)} differ from {SOURCE}: run python3 .agents/tools/mcp.py", file=sys.stderr)
         return 1
     if "--check" not in argv and "cline" in agents():
-        write_cline(source)
+        write_user(CLINE_USER, "mcpServers", cline_servers(source))
+    if "--check" not in argv and "kilo" in agents():
+        kilo_only = opencode_split(source, agents())[2]
+        if kilo_only:
+            write_user(KILO_USER, "mcp", {n: opencode_server(absolute_args(v)) for n, v in kilo_only.items()})
     return 0
 
 

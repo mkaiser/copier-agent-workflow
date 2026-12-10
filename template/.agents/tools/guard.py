@@ -11,9 +11,9 @@ Guard modules: `.agents/guards/*.py` of this copy (upstream's and the project's 
 top-level folder that carries one (`<layer>/.agents/guards/`: a vendored layer adds its rules there);
 a file name already seen wins (this copy's first). A module defines `check(call)` returning a reason
 (blocks) or None, and may define `CASES = [(tool, arguments, blocked), ...]` for --selftest.
-`call` carries: agent (claude | cline | cursor), tool (the agent's tool name), args (its arguments),
-shell (a shell tool), commands() (the shell text), paths() (path arguments and patch headers),
-strings() (every string). A module that raises blocks the call.
+`call` carries: agent (claude | cline | cursor | opencode | kilo), tool (the agent's tool name), args
+(its arguments), shell (a shell tool), commands() (the shell text), paths() (path arguments and patch
+headers), strings() (every string). A module that raises blocks the call.
 
 Payloads (the agent is told by the payload's shape):
   Claude Code; Copilot (VS Code, CLI: PascalCase PreToolUse, Claude tool names); VS Code's Claude
@@ -24,6 +24,9 @@ Payloads (the agent is told by the payload's shape):
   Cursor: hook_event_name beforeShellExecution (command), beforeReadFile (file_path),
   beforeMCPExecution / preToolUse (tool_name, tool_input). Answer: {"permission": "allow"|"deny"};
   a deny also exits 2.
+  OpenCode (its plugin): {"opencode": {"action", "resources"}}, a permission check (shell: the
+  command; read, edit, glob, grep, list, external_directory: paths). Kilo (its plugin): {"kilo":
+  {"tool", "args"}}. Block: exit 2, the reason on stderr (the plugin denies with it).
 Registrations (--write; only the guard's own entry changes, the rest of each file stays):
   claude-code  .claude/settings.json hooks.PreToolUse, matcher "*" (Copilot and VS Code's
                Claude harness read this file too)
@@ -32,6 +35,10 @@ Registrations (--write; only the guard's own entry changes, the rest of each fil
                failClosed
   cline        .clinerules/hooks/PreToolUse, a script calling this one (executable); Cline runs
                it only while its setting "Enable Hooks" is on (cline.py turns it back on)
+  opencode     .opencode/plugins/agent-guard.ts: OpenCode 2's permission `evaluate` hook, which
+               every permission check passes (subagents' too), denies what this script blocks
+  kilo         .kilo/plugins/agent-guard.ts: Kilo (OpenCode 1's plugin API) `tool.execute.before`,
+               which throws what this script blocks
 The registered command finds this script without CLAUDE_PROJECT_DIR and blocks (exit 2) when the
 script or python3 is missing: a guard that cannot run lets nothing through.
 Runs in its own copy's root (.agents/tools/../..), from any directory. Upstream-owned.
@@ -58,6 +65,8 @@ SHELL_TOOLS = {"Bash", "bash", "powershell", "Shell", "shell", "run_commands", "
 # diff) stay out, so writing prose about a rule stays possible
 PATH_KEYS = {"file_path", "filePath", "path", "paths", "files", "file_paths", "notebook_path", "pattern", "glob",
              "url", "uri", "dir", "directory", "target_file", "absolute_path", "relative_path", "include"}
+# OpenCode 2 permission actions whose resources are paths (or path patterns)
+OPENCODE_PATH_ACTIONS = {"read", "edit", "glob", "grep", "list", "external_directory"}
 PATCH_FILE = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$|^\*\*\* Move to: (.+)$"
                         r"|^(?:---|\+\+\+) (?:[ab]/)?(\S+)", re.MULTILINE)
 
@@ -153,6 +162,20 @@ def parse(data):
         if event == "beforeReadFile":
             return Call("cursor", "Read", {"file_path": data.get("file_path", "")})
         return Call("cursor", data.get("tool_name"), data.get("tool_input"))
+    if isinstance(data.get("opencode"), dict):  # OpenCode 2 plugin: a permission check
+        c = data["opencode"]
+        res = [r for r in c.get("resources") or [] if isinstance(r, str)]
+        action = c.get("action") or ""
+        if action == "shell":
+            args = {"commands": res}
+        elif action in OPENCODE_PATH_ACTIONS:
+            args = {"paths": res}
+        else:
+            args = {"resources": res}
+        return Call("opencode", action, args)
+    if isinstance(data.get("kilo"), dict):  # Kilo plugin: tool.execute.before
+        c = data["kilo"]
+        return Call("kilo", c.get("tool"), c.get("args"))
     if "toolName" in data:  # Copilot, camelCase preToolUse
         return Call("claude", data.get("toolName"), data.get("toolArgs"))
     return Call("claude", data.get("tool_name"), data.get("tool_input"))
@@ -287,6 +310,53 @@ exec python3 "$guard"
 """
 EXECUTABLE = {CLINE_HOOK}
 
+# The plugins run the guard with python3 and block when it exits non-zero, fails or is missing.
+PLUGIN_HEAD = f"""// The agent guard as a plugin (written by {MARK} --write; never edit): every tool call
+// goes through {MARK}; a block, a missing guard or a missing python3 refuses the call.
+import {{ spawnSync }} from "node:child_process"
+import {{ existsSync }} from "node:fs"
+import {{ fileURLToPath }} from "node:url"
+
+const ROOT = fileURLToPath(new URL("../..", import.meta.url))
+const GUARD = ROOT + "{MARK}"
+
+/** the guard's reason to block the call (payload: its JSON), or undefined */
+function guard(payload: unknown): string | undefined {{
+  if (!existsSync(GUARD)) return `agent guard missing: ${{GUARD}}`
+  const r = spawnSync("python3", [GUARD], {{ cwd: ROOT, encoding: "utf8", timeout: 60000, input: JSON.stringify(payload) }})
+  if (r.status === 0) return undefined
+  return (r.stderr || "").trim() || `agent guard failed: ${{r.error?.message ?? "exit " + r.status}}`
+}}
+"""
+OPENCODE_PLUGIN = ".opencode/plugins/agent-guard.ts"
+OPENCODE_SCRIPT = PLUGIN_HEAD + """
+// OpenCode 2: every permission check (any agent, subagents too) passes the evaluate hook
+import { Plugin } from "@opencode/plugin"
+
+export default Plugin.define({
+  id: "copier-agent-workflow-guard",
+  setup: async (ctx) => {
+    await ctx.permission.hook("evaluate", (ev) => {
+      if (ev.effect === "deny") return
+      const why = guard({ opencode: { action: ev.action, resources: ev.resources } })
+      if (why === undefined) return
+      ev.effect = "deny"
+      ev.message = why
+    })
+  },
+})
+"""
+KILO_PLUGIN = ".kilo/plugins/agent-guard.ts"
+KILO_SCRIPT = PLUGIN_HEAD + """
+// Kilo (OpenCode 1 plugin API): a throw in tool.execute.before refuses the call
+export const AgentGuard = async () => ({
+  "tool.execute.before": async (input: { tool: string }, output: { args: unknown }) => {
+    const why = guard({ kilo: { tool: input.tool, args: output.args } })
+    if (why !== undefined) throw new Error(why)
+  },
+})
+"""
+
 
 def renders():
     m = _mcp()
@@ -299,6 +369,10 @@ def renders():
         out[".cursor/hooks.json"] = cursor_shape(m.read(".cursor/hooks.json"))
     if "cline" in chosen:
         out[CLINE_HOOK] = CLINE_SCRIPT
+    if "opencode" in chosen:
+        out[OPENCODE_PLUGIN] = OPENCODE_SCRIPT
+    if "kilo" in chosen:
+        out[KILO_PLUGIN] = KILO_SCRIPT
     return out
 
 
@@ -345,6 +419,12 @@ PAYLOADS = [  # (payload, agent, tool, a shell call, paths)
     ({"tool_call": {"name": "read_files", "input": {"files": [{"path": "d/y"}]}}}, "cline", "read_files", False, ["d/y"]),
     ({"hook_event_name": "beforeReadFile", "cursor_version": "2", "file_path": "/w/a"}, "cursor", "Read", False, ["/w/a"]),
     ({"hook_event_name": "beforeShellExecution", "cursor_version": "2", "command": "make"}, "cursor", "Shell", True, []),
+    ({"opencode": {"action": "shell", "resources": ["git status"]}}, "opencode", "shell", True, []),
+    ({"opencode": {"action": "read", "resources": ["d/x.md"]}}, "opencode", "read", False, ["d/x.md"]),
+    ({"opencode": {"action": "subagent", "resources": ["general"]}}, "opencode", "subagent", False, []),
+    ({"kilo": {"tool": "bash", "args": {"command": "make", "description": "build"}}}, "kilo", "bash", True, []),
+    ({"kilo": {"tool": "edit", "args": {"filePath": "/w/a.md", "oldString": "x", "newString": "y"}}}, "kilo", "edit",
+     False, ["/w/a.md"]),
 ]
 
 
@@ -356,7 +436,7 @@ def selftest():
         if (c.agent, c.tool, c.shell, c.paths()) != (agent, tool, shell, paths):
             bad += 1
             print(f"FAIL parse {data} -> {c.agent}, {c.tool}, {c.shell}, {c.paths()}")
-    for agent in ("claude", "cline", "cursor"):
+    for agent in ("claude", "cline", "cursor", "opencode", "kilo"):
         n += 1
         out, _, rc = answer(agent, "x")
         blocked = json.loads(out)["cancel"] if agent == "cline" else rc == 2
