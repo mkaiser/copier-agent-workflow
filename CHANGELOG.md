@@ -23,8 +23,8 @@ moves every project that crosses the release; "Manual:" is only for what needs j
     `evaluate` hook: every permission check, subagents' too, denied with guard.py's reason) and
     `.kilo/plugins/agent-guard.ts` (`tool.execute.before` throws it). Both refuse every call
     when guard.py or python3 is missing. The OpenCode plugin is verified live (OpenCode 2.4.4:
-    shell and read blocked, in a subagent too); the Kilo plugin's hook is tested under Node,
-    not yet inside Kilo.
+    shell and read blocked, in a subagent too); the Kilo plugin too (Kilo 7.8.40: bash and read
+    blocked).
   - `setup.sh` installs OpenCode's newest release binary into `~/.local/bin` and the newest
     `@kilocode/cli`; the devcontainer mounts their data and config from the host's
     `~/.opencode-devcontainer/` and `~/.kilo-devcontainer/`, and recommends the Kilo extension.
@@ -34,7 +34,8 @@ moves every project that crosses the release; "Manual:" is only for what needs j
   bind-mount target's missing parents root-owned.
 
 Manual (projects adding `opencode` or `kilo`: `copier update --trust --data 'agents=[…]'`):
-commit `opencode.json`, the plugins and, after Kilo's first start, `.kilo/.gitignore`; drop a
+commit `opencode.json` and the plugins (Kilo's `.kilo/.gitignore`, written on its first start,
+ignores itself and its plugin package); drop a
 project's own OpenCode mounts or install (the base layer has them now: a second mount of the
 same target stops the container); a Dockerfile from before this release (written once, the
 project's) needs the `mkdir` of `~/.local/share` and `~/.config` by hand.

@@ -184,8 +184,8 @@ yourself first. Run it in one of three ways:
      OpenCode or Kilo, whose process must not share the session database with the container.
      Both read `AGENTS.md` themselves; `AGENTS.md`'s `@AGENTS.workflow.md` is Claude Code's
      import, so `mcp.py` names AGENTS.workflow.md in `instructions` of `opencode.json`. Kilo
-     writes `.kilo/.gitignore` (and installs its plugin package under `.kilo/`) on its first
-     start: commit the `.gitignore`.
+     installs its plugin package under `.kilo/` on its first start, with a `.gitignore` there
+     that ignores it and itself: nothing to commit.
    - **Start:** `postCreateCommand` and `postStartCommand` both run
      `bash .agents/tools/setup.sh`; after the first start it only checks and rewrites.
      `"waitFor": "postStartCommand"` makes VS Code connect only after that: an agent started
