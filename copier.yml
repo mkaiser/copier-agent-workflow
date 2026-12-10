@@ -22,6 +22,13 @@ _skip_if_exists:
 _tasks:
   - command: python3 .agents/tools/devcontainer.py --task
     when: "{{ devcontainer }}"
+# Renames of what a project owns (task statuses in its task files and backlog/config.yml, which
+# copier never merges) migrate on the update that crosses the entry's version (copier runs an entry
+# when from < version <= to, after the update; needs --trust like _tasks). Idempotent, so the
+# version is the release that ships the migration: projects that missed the manual step move too.
+_migrations:
+  - version: v0.17.3
+    command: [python3, .agents/tools/rename_status.py, Built, Verify]
 
 project_name:
   type: str

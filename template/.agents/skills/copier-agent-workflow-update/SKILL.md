@@ -24,8 +24,9 @@ temporary worktree.
 2. `S=$PWD && W=$(mktemp -d) && git worktree add --detach "$W" HEAD && cd "$W"`, chained
    with `&&`: if a step fails, nothing runs in the shared tree. Before step 3, `git rev-parse
    --show-toplevel` must print `$W`.
-3. `copier update --vcs-ref <tag> --defaults` (`--data key=value` for new questions; answers
-   stay in `.copier-answers.yml`). With `core.fileMode=false` copier may stage mode changes
+3. `copier update --trust --vcs-ref <tag> --defaults` (`--trust`: the template runs a task and
+   migrations, which rename what the project owns, e.g. a task status; `--data key=value` for new
+   questions; answers stay in `.copier-answers.yml`). With `core.fileMode=false` copier may stage mode changes
    of its files, either way (`git diff --cached --summary`): `git reset -q`; `setup.sh` in
    step 5 stages the bits the files need.
 4. Conflicts (inline markers or `.rej`): keep the project's adaptations, take the template's

@@ -668,4 +668,40 @@ git add -A && git commit -qm v050 --no-verify
 copier update --trust --defaults --vcs-ref HEAD >/dev/null
 test "$(python3 -c "import sys; sys.path.insert(0, 'backlog/tools'); import backlog_files as bf; print('stub' if bf.is_stub(open('.agents/skills/copier-agent-workflow-close-session/SKILL.md').read()) else 'real')")" = real
 test -L .claude/skills/copier-agent-workflow-close-session
+# v0.17.3: the Built -> Verify rename (v0.16.12) is a migration with the version v0.17.3: an update
+# from before it moves the task files (archived ones too) and the reordered statuses, also in a
+# project past v0.16.12 that missed the manual step; once; an update from v0.17.3 on does not run
+# it. The template is a tagged clone of this worktree (v99.0.0, v99.0.1): before the real tag,
+# copier reads HEAD as 0.17.2.postN, below the migration's version.
+M=$(mktemp -d); T=$(mktemp -d); trap 'rm -rf "$DST" "$U" "$V" "$N" "$W" "$Y" "$M" "$T"' EXIT
+git clone -q "$SRC" "$T"; git -C "$T" rm -rqf . >/dev/null
+(cd "$SRC" && git ls-files -co --exclude-standard -z | xargs -0 cp --parents -t "$T")
+git -C "$T" add -A; git -C "$T" -c user.email=t@example.invalid -c user.name=t commit -qm worktree --allow-empty --no-verify
+git -C "$T" -c user.email=t@example.invalid -c user.name=t tag -a v99.0.0 -m v99.0.0
+git -C "$T" -c user.email=t@example.invalid -c user.name=t commit -qm next --allow-empty --no-verify
+git -C "$T" -c user.email=t@example.invalid -c user.name=t tag -a v99.0.1 -m v99.0.1
+built_task() {
+    mkdir -p "$(dirname "$1")"
+    printf -- "---\nid: %s\ntitle: Built task\nstatus: Built\nassignee: []\ncreated_date: '2026-12-01'\nlabels: [docs, agent]\nmilestone: m-0\ndependencies: []\nrequires: [\"hands: run it\"]\n---\n\nstatus: Built\n" "$2" > "$1"
+}
+for run in v0.16.11:v99.0.0 v0.17.2:v99.0.0 v99.0.0:v99.0.1; do
+    from=${run%:*}; to=${run#*:}
+    rm -rf "$M"; mkdir "$M"; cd "$M"
+    git init -q -b main; git config user.email test@example.invalid; git config user.name test
+    copier copy --trust --defaults --vcs-ref "$from" --data project_name=demo "$T" . >/dev/null 2>&1
+    sed -i 's/^statuses: .*/statuses: ["Ready", "WIP", "Built", "Done", "Decision", "Go", "Hands", "Dependency", "Upstream-release", "Event", "On-demand", "Recurring"]/' backlog/config.yml
+    built_task "backlog/tasks/t-001 - Built-task.md" T-001
+    built_task "backlog/archive/tasks/t-002 - Built-task.md" T-002
+    git add -A; git commit -qm "$from" --no-verify
+    copier update --trust --defaults --vcs-ref "$to" >/dev/null 2>&1
+    if [ "$from" != v99.0.0 ]; then
+        ! grep -rq '^status: Built$' backlog/tasks backlog/archive/tasks
+        grep -q '^statuses: \["Ready", "WIP", "Verify", "Done",' backlog/config.yml
+        tail -1 'backlog/tasks/t-001 - Built-task.md' | grep -qx 'status: Built'   # the body stays
+        git add -A; python3 .agents/tools/rename_status.py Built Verify | grep -q ': 0 file(s)$'
+        git diff --quiet   # the second run changed nothing
+    else
+        grep -q '^status: Built$' 'backlog/archive/tasks/t-002 - Built-task.md' && grep -q '"Built"' backlog/config.yml
+    fi
+done
 echo "template test: OK"

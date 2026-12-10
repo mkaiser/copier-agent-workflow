@@ -4,6 +4,27 @@ Per version: what changed, and what a project must do by hand on `copier update`
 (skill copier-agent-workflow-update). Each version is an annotated tag (`git tag -a vX.Y.Z -m vX.Y.Z`):
 `git describe` sees only those.
 
+A rename of something projects own (a status, a label, a file name) ships a migration
+(`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
+moves every project that crosses the release; "Manual:" is only for what needs judgment.
+
+## v0.17.3
+
+- The status rename of v0.16.12 (Built to Verify) is a copier migration now:
+  `.agents/tools/rename_status.py Built Verify` runs after a `copier update` from before v0.17.3
+  (copier runs a migration when from < its version <= to). It renames the status in
+  `backlog/config.yml` `statuses` whatever their order (copier never merges config.yml: it is in
+  `_skip_if_exists`, so the v0.16.12 step missed it in every project that did not edit it by hand)
+  and in the frontmatter of every task and draft file, archived ones included, then renders
+  SUMMARY.md. Idempotent: a project that already moved is unchanged, one that missed the step
+  (also after v0.16.12) moves now. Before, the CHANGELOG's grep / sed left out
+  `backlog/archive/tasks/` and config.yml.
+- `copier update` needs `--trust` (migrations, and the `_tasks` entry since v0.17.0 already did);
+  the update skill now passes it.
+
+Manual: `python3 backlog/tools/check.py` after the update: each task the migration moved to
+Verify names its run (v0.16.13).
+
 ## v0.17.2
 
 - Cline in a fresh container now starts with the shared API provider, without its setup screen.
