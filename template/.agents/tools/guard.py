@@ -39,6 +39,7 @@ Registrations (--write; only the guard's own entry changes, the rest of each fil
                every permission check passes (subagents' too), denies what this script blocks
   kilo         .kilo/plugins/agent-guard.ts: Kilo (OpenCode 1's plugin API) `tool.execute.before`,
                which throws what this script blocks
+               (both: a re-export of .agents/tools/guardPlugin.mjs, which runs this script)
 The registered command finds this script without CLAUDE_PROJECT_DIR and blocks (exit 2) when the
 script or python3 is missing: a guard that cannot run lets nothing through.
 Runs in its own copy's root (.agents/tools/../..), from any directory. Upstream-owned.
@@ -310,52 +311,13 @@ exec python3 "$guard"
 """
 EXECUTABLE = {CLINE_HOOK}
 
-# The plugins run the guard with python3 and block when it exits non-zero, fails or is missing.
-PLUGIN_HEAD = f"""// The agent guard as a plugin (written by {MARK} --write; never edit): every tool call
-// goes through {MARK}; a block, a missing guard or a missing python3 refuses the call.
-import {{ spawnSync }} from "node:child_process"
-import {{ existsSync }} from "node:fs"
-import {{ fileURLToPath }} from "node:url"
-
-const ROOT = fileURLToPath(new URL("../..", import.meta.url))
-const GUARD = ROOT + "{MARK}"
-
-/** the guard's reason to block the call (payload: its JSON), or undefined */
-function guard(payload: unknown): string | undefined {{
-  if (!existsSync(GUARD)) return `agent guard missing: ${{GUARD}}`
-  const r = spawnSync("python3", [GUARD], {{ cwd: ROOT, encoding: "utf8", timeout: 60000, input: JSON.stringify(payload) }})
-  if (r.status === 0) return undefined
-  return (r.stderr || "").trim() || `agent guard failed: ${{r.error?.message ?? "exit " + r.status}}`
-}}
-"""
+# OpenCode and Kilo load plugins, not hook commands: one re-export of guardPlugin.mjs each, top-level
+# lines only, so a formatter of any indent width leaves the file as written
+PLUGIN_NOTE = f"// The agent guard (written by {MARK} --write; never edit): .agents/tools/guardPlugin.mjs\n"
 OPENCODE_PLUGIN = ".opencode/plugins/agent-guard.ts"
-OPENCODE_SCRIPT = PLUGIN_HEAD + """
-// OpenCode 2: every permission check (any agent, subagents too) passes the evaluate hook
-import { Plugin } from "@opencode/plugin"
-
-export default Plugin.define({
-  id: "copier-agent-workflow-guard",
-  setup: async (ctx) => {
-    await ctx.permission.hook("evaluate", (ev) => {
-      if (ev.effect === "deny") return
-      const why = guard({ opencode: { action: ev.action, resources: ev.resources } })
-      if (why === undefined) return
-      ev.effect = "deny"
-      ev.message = why
-    })
-  },
-})
-"""
+OPENCODE_SCRIPT = PLUGIN_NOTE + 'export { opencodeGuard as default } from "../../.agents/tools/guardPlugin.mjs";\n'
 KILO_PLUGIN = ".kilo/plugins/agent-guard.ts"
-KILO_SCRIPT = PLUGIN_HEAD + """
-// Kilo (OpenCode 1 plugin API): a throw in tool.execute.before refuses the call
-export const AgentGuard = async () => ({
-  "tool.execute.before": async (input: { tool: string }, output: { args: unknown }) => {
-    const why = guard({ kilo: { tool: input.tool, args: output.args } })
-    if (why !== undefined) throw new Error(why)
-  },
-})
-"""
+KILO_SCRIPT = PLUGIN_NOTE + 'export { AgentGuard } from "../../.agents/tools/guardPlugin.mjs";\n'
 
 
 def renders():

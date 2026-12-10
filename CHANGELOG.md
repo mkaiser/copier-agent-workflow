@@ -8,6 +8,19 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## v0.18.1
+
+- The OpenCode and Kilo guard plugins are one top-level re-export each of the new
+  `.agents/tools/guardPlugin.mjs`, which holds the code. Before, the plugin files held it, and a
+  project formatting its `.ts` files (Prettier) failed its gate on them; formatting them by hand
+  failed `guard.py --check`. A top-level line comes out the same at any indent width (checked:
+  Prettier's defaults, and 4 spaces at width 100); a formatter set to single quotes or no
+  semicolons still rewrites it. Verified live again: OpenCode 2.5.1 and Kilo 7.8.40 refuse a
+  blocked shell and read call through it.
+
+Manual: `bash .agents/tools/setup.sh` rewrites both plugin files; a formatter exclusion added for
+them (`.prettierignore`: `.opencode/plugins/`, `.kilo/plugins/`) can go.
+
 ## v0.18.0
 
 - OpenCode (`opencode`) and Kilo (`kilo`) are `agents` choices. Kilo (VS Code extension and CLI)

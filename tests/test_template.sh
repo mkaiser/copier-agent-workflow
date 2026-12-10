@@ -570,26 +570,38 @@ PY
 test -f "$KH/kilo/kilo.json.bak"
 ! python3 "$C/.agents/tools/guard.py" --check 2>/dev/null
 python3 "$C/.agents/tools/guard.py" --write >/dev/null && python3 "$C/.agents/tools/guard.py" --check
-grep -q 'ctx.permission.hook("evaluate"' "$C/.opencode/plugins/agent-guard.ts"
-grep -q '"tool.execute.before"' "$C/.kilo/plugins/agent-guard.ts"
+# the plugins: one top-level re-export of guardPlugin.mjs each (a formatter leaves them as written)
+grep -qx 'export { opencodeGuard as default } from "../../.agents/tools/guardPlugin.mjs";' "$C/.opencode/plugins/agent-guard.ts"
+grep -qx 'export { AgentGuard } from "../../.agents/tools/guardPlugin.mjs";' "$C/.kilo/plugins/agent-guard.ts"
+test "$(grep -vc '^//' "$C/.opencode/plugins/agent-guard.ts")" = 1 && test "$(grep -vc '^//' "$C/.kilo/plugins/agent-guard.ts")" = 1
 mkdir -p "$C/.agents/guards"; printf 'def check(call):\n    return "no" if "secret" in call.paths() or "forbidden" in call.commands() else None\n' > "$C/.agents/guards/t.py"
 (cd "$C" && echo '{"opencode": {"action": "read", "resources": ["secret"]}}' | python3 .agents/tools/guard.py 2>/dev/null) && exit 1
 (cd "$C" && echo '{"opencode": {"action": "shell", "resources": ["forbidden"]}}' | python3 .agents/tools/guard.py 2>/dev/null) && exit 1
 (cd "$C" && echo '{"kilo": {"tool": "read", "args": {"filePath": "secret"}}}' | python3 .agents/tools/guard.py 2>/dev/null) && exit 1
 (cd "$C" && echo '{"opencode": {"action": "read", "resources": ["open"]}}' | python3 .agents/tools/guard.py)
-# the Kilo plugin's hook itself (Node strips its types): blocks through guard.py, and when guard.py is missing
-if node -e 'process.exit(+process.versions.node.split(".")[0] < 23)' 2>/dev/null; then
-    cat > "$KH/h.mjs" <<'JS'
-const hooks = await (await import(process.argv[2])).AgentGuard({})
-const run = (tool, args) => hooks["tool.execute.before"]({ tool, sessionID: "s", callID: "c" }, { args }).then(() => "allowed", (e) => "blocked: " + e.message)
-console.log(await run("read", { filePath: "secret" }), "|", await run("bash", { command: "ls" }))
+# guardPlugin.mjs's hooks themselves: OpenCode's evaluate denies, Kilo's tool.execute.before throws, through
+# guard.py and when guard.py is missing; with Node 23+ (it strips types) also through the plugin files
+cat > "$KH/h.mjs" <<'JS'
+const m = await import(process.argv[2])
+let evaluate
+await m.opencodeGuard.setup({ permission: { hook: async (name, fn) => { evaluate = fn } } })
+const oc = (action, resources) => { const ev = { action, resources, effect: "allow" }; evaluate(ev); return ev.effect === "deny" ? "denied: " + ev.message : ev.effect }
+const hooks = await m.AgentGuard({})
+const kilo = (tool, args) => hooks["tool.execute.before"]({ tool, sessionID: "s", callID: "c" }, { args }).then(() => "allowed", (e) => "blocked: " + e.message)
+console.log([oc("shell", ["forbidden"]), oc("read", ["open"]), await kilo("read", { filePath: "secret" }), await kilo("bash", { command: "ls" })].join(" | "))
 JS
-    out=$(node "$KH/h.mjs" "$C/.kilo/plugins/agent-guard.ts")
-    [[ $out == "blocked: blocked by t.py: no | allowed" ]] || { echo "kilo plugin: $out"; exit 1; }
-    mv "$C/.agents/tools/guard.py" "$KH/guard.py"
-    [[ $(node "$KH/h.mjs" "$C/.kilo/plugins/agent-guard.ts") == "blocked: agent guard missing: "* ]]
-    mv "$KH/guard.py" "$C/.agents/tools/guard.py"
+out=$(node "$KH/h.mjs" "$C/.agents/tools/guardPlugin.mjs")
+[[ $out == "denied: blocked by t.py: no | allow | blocked: blocked by t.py: no | allowed" ]] || { echo "guardPlugin.mjs: $out"; exit 1; }
+if node -e 'process.exit(+process.versions.node.split(".")[0] < 23)' 2>/dev/null; then
+    cat > "$KH/p.mjs" <<'JS'
+const oc = (await import(process.argv[2])).default, kilo = (await import(process.argv[3])).AgentGuard
+console.log(oc.id, typeof oc.setup, typeof kilo)
+JS
+    [[ $(node "$KH/p.mjs" "$C/.opencode/plugins/agent-guard.ts" "$C/.kilo/plugins/agent-guard.ts") == "copier-agent-workflow-guard function function" ]]
 fi
+mv "$C/.agents/tools/guard.py" "$KH/guard.py"
+[[ $(node "$KH/h.mjs" "$C/.agents/tools/guardPlugin.mjs") == "denied: agent guard missing: "* ]]
+mv "$KH/guard.py" "$C/.agents/tools/guard.py"
 rm -rf "$C" "$KH"
 # Claude entries as symlinks: stubs.py writes them, check.py accepts them (worktree and index).
 sed -i 's/^claude_skill_links: .*/claude_skill_links: "symlink"/' backlog/config.yml

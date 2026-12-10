@@ -25,8 +25,9 @@ A working method for coding agents (Claude Code, Codex, Cursor, Cline, OpenCode,
   file from it.
 - **One agent guard**: `.agents/tools/guard.py` is the pre-tool hook of every agent (Claude Code,
   Copilot and VS Code's Claude harness through `.claude/settings.json`, Codex, Cursor, Cline
-  through `.clinerules/hooks/PreToolUse`, OpenCode and Kilo through a plugin of each); it reads
-  each agent's payload and answers in its form.
+  through `.clinerules/hooks/PreToolUse`, OpenCode and Kilo through a plugin of each, a one-line
+  re-export of `.agents/tools/guardPlugin.mjs` that a formatter leaves alone); it reads each
+  agent's payload and answers in its form.
   Rules are guard modules in `.agents/guards/` (and `<layer>/.agents/guards/` of a vendored layer);
   the method ships `git_bypass.py`: no commit around the hooks. `.githooks/pre-push` checks each
   pushed tip in a temporary worktree.
