@@ -235,9 +235,28 @@ check_path() {   # the caller's shell must run what was installed here, not anot
     done
 }
 
+# Docker creates a bind-mount target's missing parents root-owned; under $HOME that stops whatever
+# writes there (VS Code's server below ~/.vscode-server, an agent's ~/.config). A project's own
+# Dockerfile (written once) has to create them as the user: this says which.
+check_mount_parents() {
+    local m d
+    [[ -r /proc/self/mountinfo ]] || return 0
+    while read -r m; do
+        d=$(dirname "$m")
+        while [[ "$d" == "$HOME"/* ]]; do
+            if [[ ! -O "$d" ]] && ! awk -v d="$d" '$5 == d {f=1} END {exit !f}' /proc/self/mountinfo; then
+                echo "[mounts] WARNING: $d is not $(id -un)'s (Docker created it for the mount $m): mkdir -p it as the user in the Dockerfile, then rebuild" >&2
+                break
+            fi
+            d=$(dirname "$d")
+        done
+    done < <(awk -v h="$HOME/" 'index($5, h) == 1 {print $5}' /proc/self/mountinfo)
+}
+
 ensure_exec_bits
 ensure_githooks
 check_path
+check_mount_parents
 rc=0
 if (( ${#MISSING[@]} )); then echo "[setup] ERROR: not installed: ${MISSING[*]} - $RERUN" >&2; rc=1; fi
 python3 backlog/tools/stubs.py || rc=1

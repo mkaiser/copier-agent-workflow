@@ -8,6 +8,18 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## v0.18.5
+
+- `postAttachCommand` adds the workspace folder to git's `safe.directory` (once): a Windows
+  folder's bind mount shows up owned by root, and git refused the repository ("detected dubious
+  ownership") in every call of the container. It still drops the Windows entries first.
+- `setup.sh` warns about a root-owned parent of a bind-mount target under `$HOME` (Docker creates
+  missing parents as root), naming the folder to create in the Dockerfile: a project's own
+  Dockerfile is written once and misses the skeleton's later `mkdir`s (v0.18.0, v0.18.4).
+
+Manual: a devcontainer rebuild (the base layer changed); a `[mounts] WARNING` from `setup.sh`:
+add the folder it names to the Dockerfile's `mkdir -p` run as the user, rebuild.
+
 ## v0.18.4
 
 - Kilo gets a project config of its own: `mcp.py` renders `.kilo/kilo.json` (Kilo's schema)

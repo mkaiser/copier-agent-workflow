@@ -70,8 +70,9 @@
     "postStartCommand": "bash .agents/tools/setup.sh",
     // VS Code copies the host's ~/.gitconfig in on attach. From a Windows host that brings
     // safe.directory entries like C:/... or %(prefix)//server/share/..., not absolute paths on
-    // Linux: git warns on every call.
-    "postAttachCommand": "git config --global --unset-all safe.directory '^([A-Za-z]:|%\\(prefix\\)/)' || true",
+    // Linux: git warns on every call. Then the workspace itself: a Windows folder's bind mount
+    // shows up owned by root, and git refuses the repository ("detected dubious ownership").
+    "postAttachCommand": "git config --global --unset-all safe.directory '^([A-Za-z]:|%\\(prefix\\)/)'; git config --global --get-all safe.directory | grep -qxF '${containerWorkspaceFolder}' || git config --global --add safe.directory '${containerWorkspaceFolder}'",
 
     "customizations": {
         "vscode": {

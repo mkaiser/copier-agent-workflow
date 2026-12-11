@@ -409,11 +409,14 @@ test -f .devcontainer/Dockerfile && test ! -e .vscode/extensions.json
 grep -q '^ARG PYTHON_VERSION=3.15$' .devcontainer/Dockerfile && grep -q '^ARG NODE_VERSION=26$' .devcontainer/Dockerfile
 grep -q '"GH_CONFIG_DIR": "/home/user/.claude/gh-devcontainer"' .devcontainer/devcontainer.json
 grep -q '"postAttachCommand": "git config --global --unset-all safe.directory' .devcontainer/devcontainer.json
-# v0.8.3: it drops drive-letter and UNC (%(prefix)//server) entries, keeps Linux paths
+# v0.8.3: it drops drive-letter and UNC (%(prefix)//server) entries, keeps Linux paths;
+# v0.18.5: and adds the workspace folder once (a root-owned bind mount), also with no entry at all
 GH=$(mktemp -d); printf '[safe]\n\tdirectory = C:/x\n\tdirectory = %%(prefix)///srv/share/y\n\tdirectory = /workspaces/z\n' > "$GH/.gitconfig"
-CMD=$(python3 -c 'import json, re; print(json.loads(re.search(r"\"postAttachCommand\": (\".*\"),$", open(".devcontainer/devcontainer.json").read(), re.M).group(1)))')
-HOME=$GH sh -c "$CMD"
-test "$(HOME=$GH git config --global --get-all safe.directory)" = /workspaces/z; rm -rf "$GH"
+CMD=$(python3 -c 'import json, re; print(json.loads(re.search(r"\"postAttachCommand\": (\".*\"),$", open(".devcontainer/devcontainer.json").read(), re.M).group(1)).replace("${containerWorkspaceFolder}", "/workspaces/w"))')
+HOME=$GH sh -c "$CMD" && HOME=$GH sh -c "$CMD"
+test "$(HOME=$GH git config --global --get-all safe.directory | tr '\n' ' ')" = "/workspaces/z /workspaces/w "
+rm "$GH/.gitconfig"; HOME=$GH sh -c "$CMD"
+test "$(HOME=$GH git config --global --get-all safe.directory)" = /workspaces/w; rm -rf "$GH"
 grep -q '"waitFor": "postStartCommand"' .devcontainer/devcontainer.json && grep -q 'openai.chatgpt' .devcontainer/devcontainer.json && grep -q '/.codex,target=/home/user/.codex' .devcontainer/devcontainer.json
 # v0.5.2: initializeCommand holds no double quote (cmd.exe gets them as \"); init-host.sh creates the homes
 ! grep '"initializeCommand"' .devcontainer/devcontainer.json | sed 's/^ *"initializeCommand": "//; s/",$//' | grep -q '"'

@@ -193,7 +193,8 @@ yourself first. Run it in one of three ways:
      earlier would find no binary for its MCP servers. A normal start waits seconds; the first
      one after a rebuild minutes, because the toolchain is installed again.
      `postAttachCommand` drops the `safe.directory` entries a Windows host's `~/.gitconfig`
-     brings in (`C:/...`), on which git warns at every call.
+     brings in (`C:/...`), on which git warns at every call, and adds the workspace folder: its
+     bind mount from a Windows folder shows up owned by root, and git refuses the repository.
    - **Adapt it in the project** (`project.jsonc`, then `python3 .agents/tools/devcontainer.py`):
      - apt packages in the Dockerfile;
      - more mounts in `mounts`: a read-only secrets folder, or
