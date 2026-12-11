@@ -8,6 +8,18 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## v0.18.3
+
+- The keep-alive ping (`.agents/tools/keepAlive.py`) answers "2026-12-11 09:41: ah ah ah ah,
+  stayin’ alive" instead of "waiting for input": the old text read as the agent waiting on a
+  question; date and time tell at a glance when the session idled. The model has no clock, so
+  the job runs `date` first: a ping costs two cache reads instead of one, the break-even against
+  one cache rewrite moves from ~10 h to ~5 h of idle. The job's prompt still starts with
+  `keep-alive:` (CronList and the auto mode rule match it); the rule names the `date` call.
+
+Manual: `bash .agents/tools/setup.sh` rewrites the auto mode rule in `~/.claude/settings.json`;
+a running session keeps its old job until it ends.
+
 ## v0.18.2
 
 - The pre-commit hook refuses a commit that undoes another one: `.agents/tools/stale_index.py`

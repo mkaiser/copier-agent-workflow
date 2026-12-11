@@ -39,7 +39,7 @@ A working method for coding agents (Claude Code, Codex, Cursor, Cline, OpenCode,
   `_migrations` (`--trust`), e.g. `.agents/tools/rename_status.py <old> <new>`.
 - **Cache keep-alive** (Claude Code): `.agents/tools/keepAlive.py`, a SessionStart hook
   `mcp.py` registers, has each session create a cron job that pings every 30 min while it idles:
-  the prompt cache (1 h) stays warm, a break of 1 h to ~10 h costs a few cache reads instead of
+  the prompt cache (1 h) stays warm, a break of 1 h to ~5 h costs a few cache reads instead of
   one full rewrite. Auto mode denies a job a hook asked for, and Claude Code takes `autoMode`
   rules only from user settings: `setup.sh` adds one to `~/.claude/settings.json`
   (`keepAlive.py --install`, after `"$defaults"`). Opt out with `CLAUDE_KEEPALIVE=0` at start,

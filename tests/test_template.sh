@@ -722,6 +722,8 @@ assert sum(".agents/tools/keepAlive.py" in h["command"] for e in s for h in e["h
 assert s[0]["matcher"] == "startup|resume", s
 EOF2
 echo '{}' | python3 .agents/tools/keepAlive.py | grep -q 'CronCreate with cron'
+# v0.18.3: the ping answers "<date time>: ah ah ah ah, stayin’ alive" from `date`
+echo '{}' | python3 .agents/tools/keepAlive.py | python3 -c 'import json, sys; assert "\"<its output>: ah ah ah ah, stayin’ alive\"" in json.load(sys.stdin)["hookSpecificOutput"]["additionalContext"]'
 KA=$(mktemp -d)
 echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | grep -q 'lacks the keep-alive auto mode rule'
 CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install >/dev/null

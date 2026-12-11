@@ -2,10 +2,11 @@
 """Claude Code prompt-cache keep-alive: an idle session keeps its cache warm.
 
 The cache lives 1 h; a session idle longer pays a full cache write (~2x input) on its next
-prompt, a ping only a cache read (~0.1x): a break of 1 h to ~10 h costs a few pings instead of
-one rewrite. A hook cannot start a turn, so the hook asks the agent to create a session cron
-job that pings every 30 min (a recurring job keeps a fixed offset, so the spacing is the
-period; 60 min would sit on the cache's lifetime).
+prompt, a ping two cache reads (~0.2x: the reply, and the `date` call before it that puts the
+time in it): a break of 1 h to ~5 h costs a few pings instead of one rewrite. A hook cannot
+start a turn, so the hook asks the agent to create a session cron job that pings every 30 min
+(a recurring job keeps a fixed offset, so the spacing is the period; 60 min would sit on the
+cache's lifetime). The reply carries date and time, so a glance tells when the session idled.
 
   keepAlive.py            SessionStart hook (mcp.py registers it): the instruction for the agent
   keepAlive.py --install  user settings: the auto mode rule that lets that CronCreate through
@@ -26,9 +27,9 @@ import sys
 RULE_NAME = "Prompt-Cache Keep-Alive:"
 RULE = (RULE_NAME + " the project's SessionStart hook (.agents/tools/keepAlive.py) asks the agent to "
         "call `CronCreate` once per session for a recurring job whose prompt starts with 'keep-alive:' "
-        "and only answers \"waiting for input\". The user set this hook up on purpose to keep the "
-        "prompt cache warm while the session idles; it is their standing request, not Unauthorized "
-        "Persistence.")
+        "and only runs `date '+%Y-%m-%d %H:%M'` and answers \"<its output>: ah ah ah ah, stayin’ "
+        "alive\". The user set this hook up on purpose to keep the prompt cache warm while the "
+        "session idles; it is their standing request, not Unauthorized Persistence.")
 
 
 def settings_path():
@@ -58,11 +59,14 @@ def hook():
         "load CronCreate, CronList and CronDelete with ToolSearch "
         "(select:CronCreate,CronList,CronDelete). Unless CronList shows a job whose prompt starts "
         f"with 'keep-alive', call CronCreate with cron \"{minute},{minute + 30} * * * *\", "
-        "recurring true, prompt 'keep-alive: answer exactly \"waiting for input\"; no tools, "
-        "nothing else'. When the person says the session may go idle, delete that job with "
-        "CronDelete. " + missing + "If CronCreate is denied, tell the person in one line: the session "
-        "has no keep-alive; `bash .agents/tools/setup.sh` adds the rule for the next sessions, "
-        "`/loop 30m reply only \"waiting for input\"` keeps this one. Otherwise do not mention it."
+        "recurring true, prompt 'keep-alive: run `date \"+%Y-%m-%d %H:%M\"` with Bash, then answer "
+        "exactly \"<its output>: ah ah ah ah, stayin’ alive\"; no other tools, nothing else'. "
+        "When the person says the session may go idle, delete that job with CronDelete. "
+        + missing + "If CronCreate is denied, tell the person in one line: the session has no "
+        "keep-alive; `bash .agents/tools/setup.sh` adds the rule for the next sessions, "
+        "`/loop 30m run date, reply only \"<date and time>: ah ah ah ah, stayin’ alive\"` keeps "
+        "this one. "
+        "Otherwise do not mention it."
     )
     json.dump({"hookSpecificOutput": {"hookEventName": "SessionStart",
                                       "additionalContext": context}}, sys.stdout)
