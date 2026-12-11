@@ -549,7 +549,7 @@ rm -rf "$IH"; IH=$(mktemp -d); (cd "$W" && HOME=$IH sh .agents/tools/init-host.s
 test ! -e "$IH/.cline" && rm -rf "$IH"   # without cline: no shared folder, no file
 rm -rf "$C" "$CH"
 # v0.18.0: opencode and kilo: the shared opencode.json (instructions, servers without an environment
-# reference), .opencode/opencode.json and Kilo's per-user file for the others, the guard plugins
+# reference; v0.18.4: the same in Kilo's .kilo/kilo.json, its own keys kept), .opencode/opencode.json and Kilo's per-user file for the others, the guard plugins
 # (blocking through guard.py, and when it is missing), mounts and the Kilo extension
 C=$(mktemp -d); (cd "$C" && git init -q -b main && copier copy --trust --defaults --vcs-ref HEAD --data project_name=demo \
     --data 'agents=[claude-code, opencode, kilo]' --data devcontainer=true "$SRC" . >/dev/null 2>&1)
@@ -565,6 +565,7 @@ d["mcpServers"]["oc"] = {"command": "oc-tool", "agents": ["opencode"]}
 json.dump(d, open(sys.argv[1], "w"), indent=2)
 PY
 echo '{"model": "mine/m", "instructions": ["CONTRIBUTING.md"]}' > "$C/opencode.json"
+mkdir -p "$C/.kilo"; echo '{"disabled_providers": ["kilo"]}' > "$C/.kilo/kilo.json"
 KH=$(mktemp -d); mkdir -p "$KH/kilo"; echo '{"mcp": {"own": {"type": "local", "command": ["x"]}}}' > "$KH/kilo/kilo.json"
 XDG_CONFIG_HOME=$KH python3 "$C/.agents/tools/mcp.py" >/dev/null && python3 "$C/.agents/tools/mcp.py" --check
 python3 - "$C" "$KH/kilo/kilo.json" <<'PY'
@@ -574,6 +575,9 @@ shared = json.load(open(f"{c}/opencode.json"))
 assert shared["model"] == "mine/m" and shared["instructions"] == ["CONTRIBUTING.md", "AGENTS.workflow.md"], shared
 assert shared["mcp"] == {"llmwiki": {"type": "local", "command": ["llmwiki-mcp", ".wiki"]}}, shared
 assert "{env:" not in open(f"{c}/opencode.json").read()
+kp = json.load(open(f"{c}/.kilo/kilo.json"))
+assert kp == {"disabled_providers": ["kilo"], "$schema": "https://app.kilo.ai/config.json",
+              "instructions": ["AGENTS.workflow.md"], "mcp": shared["mcp"]}, kp
 only = json.load(open(f"{c}/.opencode/opencode.json"))["mcp"]
 assert only["api"] == {"type": "remote", "url": "https://x.example/mcp", "headers": {"Authorization": "Bearer {env:API_TOKEN}"}}, only
 assert only["oc"] == {"type": "local", "command": ["oc-tool"]} and "instructions" not in only, only

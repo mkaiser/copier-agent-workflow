@@ -62,7 +62,7 @@ root `backlog/config.yml` (the root's precommit, check.py and MCP files then cov
 | cursor | `.agents/skills/`, `.cursor/skills/`, also `.claude/skills/` (shows each skill twice next to Claude entries) | `.cursor/mcp.json` | `.cursor/hooks.json` (`failClosed`) | – (IDE) |
 | cline | `.agents/skills/`, `.cline/skills/`, also `.claude/skills/` | per user: `~/.cline/data/settings/cline_mcp_settings.json` (merged, never checked) | `.clinerules/hooks/PreToolUse` (runs only with "Enable Hooks" on: `cline.py`) | – (VS Code extension) |
 | opencode | `.opencode/skills/`, `.agents/skills/`, `.claude/skills/` (one entry per name: the `.agents/skills/` skill, not the Claude stub) | `opencode.json` (shared with kilo; also `instructions`: AGENTS.workflow.md) and `.opencode/opencode.json` (servers with `${env:…}`) | `.opencode/plugins/agent-guard.ts` (OpenCode 2 permission `evaluate` hook, subagents too) | release binary to `~/.local/bin` |
-| kilo | `.kilo/skills/`, `.agents/skills/`, `.claude/skills/` | `opencode.json` (shared); servers with `${env:…}` per user in `~/.config/kilo/kilo.json` (merged, never checked) | `.kilo/plugins/agent-guard.ts` (OpenCode 1 `tool.execute.before`: Kilo is an OpenCode fork, still on its 1.x API) | `@kilocode/cli` (the VS Code extension `kilocode.kilo-code` bundles its own) |
+| kilo | `.kilo/skills/`, `.agents/skills/`, `.claude/skills/` | `.kilo/kilo.json` (the shared servers and `instructions`, its own keys kept) and, while Kilo still falls back to it, `opencode.json`; servers with `${env:…}` per user in `~/.config/kilo/kilo.json` (merged, never checked) | `.kilo/plugins/agent-guard.ts` (OpenCode 1 `tool.execute.before`: Kilo is an OpenCode fork, still on its 1.x API) | `@kilocode/cli` (the VS Code extension `kilocode.kilo-code` bundles its own) |
 
 The Claude Code entries go once Claude Code reads `.agents/skills/` (anthropics/claude-code#31005).
 
@@ -184,9 +184,9 @@ yourself first. Run it in one of three ways:
      `~/.kilo-devcontainer/` (`data/`, `config/`): a folder of their own, not the host's
      OpenCode or Kilo, whose process must not share the session database with the container.
      Both read `AGENTS.md` themselves; `AGENTS.md`'s `@AGENTS.workflow.md` is Claude Code's
-     import, so `mcp.py` names AGENTS.workflow.md in `instructions` of `opencode.json`. Kilo
-     installs its plugin package under `.kilo/` on its first start, with a `.gitignore` there
-     that ignores it and itself: nothing to commit.
+     import, so `mcp.py` names AGENTS.workflow.md in `instructions` of `opencode.json` and of
+     `.kilo/kilo.json`. Kilo installs its plugin package under `.kilo/` on its first start, with a
+     `.gitignore` there that ignores it and itself; `.kilo/kilo.json` is committed.
    - **Start:** `postCreateCommand` and `postStartCommand` both run
      `bash .agents/tools/setup.sh`; after the first start it only checks and rewrites.
      `"waitFor": "postStartCommand"` makes VS Code connect only after that: an agent started
@@ -229,7 +229,7 @@ Pitfalls:
   references only in user config), so such a server goes to `.opencode/opencode.json` and to
   Kilo's per-user file, never to the shared `opencode.json`.
   Commit the rendered project files (`.mcp.json`, `.claude/settings.json`, `.cursor/mcp.json`,
-  `.codex/config.toml`, `opencode.json`, `.opencode/opencode.json`, the guard plugins): the
+  `.codex/config.toml`, `opencode.json`, `.opencode/opencode.json`, `.kilo/kilo.json`, the guard plugins): the
   pre-commit hook compares them with the source. `mcp.py` only
   adds the read-only tools to Claude's `permissions.allow`; it never removes an entry.
 - After the first `setup.sh`, restart the agent session: Claude Code asks to approve the

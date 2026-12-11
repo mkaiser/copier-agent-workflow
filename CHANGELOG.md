@@ -8,6 +8,23 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## v0.18.4
+
+- Kilo gets a project config of its own: `mcp.py` renders `.kilo/kilo.json` (Kilo's schema)
+  with the servers and `instructions` of `opencode.json`; the file's other keys stay the
+  project's. The Kilo extension warns "Kilo no longer falls back to opencode configuration";
+  its CLI still merges `opencode.json`, so the servers stay there too (and an `${env:…}` server
+  still never goes into it).
+- The Dockerfile skeleton creates `~/.vscode-server/data/User/globalStorage` as the user: the
+  Cline chat mount below it made Docker create `~/.vscode-server/data/User` root-owned, where
+  VS Code writes its data (observed: the container start failed on
+  `mkdir -p ~/.vscode-server/bin` in a project Dockerfile that did not create `~/.vscode-server`).
+
+Manual: with `kilo` in `agents`, commit `.kilo/kilo.json` (`python3 .agents/tools/mcp.py`
+writes it) and copy Kilo's own keys from `opencode.json` there (e.g. `disabled_providers`:
+Kilo's hosted `kilo` provider); a project Dockerfile (written once) with `cline` in `agents`
+needs `mkdir -p ~/.vscode-server/data/User/globalStorage` as the user by hand.
+
 ## v0.18.3
 
 - The keep-alive ping (`.agents/tools/keepAlive.py`) answers "2026-12-11 09:41: ah ah ah ah,

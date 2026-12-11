@@ -38,7 +38,10 @@ Per agent of the copier answer `agents` (.copier-answers.yml):
                `{env:…}` (it trusts environment references only in user config), so opencode.json
                holds the servers both agents get without one; the others go to .opencode/
                opencode.json (opencode: OpenCode reads it, Kilo does not) and to Kilo's per-user
-               file ~/.config/kilo/kilo.json (kilo; merged like Cline's, paths absolute, written only)
+               file ~/.config/kilo/kilo.json (kilo; merged like Cline's, paths absolute, written only).
+               kilo also gets .kilo/kilo.json, opencode.json's `mcp` and `instructions` in Kilo's
+               project file (Kilo warns that it no longer falls back to OpenCode's config); its
+               other keys are the project's (Kilo's own, e.g. `disabled_providers`)
   mcp.py            write the project files
   mcp.py --check    exit 1 when a project file differs from its render (gate, precommit)
 Nested copies (`nested_copies` in backlog/config.yml): each with an initialised wiki
@@ -248,6 +251,8 @@ def write_user(path, key, servers):
 OPENCODE = "opencode.json"
 OPENCODE_ONLY = ".opencode/opencode.json"
 OPENCODE_SCHEMA = "https://opencode.ai/config.json"
+KILO = ".kilo/kilo.json"
+KILO_SCHEMA = "https://app.kilo.ai/config.json"
 WORKFLOW = "AGENTS.workflow.md"
 KILO_USER = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "kilo", "kilo.json")
 
@@ -291,11 +296,11 @@ def opencode_split(source, chosen):
     return shared, rest(o), rest(k)
 
 
-def opencode_config(old_text, servers, instructions=True):
-    """an OpenCode config with `mcp` from the source and AGENTS.workflow.md in `instructions`
-    (added only); the project's other keys stay"""
+def opencode_config(old_text, servers, instructions=True, schema=OPENCODE_SCHEMA):
+    """an OpenCode (or Kilo) config with `mcp` from the source and AGENTS.workflow.md in
+    `instructions` (added only); the project's other keys stay"""
     data = json.loads(old_text) if old_text and old_text.strip() else {}
-    data.setdefault("$schema", OPENCODE_SCHEMA)
+    data.setdefault("$schema", schema)
     if instructions and os.path.exists(WORKFLOW) and WORKFLOW not in data.setdefault("instructions", []):
         data["instructions"].append(WORKFLOW)
     data["mcp"] = {n: opencode_server(v) for n, v in servers.items()}
@@ -326,6 +331,8 @@ def renders(source):
     if "opencode" in chosen or "kilo" in chosen:
         shared, opencode_only, _ = opencode_split(source, chosen)
         out[OPENCODE] = opencode_config(read(OPENCODE), shared)
+        if "kilo" in chosen:
+            out[KILO] = opencode_config(read(KILO), shared, schema=KILO_SCHEMA)
         if opencode_only or read(OPENCODE_ONLY) is not None:
             out[OPENCODE_ONLY] = opencode_config(read(OPENCODE_ONLY), opencode_only, instructions=False)
     return out
