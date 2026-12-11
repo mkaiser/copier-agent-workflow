@@ -234,6 +234,19 @@ rm -r .agents/skills/gone
 git add -A && git commit -qm "with hook"
 git show HEAD:backlog/SUMMARY.md | grep -q 'T-001 (Hooked task)'
 python3 backlog/tools/summary.py && python3 backlog/tools/check.py
+# v0.18.2: a commit from a temp index read before another commit landed would undo that commit:
+# the hook refuses it (stale_index.py), a rebuilt index commits, an undo in the worktree too passes.
+printf 'one\n' > shared.txt && git add shared.txt && git commit -qm "shared one"
+export GIT_INDEX_FILE="$N/.stale-index"; git read-tree HEAD; printf 'mine\n' > mine.txt; git add mine.txt; unset GIT_INDEX_FILE
+printf 'two\n' > shared.txt && git add shared.txt && git commit -qm "the other session"
+rc=0; GIT_INDEX_FILE="$N/.stale-index" git commit -qm "stale" 2>"$N/.stale.err" || rc=$?
+test "$rc" != 0 && grep -q 'shared.txt: back to its copy before' "$N/.stale.err"
+test "$(git show HEAD:shared.txt)" = two
+export GIT_INDEX_FILE="$N/.stale-index"; git read-tree HEAD; git add mine.txt; git commit -qm "fresh"; unset GIT_INDEX_FILE
+git reset -q; test "$(git show HEAD:shared.txt)" = two && git show HEAD:mine.txt | grep -qx mine
+# An undo made in the worktree too is deliberate: it commits.
+printf 'one\n' > shared.txt && git add shared.txt && git commit -qm "deliberate undo"
+rm -f "$N/.stale-index" "$N/.stale.err"
 # v0.16.0: the pre-push hook checks the pushed tip in a temporary worktree: a commit made around
 # the pre-commit hook that breaks a check is refused, a checked one goes out.
 R=$(mktemp -d); git init -q --bare "$R"; git remote add origin "$R"

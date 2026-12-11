@@ -8,6 +8,22 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## v0.18.2
+
+- The pre-commit hook refuses a commit that undoes another one: `.agents/tools/stale_index.py`
+  (first in `precommit.sh`) compares each staged file with the commits of the last 24 hours that
+  changed it, and a staged copy equal to one's copy BEFORE it (absent included) that the
+  worktree does not hold fails the commit, naming the path and the commit (an undo made in the
+  worktree too, `git rm` or an edit back, is deliberate and passes). The trap: a temp index read (`git read-tree HEAD`), then a wait
+  (a gate run under it), then `git commit` after another session committed lands the old tree on
+  the new HEAD; git reports nothing and every check passes. Seen in a project: a session's commit
+  un-archived another session's task, dropped its notes and a wiki finding, and was pushed. An undo staged
+  on purpose without the worktree names the commit: `STALE_INDEX_OK=<sha> git commit ...`.
+- AGENTS.workflow.md (Git): the temp-index commit is one command; nothing between `read-tree`
+  and `commit`.
+
+Manual: none.
+
 ## v0.18.1
 
 - The OpenCode and Kilo guard plugins are one top-level re-export each of the new

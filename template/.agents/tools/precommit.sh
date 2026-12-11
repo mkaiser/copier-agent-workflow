@@ -39,6 +39,8 @@ if $all; then
     python3 backlog/tools/check.py
     exit
 fi
+# First: a commit from a stale temp index undoes others' commits (stale_index.py header).
+python3 .agents/tools/stale_index.py
 python3 backlog/tools/summary.py --staged
 python3 backlog/tools/check.py --staged
 python3 .wiki/tools/check.py --staged

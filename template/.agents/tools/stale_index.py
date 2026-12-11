@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Refuse a commit that puts a file back to what a recent commit changed it from.
+
+The trap it closes: a session builds a temp index (`git read-tree HEAD`, AGENTS.workflow.md,
+Git), then waits (its gate, a test run) before `git commit`. Another session commits meanwhile.
+The commit still lands on the new HEAD, but its tree is the old one: every file the other
+commit changed goes back, silently. git sees no conflict and the hook's checks pass, because the
+old files were valid too.
+
+The check: for each staged path, the commits of the last 24 hours that changed it (at most
+200, newest first). The path is flagged when its staged copy equals one of those commits'
+BEFORE copy (absent counts: an added file deleted, a deleted file back) AND differs from the
+worktree's: the worktree holds the newer copy the other session wrote, the stale index the old
+one. A deliberate undo edits the worktree too (`git rm`, an edit back, `git checkout <rev> --`)
+and passes. Generated backlog/SUMMARY.md files are left out (the hook renders them from the
+staged tasks).
+
+  python3 .agents/tools/stale_index.py      from precommit.sh, before anything is staged by it
+
+Fix: rebuild the temp index from HEAD (`git read-tree HEAD`), `git add` your paths again,
+commit. An undo staged on purpose without the worktree following names the commits it undoes:
+STALE_INDEX_OK=<sha>[,<sha>...] in the environment of `git commit` (7 or more characters).
+
+Runs only in the repository's top copy: a nested copy (backlog/config.yml nested_copies) sees
+the same staged changes. Exit 1 when a commit would undo another, else 0. Stdlib only.
+"""
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SINCE = "24.hours"
+MAX_COMMITS = 200
+
+
+def git(*args, stdin=None):
+    # Paths as they are: no quoting of unusual names, no pathspec magic in a file name.
+    r = subprocess.run(["git", "-C", ROOT, "-c", "core.quotePath=false", "--literal-pathspecs", *args],
+                       input=stdin, capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit(f"stale_index: git {' '.join(args[:2])}: {r.stderr.strip()}")
+    return r.stdout
+
+
+def blobs(refs):
+    """{rev:path ref: object id, or None when absent}, in one git cat-file."""
+    if not refs:
+        return {}
+    out = git("cat-file", "--batch-check=%(objectname)", stdin="".join(r + "\n" for r in refs))
+    res = {}
+    for ref, line in zip(refs, out.splitlines()):
+        res[ref] = None if line.endswith(" missing") else line.strip()
+    return res
+
+
+def worktree_blob(path):
+    """The object id the worktree's copy would get (git's filters applied), None when absent."""
+    full = os.path.join(ROOT, path)
+    if not os.path.lexists(full) or os.path.isdir(full):
+        return None
+    if os.path.islink(full):
+        return git("hash-object", "--stdin", stdin=os.readlink(full)).strip()
+    return git("hash-object", f"--path={path}", "--", full).strip()
+
+
+def main():
+    top = os.path.realpath(git("rev-parse", "--show-toplevel").strip())
+    if top != os.path.realpath(ROOT):
+        return 0  # a nested copy: the top copy checks the commit
+    if subprocess.run(["git", "-C", ROOT, "rev-parse", "-q", "--verify", "HEAD"],
+                      capture_output=True).returncode != 0:
+        return 0  # the first commit undoes nothing
+    staged = [p for p in git("diff", "--cached", "--no-renames", "--name-only", "-z", "HEAD").split("\0")
+              if p and not p.endswith("backlog/SUMMARY.md")]
+    if not staged:
+        return 0
+    index = {}
+    for line in git("ls-files", "-s", "-z", "--", *staged).split("\0"):
+        if line:
+            meta, path = line.split("\t", 1)
+            index[path] = meta.split()[1]
+    wanted = set(staged)
+    # Newest first: the commits that changed each staged path.
+    touched, cur = {}, None
+    for line in git("log", f"--since={SINCE}", f"-n{MAX_COMMITS}", "--no-renames", "--name-only",
+                    "--format=@@%H %s", "HEAD").splitlines():
+        if line.startswith("@@"):
+            cur = line[2:]
+        elif line in wanted and cur:
+            touched.setdefault(line, []).append(cur)
+    refs = [f"{c.split(' ', 1)[0]}{side}:{p}" for p, cs in touched.items() for c in cs for side in ("^", "")]
+    seen = blobs(refs)
+    ok = [s.strip().lower() for s in os.environ.get("STALE_INDEX_OK", "").split(",") if len(s.strip()) >= 7]
+    findings = []
+    for p in staged:
+        mine = index.get(p)  # None: the commit deletes it
+        for c in touched.get(p, []):
+            sha, subject = c.split(" ", 1) if " " in c else (c, "")
+            before, after = seen.get(f"{sha}^:{p}"), seen.get(f"{sha}:{p}")
+            if before != after and mine == before and mine != worktree_blob(p):
+                if not any(sha.startswith(o) for o in ok):
+                    findings.append((p, sha, subject))
+                break
+    if not findings:
+        return 0
+    print("ERROR: this commit undoes what recent commits changed:", file=sys.stderr)
+    for p, sha, subject in findings:
+        print(f"  {p}: back to its copy before {sha[:9]} ({subject})", file=sys.stderr)
+    print("  A temp index read before those commits landed (git read-tree HEAD, then a wait).\n"
+          "  Rebuild it from HEAD (git read-tree HEAD), git add your paths again, commit.\n"
+          "  A deliberate undo: STALE_INDEX_OK=<sha>[,<sha>...] git commit ...", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

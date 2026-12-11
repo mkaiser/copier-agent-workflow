@@ -32,7 +32,9 @@ copier-agent-workflow-update. The project's AGENTS.md outranks this file.
   message in a file of its own (`MSG=$(mktemp)`: git reads it only after the hook, so a shared
   file name commits another session's message):
   `export GIT_INDEX_FILE=$(mktemp -u); git read-tree HEAD; git add <paths>; git commit -F "$MSG"; unset GIT_INDEX_FILE`,
-  then `git show --stat HEAD` and `git reset -q -- <paths>`.
+  then `git show --stat HEAD` and `git reset -q -- <paths>`. One command, nothing between
+  `read-tree` and `commit`: an index read before a wait (the gate) undoes whatever another
+  session committed meanwhile; the pre-commit hook refuses that (`stale_index.py`).
 - A file with another session's uncommitted edits: stage HEAD's copy plus your edit
   (`git show HEAD:f > t`, edit t and f, `git update-index --cacheinfo
   "$(git ls-files -s f | cut -c1-6),$(git hash-object -w t),f"`: the mode stays), right before
