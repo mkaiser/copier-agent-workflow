@@ -21,12 +21,19 @@ temporary worktree.
 
 1. Read CHANGELOG.md of the template from the recorded version to the target tag: what
    changed, what a project must do by hand (new answers, renamed files, migrations).
+   Then compare the template's `copier.yml` at the recorded `_commit` and at the target tag
+   (`git diff <old>..<tag> -- copier.yml` in a clone of `_src_path`): every new question, every
+   question whose `choices` gained or lost an entry, and every stored answer that is no longer
+   a valid choice. Ask the maintainer about each before step 3 (a multi-select question: the
+   current answer preselected, new choices marked new); never pick for them. Not on every
+   update: unchanged questions keep their answers. Answers kept in `backlog/config.yml` are
+   asked the same way and changed there.
 2. `S=$PWD && W=$(mktemp -d) && git worktree add --detach "$W" HEAD && cd "$W"`, chained
    with `&&`: if a step fails, nothing runs in the shared tree. Before step 3, `git rev-parse
    --show-toplevel` must print `$W`.
 3. `copier update --trust --vcs-ref <tag> --defaults` (`--trust`: the template runs a task and
-   migrations, which rename what the project owns, e.g. a task status; `--data key=value` for new
-   questions; answers stay in `.copier-answers.yml`). With `core.fileMode=false` copier may stage mode changes
+   migrations, which rename what the project owns, e.g. a task status; `--data key=value` for each
+   answer the maintainer gave in step 1, e.g. `--data 'agents=["claude-code","cline","kilo"]'`; answers stay in `.copier-answers.yml`). With `core.fileMode=false` copier may stage mode changes
    of its files, either way (`git diff --cached --summary`): `git reset -q`; `setup.sh` in
    step 5 stages the bits the files need.
 4. Conflicts (inline markers or `.rej`): keep the project's adaptations, take the template's
@@ -38,7 +45,9 @@ temporary worktree.
    `.devcontainer/devcontainer.json` (`.agents/tools/devcontainer.py`); when it refused, or copier
    merged a devcontainer.json from before the layers into it (conflict markers), move that file's
    own entries into `.devcontainer/project.jsonc`, delete it, run `devcontainer.py`. A changed
-   devcontainer.json needs a rebuild: tell the maintainer. Then stage everything (`git add -A`) and run `setup.sh`
+   devcontainer.json needs a rebuild: tell the maintainer. A changed `agents` answer changes the
+   devcontainer extensions, guard plugins and MCP files: name the added and removed agents in the
+   report, and that their extensions appear only after the rebuild. Then stage everything (`git add -A`) and run `setup.sh`
    once more: a file copier deleted stays in the index until staged, and a test that lists
    files by `git ls-files` fails on it; and with `core.fileMode=false`, `git add` drops the
    executable bit of a new file, which the pre-commit hook refuses and the second run stages.

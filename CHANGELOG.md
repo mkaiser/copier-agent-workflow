@@ -8,6 +8,14 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## Unreleased
+
+- Skill copier-agent-workflow-update asks the maintainer about every new question and every
+  question whose choices changed since the recorded version (`copier.yml` diff), and about a
+  stored answer that is no longer a valid choice, instead of taking the stored answers through
+  `--defaults` unseen (v0.18.0 added `kilo` to `agents`; updated projects were never asked).
+  Not on every update: unchanged questions keep their answers.
+
 ## v0.18.5
 
 - `postAttachCommand` adds the workspace folder to git's `safe.directory` (once): a Windows
