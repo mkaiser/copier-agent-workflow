@@ -8,6 +8,15 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## v0.20.0
+
+- The mainline is a skill of its own, copier-agent-workflow-mainline (was part 2b of
+  copier-agent-workflow-update): the update skill checks for a newer tag and carries out the
+  CHANGELOG's manual steps (still asking about new or changed questions, which an update
+  needs); the mainline skill rebases onto the template and asks every question again. Its
+  stale-file check leaves a project's own guard modules and skills alone, and it names the
+  `mcp.py` re-run in the shared tree after a worktree `setup.sh`.
+
 ## v0.19.0
 
 - Mainline: skill copier-agent-workflow-update has a part 2b. On request (or once, by this

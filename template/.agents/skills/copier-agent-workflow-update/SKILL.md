@@ -1,6 +1,6 @@
 ---
 name: copier-agent-workflow-update
-description: Bring the working method and its tooling up to date: a newer copier-agent-workflow tag through copier update in a temp worktree (CHANGELOG, conflicts, manual steps, new or changed questions asked), or back to mainline (recopy: every question asked, every local divergence from the template reviewed), then the newest releases of the tools setup.sh installs, checked to run on this host and reviewed for changes that affect the project (changelogs, seeded files). Use on its recurring schedule, when a template tag is out, when setup.sh installed a new release, or when asked to bring the project back to mainline.
+description: Bring the working method and its tooling up to date: a newer copier-agent-workflow tag through copier update in a temp worktree (CHANGELOG, conflicts, manual steps, new or changed questions asked), then the newest releases of the tools setup.sh installs, checked to run on this host and reviewed for changes that affect the project (changelogs, seeded files). Use on its recurring schedule, when a template tag is out, or when setup.sh installed a new release.
 ---
 
 # Update the method and its tools
@@ -11,8 +11,8 @@ project's own pins move by its install script or dependency bot.
 
 ## 1. Versions
 - Template: `_commit` in `.copier-answers.yml` against the newest tag of `_src_path`
-  (`git ls-remote --tags <url>`). Equal: skip part 2. Mainline asked for: part 2b instead of
-  part 2, at the newest tag even when it is the recorded one.
+  (`git ls-remote --tags <url>`). Equal: skip part 2. Back to mainline (every answer asked
+  again, local divergences reviewed) is skill copier-agent-workflow-mainline, not this one.
 - Tools: the versions the last run noted (status log of the Recurring task) against what
   `bash .agents/tools/setup.sh` reports in part 3.
 
@@ -78,43 +78,6 @@ temporary worktree.
    file: wait for that session to commit.
 7. `wiki_lint` after the fast-forward: the llmwiki MCP server reads the shared tree's `.wiki/`,
    never the worktree's (in the worktree: `python3 .wiki/tools/check.py`).
-
-## 2b. Mainline (recopy)
-On request ("back to mainline", "start over"), or once when a release's CHANGELOG says so. It
-replaces part 2: the template rendered as on a first copy, every answer asked again, every place
-the project's copy of a template file differs from it reviewed with the maintainer. The project
-ends with as few divergences as possible, each one known.
-
-1. Target tag and CHANGELOG as in part 2, step 1. When this skill came in by the update just
-   done, re-read it first: the copy loaded before the update is the old one.
-2. Ask the maintainer every question of the template's `copier.yml` at the target tag, in one
-   round where the agent's question tool allows (one question per answer, the current answer
-   preselected, new choices marked new; a multi-select question as a multi-select): skip those
-   a `when:` turns off and computed ones (`when: false`). Answers kept in `backlog/config.yml`
-   are asked the same way and change there.
-3. Temporary worktree as in part 2, step 2; then
-   `copier recopy --trust --force --vcs-ref <tag> --data key=value …` with every answer of step 2
-   (`--force`: overwrite without asking; it keeps the `_skip_if_exists` files of `copier.yml`).
-4. `git status` / `git diff HEAD` now lists every divergence of a template file. Group them
-   (by file or purpose) and ask the maintainer per group:
-   - drop: the template's version stays;
-   - move: into a file the project owns: `.devcontainer/project.jsonc` (devcontainer),
-     `.agents/mcp.json` (MCP servers), AGENTS.md (rules), a project skill in
-     `.agents/skills/<name>/`, a guard module in `.agents/guards/`; then restore the template file;
-   - keep: `git checkout HEAD -- <file>` (or `git restore -p -s HEAD`); a generic fix goes
-     upstream (skill copier-agent-workflow-upload), so the divergence ends with a release.
-5. The `_skip_if_exists` files were not touched: render the template fresh
-   (`T=$(mktemp -d) && copier copy --trust --defaults --vcs-ref <tag> --data-file <answers> <_src_path> "$T"`,
-   the answers of step 2 as YAML, without copier's `_` keys) and diff each against the
-   project's copy: report what the template has and the project lacks (a `mkdir` in the
-   Dockerfile, a rule in the AGENTS.md skeleton) and carry over what the maintainer accepts.
-   The same render names stale files: a file in the method's folders (`.agents/tools/`,
-   `.agents/guards/`, `backlog/tools/`, `.wiki/tools/`, `.githooks/`,
-   `.agents/skills/copier-agent-workflow-*`, their `.claude/skills/` entries) that the render
-   lacks was dropped by an older release: delete it after asking.
-6. Part 2, steps 5–7 (setup.sh, derive.py, devcontainer, gate, commit "Mainline <tag>: …"
-   with the kept divergences named, fast-forward). Report: answers changed, divergences
-   dropped / moved / kept, stale files deleted, rebuild needed or not.
 
 ## 3. Tools
 1. `bash .agents/tools/setup.sh` in the shared tree (skip if part 2 just ran it there).

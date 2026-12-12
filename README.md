@@ -19,8 +19,8 @@ A working method for coding agents (Claude Code, Codex, Cursor, Cline, OpenCode,
   knowledge store) in step with docs and code.
 - **Skills** (Agent Skills format in `.agents/skills/`, entries for Claude Code in
   `.claude/skills/`): backlog housekeeping, closing a session, recurring code and doc reviews,
-  memory sweep, wiki cleanup, porting a project, updating the method and its tools (or bringing
-  a project back to mainline: every answer asked again, every local divergence reviewed),
+  memory sweep, wiki cleanup, porting a project, updating the method and its tools, bringing
+  a project back to mainline (every answer asked again, every local divergence reviewed),
   uploading a project's change into the template, browser
   checks with Playwright (whose system libraries the template's Dockerfile carries).
 - **One MCP list**: `.agents/mcp.json`; `.agents/tools/mcp.py` renders every agent's MCP

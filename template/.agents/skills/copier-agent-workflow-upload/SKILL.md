@@ -16,7 +16,7 @@ whether issues or pull requests are used; without a say there, never open either
 - Divergences: a method file that differs from the template at the recorded `_commit`
   (render it: `T=$(mktemp -d) && copier copy --trust --defaults --vcs-ref <_commit> --data-file <answers> <_src_path> "$T"`,
   the answers without copier's `_` keys, then diff), a divergence a mainline run kept
-  (copier-agent-workflow-update, part 2b), or what the maintainer names.
+  (skill copier-agent-workflow-mainline), or what the maintainer names.
 - Show the list; the maintainer picks what goes up now.
 
 ## 2. Apply in a clone
