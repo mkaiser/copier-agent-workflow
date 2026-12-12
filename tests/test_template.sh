@@ -794,4 +794,16 @@ for run in v0.16.11:v99.0.0 v0.17.2:v99.0.0 v99.0.0:v99.0.1; do
         grep -q '^status: Built$' 'backlog/archive/tasks/t-002 - Built-task.md' && grep -q '"Built"' backlog/config.yml
     fi
 done
+# v0.19.0: mainline (update skill, part 2b) - copier recopy --force puts a local edit of a template
+# file back to the template (git diff shows it for review), keeps a _skip_if_exists file and takes
+# a changed answer.
+git add -A; git commit -qm updated --no-verify
+echo "local edit" >> AGENTS.workflow.md; echo "# local" >> backlog/config.yml
+git commit -qam local --no-verify
+copier recopy --trust --force --vcs-ref v99.0.1 --data 'agents=["claude-code","kilo"]' >/dev/null 2>&1
+! grep -q '^local edit$' AGENTS.workflow.md
+git diff HEAD -- AGENTS.workflow.md | grep -q '^-local edit$'
+tail -1 backlog/config.yml | grep -qx '# local'
+grep -qx -- '- kilo' .copier-answers.yml
+test -f .agents/skills/copier-agent-workflow-upload/SKILL.md && test -f .claude/skills/copier-agent-workflow-upload/SKILL.md
 echo "template test: OK"

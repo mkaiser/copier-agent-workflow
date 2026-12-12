@@ -8,13 +8,29 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
-## Unreleased
+## v0.19.0
 
+- Mainline: skill copier-agent-workflow-update has a part 2b. On request (or once, by this
+  release) it asks every question of `copier.yml` again (current answers preselected), runs
+  `copier recopy --force` in a temporary worktree, and reviews every place the project's copy of
+  a template file differs from the template with the maintainer: drop, move into a file the
+  project owns (`.devcontainer/project.jsonc`, `.agents/mcp.json`, AGENTS.md, a project skill or
+  guard module), or keep (and upload). The write-once files (`_skip_if_exists`) are compared with
+  a fresh render; files an older release dropped are named and deleted after asking.
+- New skill copier-agent-workflow-upload, the other direction: collects the project's
+  `upstream` tasks and divergences of method files, applies them generically in a temporary
+  clone of the template (CHANGELOG, migration, tests), pushes and releases only after the
+  maintainer's OK, then waits on the release (`requires: upstream-release: …`) or brings it back
+  by the update skill. AGENTS.workflow.md names it.
 - Skill copier-agent-workflow-update asks the maintainer about every new question and every
   question whose choices changed since the recorded version (`copier.yml` diff), and about a
   stored answer that is no longer a valid choice, instead of taking the stored answers through
   `--defaults` unseen (v0.18.0 added `kilo` to `agents`; updated projects were never asked).
   Not on every update: unchanged questions keep their answers.
+
+Manual: once, the mainline: re-read `.agents/skills/copier-agent-workflow-update/SKILL.md` (the
+copy loaded before this update is the old one) and follow its part 2b at this tag. A project
+with nested copies (`nested_copies`) runs it in each.
 
 ## v0.18.5
 

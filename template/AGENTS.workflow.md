@@ -3,8 +3,8 @@
 Portable, copied verbatim between projects by copier-agent-workflow (version:
 `.copier-answers.yml`), like backlog/AGENTS.md, backlog/tools/, .agents/tools/, .wiki/tools/
 and the copier-agent-workflow-* skills. Never edited in a project (copier update would undo
-it): tell the maintainer the change you propose; it arrives through the skill
-copier-agent-workflow-update. The project's AGENTS.md outranks this file.
+it): tell the maintainer the change you propose; the skill copier-agent-workflow-upload
+carries it into the template, copier-agent-workflow-update brings it back. The project's AGENTS.md outranks this file.
 
 ## Style
 - Terse; no filler. Say so when the maintainer is wrong. Tools first, results, stop.
