@@ -8,7 +8,7 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
-## Unreleased
+## v0.21.0
 
 - The agent guard checks every tool that runs commands, not a fixed list: Claude Code's Monitor and
   PowerShell and any tool with a `command` / `commands` / `cmd` argument go through the shell checks (an
