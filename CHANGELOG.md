@@ -8,6 +8,14 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## v0.21.1
+
+- mcp.py in a linked worktree (`git worktree add`, e.g. the update skill's temporary worktree, where setup.sh runs
+  it) leaves the agents' per-user files (Cline's `cline_mcp_settings.json`, Kilo's) as they are: it wrote the
+  worktree's paths there, and after `git worktree remove` Cline's and Kilo's MCP servers (llmwiki) pointed at a
+  deleted folder until mcp.py ran again in the main worktree. Manual: a project hit by it runs
+  `python3 .agents/tools/mcp.py` once in its main worktree.
+
 ## v0.21.0
 
 - The agent guard checks every tool that runs commands, not a fixed list: Claude Code's Monitor and

@@ -517,6 +517,13 @@ assert d["llmwiki"]["args"] == [sys.argv[2] + "/.wiki"] and "readOnlyTools" not 
 PY
 test -f "$CH/.cline/data/settings/cline_mcp_settings.json.bak"
 HOME=$CH python3 "$C/.agents/tools/mcp.py" --check
+# a linked worktree (the update skill's temporary one) leaves the per-user file on the main worktree
+git -C "$C" add -A && git -C "$C" -c user.email=t@example.invalid -c user.name=t commit -qm c --no-verify
+WT=$(mktemp -d); git -C "$C" worktree add -q --detach "$WT/wt" HEAD
+(cd "$WT/wt" && HOME=$CH python3 .agents/tools/mcp.py | grep -q 'linked worktree')
+grep -q "\"$C/.wiki\"" "$CH/.cline/data/settings/cline_mcp_settings.json"
+! grep -q "$WT" "$CH/.cline/data/settings/cline_mcp_settings.json"
+git -C "$C" worktree remove --force "$WT/wt"; rm -rf "$WT"
 # cline.py: no shared file and nothing to seed; seeded from the container's file; placeholders; hooks back on
 out=$(HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$CH/shared/providers.json python3 "$C/.agents/tools/cline.py")
 [[ $out == *"no API provider in $CH/shared/providers.json yet"* ]]

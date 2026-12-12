@@ -368,6 +368,14 @@ def nested_in_outer_repo():
     return r.returncode == 0 and r.stdout.strip() != ""
 
 
+def linked_worktree():
+    """a linked worktree (git worktree add, e.g. the update skill's temporary one): it goes away, so the
+    agents' per-user files must keep pointing at the main worktree"""
+    r = [subprocess.run(["git", "rev-parse", "--path-format=absolute", a], capture_output=True, text=True)
+         for a in ("--git-dir", "--git-common-dir")]
+    return all(x.returncode == 0 for x in r) and r[0].stdout.strip() != r[1].stdout.strip()
+
+
 def main(argv):
     os.chdir(ROOT)
     if not os.path.exists(SOURCE):
@@ -398,6 +406,9 @@ def main(argv):
     if stale:
         print(f"mcp.py: {', '.join(stale)} differ from {SOURCE}: run python3 .agents/tools/mcp.py", file=sys.stderr)
         return 1
+    if "--check" not in argv and linked_worktree():
+        print("mcp.py: linked worktree - per-user Cline / Kilo files left as is")
+        return 0
     if "--check" not in argv and "cline" in agents():
         write_user(CLINE_USER, "mcpServers", cline_servers(source))
     if "--check" not in argv and "kilo" in agents():
