@@ -29,7 +29,8 @@ A working method for coding agents (Claude Code, Codex, Cursor, Cline, OpenCode,
   Copilot and VS Code's Claude harness through `.claude/settings.json`, Codex, Cursor, Cline
   through `.clinerules/hooks/PreToolUse`, OpenCode and Kilo through a plugin of each, a one-line
   re-export of `.agents/tools/guardPlugin.mjs` that a formatter leaves alone); it reads each
-  agent's payload and answers in its form.
+  agent's payload and answers in its form. Any tool with a command argument counts as a shell (Monitor,
+  PowerShell, a new CLI tool), and every string argument of an MCP call counts as a path.
   Rules are guard modules in `.agents/guards/` (and `<layer>/.agents/guards/` of a vendored layer);
   the method ships `git_bypass.py`: no commit around the hooks. `.githooks/pre-push` checks each
   pushed tip in a temporary worktree.

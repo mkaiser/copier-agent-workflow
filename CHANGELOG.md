@@ -8,6 +8,16 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## Unreleased
+
+- The agent guard checks every tool that runs commands, not a fixed list: Claude Code's Monitor and
+  PowerShell and any tool with a `command` / `commands` / `cmd` argument go through the shell checks (an
+  MCP tool also with `script` / `code`); every string argument of an MCP call (Claude `mcp__*`, Cline
+  `use_mcp_tool`, Cursor `beforeMCPExecution`) counts as a path. Before, an MCP tool was checked only on
+  path-named keys, so an MCP server acting on the host (e.g. opening a document by name) passed a
+  protected path. A guard module sees `call.mcp`. Not covered: OpenCode's permission hook passes only
+  resources, so MCP arguments never reach the guard there.
+
 ## v0.20.0
 
 - The mainline is a skill of its own, copier-agent-workflow-mainline (was part 2b of

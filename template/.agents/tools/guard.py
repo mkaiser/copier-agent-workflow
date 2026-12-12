@@ -12,8 +12,9 @@ top-level folder that carries one (`<layer>/.agents/guards/`: a vendored layer a
 a file name already seen wins (this copy's first). A module defines `check(call)` returning a reason
 (blocks) or None, and may define `CASES = [(tool, arguments, blocked), ...]` for --selftest.
 `call` carries: agent (claude | cline | cursor | opencode | kilo), tool (the agent's tool name), args
-(its arguments), shell (a shell tool), commands() (the shell text), paths() (path arguments and patch
-headers), strings() (every string). A module that raises blocks the call.
+(its arguments), shell (a tool that runs commands: a known shell, any tool with a command argument, an MCP
+tool with a script / code argument), mcp (an MCP call), commands() (the shell text), paths() (path arguments
+and patch headers; every string of an MCP call), strings() (every string). A module that raises blocks the call.
 
 Payloads (the agent is told by the payload's shape):
   Claude Code; Copilot (VS Code, CLI: PascalCase PreToolUse, Claude tool names); VS Code's Claude
@@ -61,7 +62,17 @@ COMMAND = ('g="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null
 
 # Tool classes across agents (runtime names; Copilot reports Claude names with PascalCase PreToolUse)
 SHELL_TOOLS = {"Bash", "bash", "powershell", "Shell", "shell", "run_commands", "execute_command", "run_in_terminal",
-               "exec_command", "local_shell"}
+               "exec_command", "local_shell", "Monitor"}
+# any other tool with one of these arguments runs commands too (PowerShell, a CLI's new shell tool): its text goes
+# through the shell checks; an MCP tool also with a script / code argument (a script runner). Patch tools carry their
+# patch in `command` and are no shell; a non-MCP `script` (Claude's Workflow: JavaScript with prompts) is none either
+COMMAND_KEYS = ("command", "commands", "cmd")
+MCP_COMMAND_KEYS = COMMAND_KEYS + ("script", "code")
+PATCH_TOOLS = {"apply_patch"}
+SHELL_LOWER = {t.lower() for t in SHELL_TOOLS}
+# MCP calls: every string argument counts as a path (an MCP server may act where no other guard reaches, e.g. a
+# host-side app opening a document by name); Cline wraps them in these tools
+MCP_TOOLS = {"use_mcp_tool", "access_mcp_resource"}
 # keys whose values are paths (or path patterns, URLs); content keys (content, new_string, file_text,
 # diff) stay out, so writing prose about a rule stays possible
 PATH_KEYS = {"file_path", "filePath", "path", "paths", "files", "file_paths", "notebook_path", "pattern", "glob",
@@ -115,7 +126,7 @@ def _commands(v):
         return [c for x in v for c in _commands(x)]
     if isinstance(v, dict):
         out = []
-        for k in ("command", "commands", "cmd", "script"):
+        for k in MCP_COMMAND_KEYS:
             if k in v:
                 out += _commands(v[k])
         args = dejson(v.get("args"))
@@ -128,16 +139,22 @@ def _commands(v):
 class Call:
     """one tool call, whatever agent made it"""
 
-    def __init__(self, agent, tool, args):
+    def __init__(self, agent, tool, args, mcp=False):
         self.agent, self.tool, self.args = agent, tool or "", dejson(args) if args is not None else {}
-        self.shell = self.tool in SHELL_TOOLS
+        self.mcp = mcp or self.tool.startswith("mcp__") or self.tool in MCP_TOOLS
+        self.shell = (self.tool in SHELL_TOOLS or self.tool.lower() in SHELL_LOWER
+                      or (self.tool not in PATCH_TOOLS and isinstance(self.args, dict)
+                          and any(k in self.args for k in (MCP_COMMAND_KEYS if self.mcp else COMMAND_KEYS))))
 
     def commands(self):
         """the shell text of a shell tool (command / commands / cmd / script, + args); [] otherwise"""
         return _commands(self.args) if self.shell else []
 
     def paths(self):
-        """path arguments (any depth) and the file names in patch headers (apply_patch)"""
+        """path arguments (any depth) and the file names in patch headers (apply_patch); of an MCP call every
+        string"""
+        if self.mcp:
+            return self.strings()
         out = list(_path_values(self.args))
         for t in strings_of(self.args):
             if "*** Begin Patch" in t or "\n+++ " in t:
@@ -162,7 +179,7 @@ def parse(data):
             return Call("cursor", "Shell", {"command": data.get("command", "")})
         if event == "beforeReadFile":
             return Call("cursor", "Read", {"file_path": data.get("file_path", "")})
-        return Call("cursor", data.get("tool_name"), data.get("tool_input"))
+        return Call("cursor", data.get("tool_name"), data.get("tool_input"), mcp=event == "beforeMCPExecution")
     if isinstance(data.get("opencode"), dict):  # OpenCode 2 plugin: a permission check
         c = data["opencode"]
         res = [r for r in c.get("resources") or [] if isinstance(r, str)]
@@ -387,6 +404,18 @@ PAYLOADS = [  # (payload, agent, tool, a shell call, paths)
     ({"kilo": {"tool": "bash", "args": {"command": "make", "description": "build"}}}, "kilo", "bash", True, []),
     ({"kilo": {"tool": "edit", "args": {"filePath": "/w/a.md", "oldString": "x", "newString": "y"}}}, "kilo", "edit",
      False, ["/w/a.md"]),
+    ({"tool_name": "Monitor", "tool_input": {"command": "tail -f x.log", "description": "x"}}, "claude", "Monitor",
+     True, []),
+    ({"tool_name": "PowerShell", "tool_input": {"command": "Get-ChildItem"}}, "claude", "PowerShell", True, []),
+    ({"tool_name": "Workflow", "tool_input": {"script": "agent('x')"}}, "claude", "Workflow", False, []),
+    ({"tool_name": "mcp__srv__run", "tool_input": {"script": "x", "timeout": 5}}, "claude", "mcp__srv__run", True,
+     ["x"]),
+    ({"tool_name": "mcp__srv__open_document", "tool_input": {"name": "d/x.SchDoc"}}, "claude",
+     "mcp__srv__open_document", False, ["d/x.SchDoc"]),
+    ({"preToolUse": {"toolName": "use_mcp_tool", "parameters": {"server_name": "srv", "tool_name": "open",
+      "arguments": "{\"name\": \"d/x\"}"}}}, "cline", "use_mcp_tool", False, ["srv", "open", "d/x"]),
+    ({"hook_event_name": "beforeMCPExecution", "cursor_version": "2", "tool_name": "open",
+      "tool_input": {"name": "d/x"}}, "cursor", "open", False, ["d/x"]),
 ]
 
 
