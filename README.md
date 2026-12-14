@@ -18,7 +18,7 @@ A working method for coding agents (Claude Code, Codex, Cursor, Cline, OpenCode,
 - **.wiki/tools/**: keeps an [LLM wiki](https://github.com/microsoft/llmwiki) (the agents'
   knowledge store) in step with docs and code.
 - **Skills** (Agent Skills format in `.agents/skills/`, entries for Claude Code in
-  `.claude/skills/`): backlog housekeeping, closing a session, recurring code and doc reviews,
+  `.claude/skills/`): backlog housekeeping, saving and closing a session, recurring code and doc reviews,
   memory sweep, wiki cleanup, porting a project, updating the method and its tools, bringing
   a project back to mainline (every answer asked again, every local divergence reviewed),
   uploading a project's change into the template, browser
@@ -45,8 +45,14 @@ A working method for coding agents (Claude Code, Codex, Cursor, Cline, OpenCode,
   the prompt cache (1 h) stays warm, a break of 1 h to ~5 h costs a few cache reads instead of
   one full rewrite. Auto mode denies a job a hook asked for, and Claude Code takes `autoMode`
   rules only from user settings: `setup.sh` adds one to `~/.claude/settings.json`
-  (`keepAlive.py --install`, after `"$defaults"`). Opt out with `CLAUDE_KEEPALIVE=0` at start,
-  or tell a session it may go idle.
+  (`keepAlive.py --install`, after `"$defaults"`). The job fires only while the session waits
+  for the person, so a ping after work also saves the session (skill
+  copier-agent-workflow-save-session: status logs of the tasks worked on, findings into the
+  wiki; no gate, no commit) and answers "<date time>: ah ah ah ah, stayin’ alive; tasks and
+  wiki saved"; with nothing new since the last save it stays the plain ping. In a permission
+  mode that asks, a save waits on its first prompt and the pings stop until it is answered.
+  Opt out with `CLAUDE_KEEPALIVE=0` at start (`CLAUDE_KEEPALIVE=ping`: pings, never saves), or
+  tell a session it may go idle.
 
 Per project you answer (copier.yml): `project_name` (required), topic, actor and
 cross-cutting labels, the docs folder, the gate command, the agents in use, the template's

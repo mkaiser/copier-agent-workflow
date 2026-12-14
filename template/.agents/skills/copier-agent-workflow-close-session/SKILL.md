@@ -11,7 +11,8 @@ Rules: backlog/AGENTS.md and the root AGENTS.md. In order, finished or paused:
    uncommitted.
 2. **Knowledge where it is read**: each finding to the place AGENTS.md sends its kind
    (a trap or measured behaviour → a wiki page; design or how-to → its doc; a procedure →
-   a skill), so nothing lives only in the conversation.
+   a skill), so nothing lives only in the conversation. Also what a save
+   (copier-agent-workflow-save-session) noted as owed.
 3. **Backlog housekeeping** (skill copier-agent-workflow-backlog-housekeeping), drafts left
    standing unless asked; where AGENTS.md says so, ask the maintainer whether to take them in.
 4. **Delete what is spent**: archive done tasks; delete working files and stale handovers.

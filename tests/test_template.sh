@@ -743,8 +743,22 @@ echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | grep -q
 CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install >/dev/null
 ! echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | grep -q 'lacks the'
 echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | grep -q 'If CronCreate is denied, tell the person'
+# an older release's rule (another job) counts as missing; --install replaces it
+printf '{"autoMode": {"allow": ["$defaults", "Prompt-Cache Keep-Alive: an older text"]}}\n' > "$KA/settings.json"
+echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | grep -q 'lacks the keep-alive auto mode rule'
+CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install | grep -q written
+! echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | grep -q 'lacks the'
+test "$(grep -c 'Prompt-Cache Keep-Alive:' "$KA/settings.json")" = 1
 rm -rf "$KA"
 test -z "$(echo '{}' | CLAUDE_KEEPALIVE=0 python3 .agents/tools/keepAlive.py)"
+# a ping after work saves the session by the skill (which exists, with its Claude entry) and says
+# so in its line; CLAUDE_KEEPALIVE=ping only pings; the auto mode rule names the save
+echo '{}' | python3 .agents/tools/keepAlive.py | python3 -c 'import json, sys; assert "follow the skill copier-agent-workflow-save-session, quiet, then answer exactly \"<its output>: ah ah ah ah, stayin’ alive; tasks and wiki saved\"" in json.load(sys.stdin)["hookSpecificOutput"]["additionalContext"]'
+grep -q '^name: copier-agent-workflow-save-session$' .agents/skills/copier-agent-workflow-save-session/SKILL.md
+test -e .claude/skills/copier-agent-workflow-save-session/SKILL.md
+echo '{}' | CLAUDE_KEEPALIVE=ping python3 .agents/tools/keepAlive.py | grep -q 'CronCreate with cron'
+! echo '{}' | CLAUDE_KEEPALIVE=ping python3 .agents/tools/keepAlive.py | grep -q 'save-session'
+python3 -c "import sys; sys.path.insert(0, '.agents/tools'); import keepAlive as k; assert k.SKILL in k.RULE and k.SAVED in k.RULE and k.PING in k.job_prompt(False)"
 KA=$(mktemp -d)
 CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install | grep -q written
 CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install | grep -q 'rule in'

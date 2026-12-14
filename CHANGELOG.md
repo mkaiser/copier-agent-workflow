@@ -8,6 +8,20 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## Unreleased
+
+- Skill copier-agent-workflow-save-session: a session's state saved without closing it (status
+  logs of the tasks worked on, findings into the wiki; no housekeeping, gate or commit). The
+  keep-alive job (`.agents/tools/keepAlive.py`) follows it, quiet, on a ping after work and
+  answers "<date time>: ah ah ah ah, stayin’ alive; tasks and wiki saved"; a ping with nothing
+  new since the last save is unchanged. A crash, a compaction or a break no longer loses what
+  only the conversation held. `CLAUDE_KEEPALIVE=ping` at session start: pings, never saves.
+  The auto mode rule names the new job, and the hook reports an older release's rule as
+  missing (it matched by name only, so auto mode would have denied the new job without a word).
+
+Manual: `bash .agents/tools/setup.sh` rewrites the auto mode rule in `~/.claude/settings.json`
+and writes the skill's Claude entry; sessions started before it keep their old job.
+
 ## v0.21.1
 
 - mcp.py in a linked worktree (`git worktree add`, e.g. the update skill's temporary worktree, where setup.sh runs
