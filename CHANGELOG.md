@@ -8,7 +8,7 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
-## Unreleased
+## v0.22.0
 
 - Skill copier-agent-workflow-save-session: a session's state saved without closing it (status
   logs of the tasks worked on, findings into the wiki; no housekeeping, gate or commit). The
