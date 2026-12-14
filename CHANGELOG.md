@@ -71,6 +71,14 @@ moves every project that crosses the release; "Manual:" is only for what needs j
 - `.wiki/tools/check.py` reports a page naming a renamed file, a removed folder or a removed
   root-level file (`Makefile`), and warns for a summary whose `source_path` is quoted or whose doc
   has a non-ASCII name: all five passed unseen.
+- `derive.py` rewrites a `labels:` list whose items start at column 0 (it wrote a second list
+  below the old one), adds the key to a task without one, and keeps a CRLF file CRLF.
+- `rename_status.py` renames `default_status` too and exits 1 when SUMMARY.md did not render (it
+  printed "rendered" after a traceback).
+- The pre-push check skips a tip the remote already has (an old tag in `git push --tags` ran the
+  checks of that old commit, and its failure could be fixed by no new commit) and checks a commit
+  pushed under two refs once.
+- CI runs the template test on Node 24: on 22 the import check of the guard plugin files never ran.
 - Docs: the README counted six milestones (five); the port-method skill names OpenCode's and
   Kilo's rendered files, the guard hook and `.agents/guards/git_bypass.py` in the linter exclusions.
 

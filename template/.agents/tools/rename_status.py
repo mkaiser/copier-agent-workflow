@@ -26,8 +26,10 @@ QUOTED = r"""(?:"{0}"|'{0}'|{0})"""
 
 
 def rename_statuses(text, old, new):
-    """the config text with <old> renamed to <new> in `statuses` (flow or block list)"""
+    """the config text with <old> renamed to <new> in `statuses` (flow or block list) and in
+    `default_status`"""
     o, n = re.escape(old), re.escape(new)
+    text = re.sub(rf"(?m)^(default_status:[ \t]*[\"']?){o}([\"']?[ \t]*\r?)$", lambda m: m.group(1) + new + m.group(2), text)
     lines = text.splitlines(keepends=True)
     for i, line in enumerate(lines):
         m = re.match(r"^statuses:[ \t]*(.*?)(\r?\n)?$", line)
@@ -109,10 +111,15 @@ def main(argv):
     print(f"[rename_status] {old} -> {new}: {len(changed)} file(s)" + "".join(f"\n  {p}" for p in changed))
     if not changed:
         return 0
+    nxt = ("python3 backlog/tools/check.py next (inside copier update: the gate after setup.sh, which brings the"
+           " skill entries in sync first)")
     if os.path.isfile("backlog/tools/summary.py"):
-        subprocess.run([sys.executable, "backlog/tools/summary.py"], stdout=subprocess.DEVNULL, check=False)
-    print("[rename_status] SUMMARY.md rendered; python3 backlog/tools/check.py next (inside copier update: the"
-          " gate after setup.sh, which brings the skill entries in sync first)")
+        r = subprocess.run([sys.executable, "backlog/tools/summary.py"], stdout=subprocess.DEVNULL, check=False)
+        if r.returncode != 0:
+            print(f"[rename_status] the files are renamed, but SUMMARY.md did NOT render (summary.py exit"
+                  f" {r.returncode}, its error above): {nxt}", file=sys.stderr)
+            return 1
+    print(f"[rename_status] SUMMARY.md rendered; {nxt}")
     return 0
 
 

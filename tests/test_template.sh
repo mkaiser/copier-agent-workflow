@@ -316,6 +316,9 @@ test "$(git rev-parse origin/main)" != "$(git rev-parse HEAD)"
 test "$(git worktree list | wc -l)" = 1
 git rm -q unchecked.sh && git commit -qm "checked"
 git push -q origin main && test "$(git rev-parse origin/main)" = "$(git rev-parse HEAD)"
+# a tag on a commit the remote has (here the one made around the hook) pushes without a check
+git tag old-tag HEAD~1; out=$(git push origin old-tag 2>&1); [[ $out == *'already - nothing new to check'* ]]
+git tag -d old-tag >/dev/null
 git remote remove origin; rm -rf "$R"
 # v0.16.1: the pre-push check checks out submodules at the pushed pointers: the stubs of a
 # skill_dirs skill in a layer vendored as a submodule are not stale there.
