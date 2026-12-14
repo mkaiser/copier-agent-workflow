@@ -25,6 +25,7 @@ Fails on:
     of all labels) does not contain;
   - the label `recurring` or the status Recurring not on exactly the tasks of milestone
     Recurring (derive.py), or missing from config.yml `labels` / `statuses`;
+  - a `due_date` that is no ISO date (YYYY-MM-DD);
   - a task in milestone Recurring with neither a `due_date` (time-based) nor a `requires:`
     trigger (event-based);
   - a Verify task that names no run to prove it: no `event:` or `hands:` entry in
@@ -172,6 +173,9 @@ def check_tasks(staged, errs):
         if recurring != (fm.get("status") == bf.RECURRING_STATUS):
             errs.append(f"{path}: status {bf.RECURRING_STATUS} goes on exactly the tasks of milestone"
                         f" {bf.RECURRING}: run backlog/tools/derive.py")
+        if bf.due(fm) is None:
+            errs.append(f"{path}: due_date {fm.get('due_date')!r} is no date: write YYYY-MM-DD"
+                        " (next.py compares it with today)")
         if recurring and not (fm.get("due_date") or fm.get("requires")):
             errs.append(f"{path}: a Recurring task needs a due_date or a requires: trigger")
         if fm.get("status") == bf.VERIFY and not (

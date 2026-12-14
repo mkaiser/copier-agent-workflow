@@ -98,6 +98,11 @@ s = re.sub(r"(?m)^due_date:.*\n", "", s).replace("\n---\n", '\nrequires: ["event
 open(sys.argv[1], "w").write(s)
 EOF2
 python3 backlog/tools/next.py | grep -A1 '^Recurring, on event' | grep -q 'T-003 (Weekly review).*event: image bump'
+# A due_date that is no ISO date: check.py fails it, next.py names it instead of mis-sorting it.
+cp "$DST/.t003" "$F"; sed -i "s/^due_date:.*/due_date: '14.12.2099'/" "$F"
+{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "due_date '14.12.2099' is no date"
+python3 backlog/tools/next.py | grep -A1 '^Bad due_date' | grep -q 'T-003 (Weekly review)'
+if python3 backlog/tools/next.py | grep -A1 '^Recurring, due:' | grep -q 'T-003'; then exit 1; fi
 cp "$DST/.t003" "$F"; rm "$DST/.t003"
 if python3 backlog/tools/next.py | grep -q '^Recurring, on event'; then exit 1; fi
 # A recurring task has a status of its own, never Ready: derive.py sets it, check.py holds it.

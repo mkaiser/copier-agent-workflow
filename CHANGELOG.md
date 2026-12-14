@@ -50,6 +50,8 @@ moves every project that crosses the release; "Manual:" is only for what needs j
 - `next.py` lists a Recurring task triggered by an event ("Recurring, on event", with the event):
   it showed in no group, since a `requires:` need blocks it and clearing the need leaves a task
   check.py rejects.
+- `check.py` fails a `due_date` that is no ISO date, and `next.py` lists such a task under "Bad
+  due_date": `14.12.2099` counted as due today and `next week` never, by string comparison.
 - Docs: the README counted six milestones (five); the port-method skill names OpenCode's and
   Kilo's rendered files, the guard hook and `.agents/guards/git_bypass.py` in the linter exclusions.
 

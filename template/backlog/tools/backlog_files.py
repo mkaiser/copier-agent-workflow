@@ -4,6 +4,7 @@ Stdlib only. The frontmatter subset Backlog.md writes: `key: value`, `key: []`,
 `key: [a, b]`, and block lists (`key:` followed by `  - item` lines); values plain,
 'single' or "double" quoted.
 """
+import datetime
 import json
 import os
 import re
@@ -244,6 +245,17 @@ def skill_canons(files, skill_dirs):
 def task_num(task_id):
     m = re.match(r"^T-(\d+)$", str(task_id), re.I)
     return int(m.group(1)) if m else None
+
+
+def due(fm):
+    """a task's due_date as YYYY-MM-DD; '' when it has none, None when it is no ISO date"""
+    raw = str(fm.get("due_date") or "")
+    if not raw:
+        return ""
+    try:
+        return datetime.date.fromisoformat(raw[:10]).isoformat()
+    except ValueError:
+        return None
 
 
 DECISION = "Decision"              # the milestone of open questions for the maintainer

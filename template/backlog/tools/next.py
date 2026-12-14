@@ -13,7 +13,8 @@ Prints, in order:
   2. Recurring tasks (status Recurring) whose due_date has passed and that nothing blocks;
   3. Recurring tasks triggered by an event (`requires:` holds only `event:` needs), with the
      event: the tool cannot know whether it happened, the reader can;
-  4. with --all: Ready tasks elsewhere (Future …), candidates to move to Next, most-unblocking
+  4. tasks whose due_date is no date (check.py fails them);
+  5. with --all: Ready tasks elsewhere (Future …), candidates to move to Next, most-unblocking
      first.
 Each line: id (title), actor, how many tasks it unblocks. An epic with open subtasks is not
 listed (its parts are). Runs in its own copy's root (backlog/tools/../..), from any directory.
@@ -72,10 +73,15 @@ def main(argv):
         ("Recurring, due", sorted((t for t in tasks.values() if t.get("status") == bf.RECURRING_STATUS
                                    and (not args.actor or actor(t) == args.actor)
                                    and not bf.blocked_reasons(t, tasks, titles)
-                                   and str(t.get("due_date") or "9999")[:10] <= today),
-                                  key=lambda t: str(t.get("due_date"))),
-         lambda t: f"  due {str(t.get('due_date'))[:10]}"),
+                                   and "" < (bf.due(t) or "") <= today),
+                                  key=bf.due),
+         lambda t: f"  due {bf.due(t)}"),
     ]
+    bad = sorted((t for t in tasks.values() if bf.due(t) is None and (not args.actor or actor(t) == args.actor)),
+                 key=lambda t: bf.task_num(t["id"]) or 0)
+    if bad:
+        groups.append(("Bad due_date (no YYYY-MM-DD: never due until fixed)", bad,
+                       lambda t: f"  due_date {t.get('due_date')!r}"))
     events = []
     for t in tasks.values():
         why = bf.blocked_reasons(t, tasks, titles)
