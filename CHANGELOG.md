@@ -8,7 +8,7 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
-## Unreleased
+## v0.24.0
 
 - `backlog/tools/check.py`: a bare `T-####` or old-style `T####` is a task reference only when that
   task exists; others are product names or part numbers (a Jetson module "T5000" failed the check
