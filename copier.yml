@@ -1,5 +1,5 @@
 # copier-agent-workflow: a working method for coding agents (rules, backlog, wiki upkeep,
-# recurring skills). `copier copy gh:mkaiser/copier-agent-workflow <project>`; later
+# recurring skills). `copier copy --trust gh:mkaiser/copier-agent-workflow <project>`; later
 # `copier update` (skill copier-agent-workflow-update). Questions below are the
 # per-project part.
 _min_copier_version: "9.8.0"

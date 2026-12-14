@@ -37,6 +37,15 @@ moves every project that crosses the release; "Manual:" is only for what needs j
   underline (`=======`) is no conflict marker; a CRLF task blob in the index parses.
   `summary.py` renders a task without a title, with a non-numeric `ordinal`, and a milestone id
   without a number, so check.py's own finding is printed instead of a traceback.
+- `devcontainer.py`: a list keeps what one file repeats (`runArgs: [--cap-add, A, --cap-add, B]`
+  lost its second `--cap-add`; only an entry an earlier file has is skipped, in `runArgs` none), and
+  an array-form lifecycle command in two files is the documented error instead of one merged argv.
+- `keepAlive.py --install` keeps a tab indent, an explicit empty `allow` and survives
+  `"autoMode": null`; `sessionCost.py` reads `CLAUDE_CONFIG_DIR` (in the devcontainer its
+  `history` was empty).
+- README and copier.yml: `copier copy` needs `--trust` (the template has a task; copier refused
+  the documented command).
+- Tests: 15 negated assertions (`! cmd` under `set -e`) could not fail the run; they can now.
 - Docs: the README counted six milestones (five); the port-method skill names OpenCode's and
   Kilo's rendered files, the guard hook and `.agents/guards/git_bypass.py` in the linter exclusions.
 

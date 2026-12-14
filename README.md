@@ -82,12 +82,12 @@ A project may vendor a shared layer (a subtree or submodule with its own rules, 
 
 ```bash
 pipx install copier            # or: pip install copier; or run it as: uvx copier copy ...
-copier copy --vcs-ref <tag> --defaults --overwrite gh:mkaiser/copier-agent-workflow . \
+copier copy --trust --vcs-ref <tag> --defaults --overwrite gh:mkaiser/copier-agent-workflow . \
     --data project_name=<name> --data 'topic_labels=[...]' \
     --data 'agents=[claude-code, codex]'            # lists in YAML; the questions: copier.yml
 ```
 
-In a git repository with a clean tree: `--defaults` answers what `--data` leaves open,
+In a git repository with a clean tree: `--trust` lets the template's task run (it renders devcontainer.json; copier refuses the copy without it), `--defaults` answers what `--data` leaves open,
 `--overwrite` replaces a file the project already has (each shows in `git diff`, and
 copier-agent-workflow-port-method merges its project specifics back), except `AGENTS.md`,
 `backlog/config.yml`, the milestones, `.agents/mcp.json`, `.githooks/pre-commit` and `pre-push`, the
@@ -290,7 +290,7 @@ Migrate this repository to the working method copier-agent-workflow
    claude_skill_links; skill_dirs (skills of a vendored shared layer, if any).
 3. If the worktree is not clean, work in a temporary worktree (`git worktree add --detach`)
    and fast-forward afterwards; never stash or commit my uncommitted changes.
-4. Run `copier copy --vcs-ref <newest tag> --defaults --overwrite
+4. Run `copier copy --trust --vcs-ref <newest tag> --defaults --overwrite
    gh:mkaiser/copier-agent-workflow . --data <key>=<value> ...` with the agreed answers
    (lists in YAML: `--data 'agents=[claude-code, codex]'`).
    An existing AGENTS.md is not overwritten: merge it with `.agents/AGENTS.skeleton.md` in

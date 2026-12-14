@@ -92,7 +92,7 @@ python3 backlog/tools/next.py | grep -A1 '^Recurring, due:' | grep -q 'T-003 (We
 # A recurring task has a status of its own, never Ready: derive.py sets it, check.py holds it.
 grep -qx 'status: Recurring' backlog/tasks/t-003*.md
 sed -i 's/^status: Recurring$/status: Ready/' backlog/tasks/t-003*.md
-! python3 backlog/tools/check.py >/dev/null 2>&1
+if python3 backlog/tools/check.py >/dev/null 2>&1; then exit 1; fi
 python3 backlog/tools/derive.py | grep -q 'T-003: Ready -> Recurring'
 python3 backlog/tools/check.py
 grep -q '^| \[T-002 (Second task)\].*| Dependency | 1 |' backlog/SUMMARY.md
@@ -328,7 +328,7 @@ git worktree remove --force "$WT/wt"; rm -rf "$WT"
 cp shared/backlog/tasks/t-001*.md "$N/t.bak"
 sed -i 's/^status: .*/status: Bogus/' shared/backlog/tasks/t-001*.md
 { python3 backlog/tools/check.py 2>&1 || true; } | grep -q '^shared: '
-git add -A && ! bash .agents/tools/precommit.sh >/dev/null 2>&1
+git add -A; if bash .agents/tools/precommit.sh >/dev/null 2>&1; then exit 1; fi
 cp "$N/t.bak" shared/backlog/tasks/t-001*.md && git add -A && git reset -q
 sed -i 's/^nested_copies: .*/nested_copies: ["nowhere"]/' backlog/config.yml
 { python3 backlog/tools/check.py 2>&1 || true; } | grep -q 'nested_copies: nowhere holds no copy'
@@ -393,6 +393,7 @@ rm -f src/local.txt .wiki/wiki/concepts/z.md; git add -A .wiki && git commit -qm
 # a host without a working python3 (Windows Store alias): the hook skips with a warning, exit 0
 P=$(mktemp -d) && printf '#!/bin/sh\necho "Python was not found" >&2\nexit 9009\n' > "$P/python3" && chmod +x "$P/python3"
 out=$(PATH="$P:$PATH" bash .agents/tools/precommit.sh 2>&1) && [[ $out == *'no working python3'* ]]
+rm -rf "$P"
 grep -q 'eol=lf' .wiki/tools/.gitattributes
 grep -qx '\* text=auto eol=lf' .gitattributes
 # v0.5.0: skills in .agents/skills only; Claude entries; Recurring; toolchain, MCP, devcontainer.
@@ -411,7 +412,7 @@ bash -n .agents/tools/setup.sh && bash -n .githooks/pre-commit && bash -n .agent
 bash -n .githooks/pre-push && bash -n .agents/tools/prepush.sh && grep -qx 'bash .agents/tools/prepush.sh "$@"' .githooks/pre-push
 grep -qx 'bash .agents/tools/precommit.sh' .githooks/pre-commit
 grep -q '^check_path$' .agents/tools/setup.sh
-! grep -nE '_VERSION=|two weeks' .agents/tools/setup.sh
+if grep -nE '_VERSION=|two weeks' .agents/tools/setup.sh; then exit 1; fi
 grep -q '^AGENTS="claude-code codex cursor"' .agents/tools/setup.sh
 backlog task create "Weekly review" -m Recurring -l infra,agent --due-date 2030-01-01 -d "Run it." --plain >/dev/null
 python3 backlog/tools/derive.py >/dev/null
@@ -440,7 +441,7 @@ rm "$GH/.gitconfig"; HOME=$GH sh -c "$CMD"
 test "$(HOME=$GH git config --global --get-all safe.directory)" = /workspaces/w; rm -rf "$GH"
 grep -q '"waitFor": "postStartCommand"' .devcontainer/devcontainer.json && grep -q 'openai.chatgpt' .devcontainer/devcontainer.json && grep -q '/.codex,target=/home/user/.codex' .devcontainer/devcontainer.json
 # v0.5.2: initializeCommand holds no double quote (cmd.exe gets them as \"); init-host.sh creates the homes
-! grep '"initializeCommand"' .devcontainer/devcontainer.json | sed 's/^ *"initializeCommand": "//; s/",$//' | grep -q '"'
+if grep '"initializeCommand"' .devcontainer/devcontainer.json | sed 's/^ *"initializeCommand": "//; s/",$//' | grep -q '"'; then exit 1; fi
 FH=$(mktemp -d)/"fake home"; HOME=$FH sh .agents/tools/init-host.sh >/dev/null
 test -d "$FH/.claude" && test -d "$FH/.codex" && test -d "$FH/.cursor"
 test -z "$(HOME=$FH sh .agents/tools/init-host.sh)"
@@ -509,7 +510,7 @@ copier copy --trust --defaults --overwrite --vcs-ref HEAD --data project_name=de
     --data 'agents=[claude-code, codex, cursor]' --data devcontainer=true "$SRC" . 2>"$W/task.err" >/dev/null
 grep -q 'was not generated (no header) - not overwritten' "$W/task.err"
 grep -q '^// edited by the project' .devcontainer/devcontainer.json
-! python3 .agents/tools/devcontainer.py --check 2>/dev/null
+if python3 .agents/tools/devcontainer.py --check 2>/dev/null; then exit 1; fi
 git checkout -q -- .devcontainer/devcontainer.json
 # v0.17.0: cline is an agents choice: base layer mounts and env, its hook, its per-user MCP file, cline.py
 C=$(mktemp -d); (cd "$C" && git init -q -b main && copier copy --trust --defaults --vcs-ref HEAD --data project_name=demo \
@@ -517,8 +518,8 @@ C=$(mktemp -d); (cd "$C" && git init -q -b main && copier copy --trust --default
 grep -q '/.cline/devcontainer/shared,target=/home/user/.cline-shared,type=bind' "$C/.devcontainer/devcontainer.json"
 grep -q '/.cline/devcontainer/chat,target=/home/user/.vscode-server/data/User/globalStorage/saoudrizwan.claude-dev' "$C/.devcontainer/devcontainer.json"
 grep -q '"CLINE_PROVIDER_SETTINGS_PATH": "/home/user/.cline-shared/providers.json"' "$C/.devcontainer/devcontainer.json"
-grep -q '"saoudrizwan.claude-dev"' "$C/.devcontainer/devcontainer.json" && ! grep -q 'saoudrizwan.claude-dev"' .devcontainer/devcontainer.json
-! python3 "$C/.agents/tools/guard.py" --check 2>/dev/null
+grep -q '"saoudrizwan.claude-dev"' "$C/.devcontainer/devcontainer.json"; if grep -q 'saoudrizwan.claude-dev"' .devcontainer/devcontainer.json; then exit 1; fi
+if python3 "$C/.agents/tools/guard.py" --check 2>/dev/null; then exit 1; fi
 python3 "$C/.agents/tools/guard.py" --write >/dev/null && test -x "$C/.clinerules/hooks/PreToolUse"
 python3 "$C/.agents/tools/guard.py" --check
 chmod -x "$C/.clinerules/hooks/PreToolUse"; ! python3 "$C/.agents/tools/guard.py" --check 2>/dev/null
@@ -543,7 +544,7 @@ git -C "$C" add -A && git -C "$C" -c user.email=t@example.invalid -c user.name=t
 WT=$(mktemp -d); git -C "$C" worktree add -q --detach "$WT/wt" HEAD
 (cd "$WT/wt" && HOME=$CH python3 .agents/tools/mcp.py | grep -q 'linked worktree')
 grep -q "\"$C/.wiki\"" "$CH/.cline/data/settings/cline_mcp_settings.json"
-! grep -q "$WT" "$CH/.cline/data/settings/cline_mcp_settings.json"
+if grep -q "$WT" "$CH/.cline/data/settings/cline_mcp_settings.json"; then exit 1; fi
 git -C "$C" worktree remove --force "$WT/wt"; rm -rf "$WT"
 # cline.py: no shared file and nothing to seed; seeded from the container's file; placeholders; hooks back on
 out=$(HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$CH/shared/providers.json python3 "$C/.agents/tools/cline.py")
@@ -565,7 +566,7 @@ test "$(stat -c %a "$CH/.cline/data/settings/providers.json")" = 600
 python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); assert d == {"welcomeViewCompleted": True, "planModeApiProvider": "litellm", "actModeApiProvider": "litellm", "planModeLiteLlmModelId": "m1", "actModeLiteLlmModelId": "m1"}, d' "$CH/.cline/data/globalState.json"
 rm "$CH/.cline/data/settings/providers.json"; echo '{"actModeLiteLlmModelId": "mine"}' > "$CH/.cline/data/globalState.json"
 HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$CH/shared/providers.json python3 "$C/.agents/tools/cline.py" >/dev/null
-grep -q '"mine"' "$CH/.cline/data/globalState.json" && ! grep -q m1 "$CH/.cline/data/globalState.json"
+grep -q '"mine"' "$CH/.cline/data/globalState.json"; if grep -q m1 "$CH/.cline/data/globalState.json"; then exit 1; fi
 sed -i 's#https://l.example#https://llm.example.invalid#' "$CH/shared/providers.json"
 HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$CH/shared/providers.json python3 "$C/.agents/tools/cline.py" | grep -q 'still holds placeholders'
 # init-host: a placeholder providers.json in ~/.cline/devcontainer/shared, user-only, never overwritten; cline.py names it
@@ -616,7 +617,7 @@ kilo = json.load(open(sys.argv[2]))["mcp"]
 assert set(kilo) == {"own", "api"} and kilo["api"]["headers"]["Authorization"] == "Bearer {env:API_TOKEN}", kilo
 PY
 test -f "$KH/kilo/kilo.json.bak"
-! python3 "$C/.agents/tools/guard.py" --check 2>/dev/null
+if python3 "$C/.agents/tools/guard.py" --check 2>/dev/null; then exit 1; fi
 python3 "$C/.agents/tools/guard.py" --write >/dev/null && python3 "$C/.agents/tools/guard.py" --check
 # the plugins: one top-level re-export of guardPlugin.mjs each (a formatter leaves them as written)
 grep -qx 'export { opencodeGuard as default } from "../../.agents/tools/guardPlugin.mjs";' "$C/.opencode/plugins/agent-guard.ts"
@@ -733,19 +734,19 @@ rows = [{"type": "user", "timestamp": "2026-01-01T00:00:00Z", "message": {"conte
         {"type": "assistant", "message": {"model": "m", "usage": {"input_tokens": 1, "cache_read_input_tokens": 100, "cache_creation_input_tokens": 120}}}]
 open(sys.argv[1], "w").write("\n".join(json.dumps(r) for r in rows) + "\n")
 EOF
-HOME="$SC" python3 .agents/tools/sessionCost.py --project /p/x history | grep -Eq 'clear +221 +100 +120 +m$'
-HOME="$SC" python3 .agents/tools/sessionCost.py breakdown "$SC/.claude/projects/-p-x/s1.jsonl" | grep -q 'mcp w'
+CLAUDE_CONFIG_DIR="$SC/.claude" python3 .agents/tools/sessionCost.py --project /p/x history | grep -Eq 'clear +221 +100 +120 +m$'
+CLAUDE_CONFIG_DIR="$SC/.claude" python3 .agents/tools/sessionCost.py breakdown "$SC/.claude/projects/-p-x/s1.jsonl" | grep -q 'mcp w'
 # v0.16.10: overrides names a skillOverrides key that no listed skill has, and passes when all do
 python3 - <<'EOF'
 import json; p = ".claude/settings.json"; d = json.load(open(p))
 d["skillOverrides"] = {"p:docx": "off", "p:gone": "off"}; open(p, "w").write(json.dumps(d))
 EOF
 echo '{"type":"system","subtype":"init","skills":["p:docx"],"slash_commands":[]}' > "$SC/init.jsonl"
-if HOME="$SC" python3 .agents/tools/sessionCost.py overrides --listing "$SC/init.jsonl" > "$SC/out"; then exit 1; fi
+if CLAUDE_CONFIG_DIR="$SC/.claude" python3 .agents/tools/sessionCost.py overrides --listing "$SC/init.jsonl" > "$SC/out"; then exit 1; fi
 grep -q 'names no skill: p:gone' "$SC/out"
 if grep -q 'p:docx' "$SC/out"; then exit 1; fi
 echo '{"type":"system","subtype":"init","skills":["p:docx","p:gone"],"slash_commands":[]}' > "$SC/init.jsonl"
-HOME="$SC" python3 .agents/tools/sessionCost.py overrides --listing "$SC/init.jsonl" | grep -q '2 of 2'
+CLAUDE_CONFIG_DIR="$SC/.claude" python3 .agents/tools/sessionCost.py overrides --listing "$SC/init.jsonl" | grep -q '2 of 2'
 python3 .agents/tools/mcp.py >/dev/null && python3 .agents/tools/mcp.py --check
 rm -rf "$SC"
 # v0.16.8: keep-alive hook registered once; its instruction, its opt-out; the user rule merged once,
@@ -762,13 +763,15 @@ echo '{}' | python3 .agents/tools/keepAlive.py | python3 -c 'import json, sys; a
 KA=$(mktemp -d)
 echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | grep -q 'lacks the keep-alive auto mode rule'
 CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install >/dev/null
-! echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | grep -q 'lacks the'
+if echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | grep -q 'lacks the'; then exit 1; fi
 echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | grep -q 'If CronCreate is denied, tell the person'
+printf '{\n\t"autoMode": null,\n\t"model": "m"\n}\n' > "$KA/settings.json"
+CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install >/dev/null && grep -q "$(printf '^\t"model": "m"')" "$KA/settings.json"
 # an older release's rule (another job) counts as missing; --install replaces it
 printf '{"autoMode": {"allow": ["$defaults", "Prompt-Cache Keep-Alive: an older text"]}}\n' > "$KA/settings.json"
 echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | grep -q 'lacks the keep-alive auto mode rule'
 CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install | grep -q written
-! echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | grep -q 'lacks the'
+if echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | grep -q 'lacks the'; then exit 1; fi
 test "$(grep -c 'Prompt-Cache Keep-Alive:' "$KA/settings.json")" = 1
 rm -rf "$KA"
 test -z "$(echo '{}' | CLAUDE_KEEPALIVE=0 python3 .agents/tools/keepAlive.py)"
@@ -778,7 +781,7 @@ echo '{}' | python3 .agents/tools/keepAlive.py | python3 -c 'import json, sys; a
 grep -q '^name: copier-agent-workflow-save-session$' .agents/skills/copier-agent-workflow-save-session/SKILL.md
 test -e .claude/skills/copier-agent-workflow-save-session/SKILL.md
 echo '{}' | CLAUDE_KEEPALIVE=ping python3 .agents/tools/keepAlive.py | grep -q 'CronCreate with cron'
-! echo '{}' | CLAUDE_KEEPALIVE=ping python3 .agents/tools/keepAlive.py | grep -q 'save-session'
+if echo '{}' | CLAUDE_KEEPALIVE=ping python3 .agents/tools/keepAlive.py | grep -q 'save-session'; then exit 1; fi
 python3 -c "import sys; sys.path.insert(0, '.agents/tools'); import keepAlive as k; assert k.SKILL in k.RULE and k.SAVED in k.RULE and k.PING in k.job_prompt(False)"
 KA=$(mktemp -d)
 CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install | grep -q written
@@ -843,11 +846,11 @@ git add -A; git commit -qm updated --no-verify
 echo "local edit" >> AGENTS.workflow.md; echo "# local" >> backlog/config.yml
 git commit -qam local --no-verify
 copier recopy --trust --force --vcs-ref v99.0.1 --data 'agents=["claude-code","kilo"]' >/dev/null 2>&1
-! grep -q '^local edit$' AGENTS.workflow.md
+if grep -q '^local edit$' AGENTS.workflow.md; then exit 1; fi
 git diff HEAD -- AGENTS.workflow.md | grep -q '^-local edit$'
 tail -1 backlog/config.yml | grep -qx '# local'
 grep -qx -- '- kilo' .copier-answers.yml
 test -f .agents/skills/copier-agent-workflow-upload/SKILL.md && test -f .claude/skills/copier-agent-workflow-upload/SKILL.md
 test -f .agents/skills/copier-agent-workflow-mainline/SKILL.md && test -f .claude/skills/copier-agent-workflow-mainline/SKILL.md
-! grep -q 'recopy' .agents/skills/copier-agent-workflow-update/SKILL.md
+if grep -q 'recopy' .agents/skills/copier-agent-workflow-update/SKILL.md; then exit 1; fi
 echo "template test: OK"

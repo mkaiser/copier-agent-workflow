@@ -106,13 +106,19 @@ def install():
     except FileNotFoundError:
         text = ""
     data = json.loads(text) if text.strip() else {}
-    allow = data.setdefault("autoMode", {}).get("allow") or ["$defaults"]
-    rules = [r for r in allow if not r.startswith(RULE_NAME)] + [RULE]
-    if rules == data["autoMode"].get("allow"):
+    auto = data.get("autoMode")
+    if not isinstance(auto, dict):
+        auto = data["autoMode"] = {}
+    allow = auto.get("allow")
+    if not isinstance(allow, list):
+        allow = ["$defaults"]  # none yet: the built-in rules stay; an empty list is the user's choice
+    rules = [r for r in allow if not (isinstance(r, str) and r.startswith(RULE_NAME))] + [RULE]
+    if rules == auto.get("allow"):
         print(f"[keep-alive] auto mode rule in {path}")
         return
-    data["autoMode"]["allow"] = rules
-    indent = next((len(l) - len(l.lstrip(" ")) for l in text.splitlines()[1:] if l.strip()), 2) or 2
+    auto["allow"] = rules
+    # the file's own indent, tabs included
+    indent = next((l[:len(l) - len(l.lstrip(" \t"))] for l in text.splitlines()[1:] if l.strip()), "") or 2
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         f.write(json.dumps(data, indent=indent, ensure_ascii=False) + "\n")

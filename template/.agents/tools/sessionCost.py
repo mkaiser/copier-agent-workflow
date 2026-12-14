@@ -27,8 +27,13 @@ that list names none (--listing: a saved stream-json init line instead of the ru
 import argparse, glob, json, os, re, subprocess, sys
 
 
+def config_dir():
+    """Claude Code's user folder: CLAUDE_CONFIG_DIR (the devcontainer sets it), else ~/.claude"""
+    return os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+
+
 def project_dir(cwd):
-    return os.path.expanduser("~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", cwd))
+    return os.path.join(config_dir(), "projects", re.sub(r"[^A-Za-z0-9]", "-", cwd))
 
 
 def entries(path):
@@ -146,7 +151,7 @@ def overrides(args):
     keys = {}
     for f in (os.path.join(args.project, ".claude/settings.json"),
               os.path.join(args.project, ".claude/settings.local.json"),
-              os.path.expanduser("~/.claude/settings.json")):
+              os.path.join(config_dir(), "settings.json")):
         try:
             for k in json.load(open(f)).get("skillOverrides", {}):
                 keys.setdefault(k, f)
