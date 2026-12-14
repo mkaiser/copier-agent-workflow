@@ -10,9 +10,10 @@ day, `upstream-release` before a round of dependency updates, `decision` for a d
 
 Prints, in order:
   1. Ready tasks in milestone Next, by priority (ordinal);
-  2. Recurring tasks (status Recurring) whose due_date has passed and that nothing blocks
-     (event-triggered ones show when their trigger is cleared);
-  3. with --all: Ready tasks elsewhere (Future …), candidates to move to Next, most-unblocking
+  2. Recurring tasks (status Recurring) whose due_date has passed and that nothing blocks;
+  3. Recurring tasks triggered by an event (`requires:` holds only `event:` needs), with the
+     event: the tool cannot know whether it happened, the reader can;
+  4. with --all: Ready tasks elsewhere (Future …), candidates to move to Next, most-unblocking
      first.
 Each line: id (title), actor, how many tasks it unblocks. An epic with open subtasks is not
 listed (its parts are). Runs in its own copy's root (backlog/tools/../..), from any directory.
@@ -75,6 +76,17 @@ def main(argv):
                                   key=lambda t: str(t.get("due_date"))),
          lambda t: f"  due {str(t.get('due_date'))[:10]}"),
     ]
+    events = []
+    for t in tasks.values():
+        why = bf.blocked_reasons(t, tasks, titles)
+        if (t.get("status") == bf.RECURRING_STATUS and why and all(k == "Event" for k, _ in why)
+                and (not args.actor or actor(t) == args.actor)):
+            events.append((t, "; ".join(r for _, r in why)))
+    if events:
+        on = dict((t["id"], r) for t, r in events)
+        groups.append(("Recurring, on event (run it when the event happened)",
+                       sorted((t for t, _ in events), key=lambda t: bf.task_num(t["id"]) or 0),
+                       lambda t: f"  {on[t['id']]}"))
     if args.all:
         groups.append(("Ready elsewhere (move to Next to schedule)",
                        sorted((t for t in ready if titles.get(t.get("milestone")) not in ("Next", "Recurring")),

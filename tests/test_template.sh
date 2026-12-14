@@ -89,6 +89,17 @@ backlog task create "Sub part" -p T-001 -m Next -l repo,agent -d "A part." --pla
 git checkout -q -- backlog && git clean -qfd backlog
 python3 backlog/tools/check.py
 python3 backlog/tools/next.py | grep -A1 '^Recurring, due:' | grep -q 'T-003 (Weekly review)'
+# An event-triggered recurring task (no due_date) is listed with its event, never hidden.
+F=$(ls backlog/tasks/t-003*.md); cp "$F" "$DST/.t003"
+python3 - "$F" <<'EOF2'
+import re, sys
+s = open(sys.argv[1]).read()
+s = re.sub(r"(?m)^due_date:.*\n", "", s).replace("\n---\n", '\nrequires: ["event: image bump"]\n---\n', 1)
+open(sys.argv[1], "w").write(s)
+EOF2
+python3 backlog/tools/next.py | grep -A1 '^Recurring, on event' | grep -q 'T-003 (Weekly review).*event: image bump'
+cp "$DST/.t003" "$F"; rm "$DST/.t003"
+if python3 backlog/tools/next.py | grep -q '^Recurring, on event'; then exit 1; fi
 # A recurring task has a status of its own, never Ready: derive.py sets it, check.py holds it.
 grep -qx 'status: Recurring' backlog/tasks/t-003*.md
 sed -i 's/^status: Recurring$/status: Ready/' backlog/tasks/t-003*.md

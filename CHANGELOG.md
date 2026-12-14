@@ -47,6 +47,9 @@ moves every project that crosses the release; "Manual:" is only for what needs j
 - README and copier.yml: `copier copy` needs `--trust` (the template has a task; copier refused
   the documented command).
 - Tests: 15 negated assertions (`! cmd` under `set -e`) could not fail the run; they can now.
+- `next.py` lists a Recurring task triggered by an event ("Recurring, on event", with the event):
+  it showed in no group, since a `requires:` need blocks it and clearing the need leaves a task
+  check.py rejects.
 - Docs: the README counted six milestones (five); the port-method skill names OpenCode's and
   Kilo's rendered files, the guard hook and `.agents/guards/git_bypass.py` in the linter exclusions.
 

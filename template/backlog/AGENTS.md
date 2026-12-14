@@ -81,7 +81,8 @@ Part of copier-agent-workflow (using backlog/ without it: its README). Tool: [Ba
   only this project's trigger: `due_date` (time) or `requires:` (`event:`), plus the skill's
   name; derive.py gives it the status Recurring and the label `recurring`. It is never
   Ready, WIP or Done: a run claims it by `assignee` only, appends a status-log note and moves
-  `due_date` on; the task stays open. Due runs: `next.py`. The skill's project data: `recurring/`.
+  `due_date` on; the task stays open. Due runs, and the event-triggered ones with their event:
+  `next.py`. The skill's project data: `recurring/`.
 - After creating a task or changing a dependency, `requires:` or milestone:
   `python3 backlog/tools/derive.py` (derived status, label order).
 - What to start: `python3 backlog/tools/next.py [--actor <actor label>] [--all]`;
