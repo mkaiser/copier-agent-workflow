@@ -594,7 +594,7 @@ cp "$C/.claude/settings.json" "$CH/settings.keep"; printf '{ // mine\n}\n' > "$C
 cp "$CH/settings.keep" "$C/.claude/settings.json"; rm "$CH/settings.keep" "$CH/.cline/data/settings/cline_mcp_settings.json.c"
 # the answers file under another name (copier copy -a) is found by its _src_path
 (cd "$C" && git mv .copier-answers.yml .copier-answers.caw.yml 2>/dev/null || mv .copier-answers.yml .copier-answers.caw.yml
- test "$(python3 -c "import sys; sys.path.insert(0, '.agents/tools'); import mcp; print('cline' in mcp.agents())")" = True
+ test "$(python3 -B -c "import sys; sys.path.insert(0, '.agents/tools'); import mcp; print('cline' in mcp.agents())")" = True
  mv .copier-answers.caw.yml .copier-answers.yml; git add -A . >/dev/null 2>&1 || true)
 # a linked worktree (the update skill's temporary one) leaves the per-user file on the main worktree
 git -C "$C" add -A && git -C "$C" -c user.email=t@example.invalid -c user.name=t commit -qm c --no-verify
@@ -611,6 +611,12 @@ echo '{"version": 1, "providers": {"litellm": {"settings": {"provider": "litellm
 echo '{"hooksEnabled": false, "other": 1}' > "$CH/.cline/data/globalState.json"
 out=$(HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$CH/shared/providers.json python3 "$C/.agents/tools/cline.py")
 [[ $out == *"seeded $CH/shared/providers.json"* && $out == *"lastUsedProvider set to litellm"* && $out == *"litellm https://l.example model m1"* ]]
+# a hand edit with a syntax error is named and left alone, not taken for a missing file and replaced
+cp -p "$CH/shared/providers.json" "$CH/shared/keep"; printf '{"providers": {"mine": {"settings": {"baseUrl": "https://host-edit",}}}}\n' > "$CH/shared/providers.json"
+bad=$(HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$CH/shared/providers.json python3 "$C/.agents/tools/cline.py")
+[[ $bad == *"WARNING: $CH/shared/providers.json is not valid JSON"* ]]
+grep -q host-edit "$CH/shared/providers.json"
+mv "$CH/shared/keep" "$CH/shared/providers.json"
 [[ $out != *SECRET-KEY* && $out == *"'Enable Hooks' was off"* ]]
 test "$(stat -c %a "$CH/shared/providers.json")" = 600
 python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); assert d == {"other": 1}, d' "$CH/.cline/data/globalState.json"

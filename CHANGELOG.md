@@ -61,6 +61,9 @@ moves every project that crosses the release; "Manual:" is only for what needs j
   backup with the already merged file); a nested copy's wiki path is absolute in the per-user
   file; a comment or trailing comma in a file mcp.py rewrites (`opencode.json`,
   `.claude/settings.json`, …) is an error naming the file, also for `--check`, not a traceback.
+- `cline.py` leaves a shared `providers.json` (or a `globalState.json`) that does not parse as it
+  is and names the error: it took a hand edit with a syntax error for a missing file and wrote the
+  container's copy over it, API key and base URL gone.
 - Docs: the README counted six milestones (five); the port-method skill names OpenCode's and
   Kilo's rendered files, the guard hook and `.agents/guards/git_bypass.py` in the linter exclusions.
 
