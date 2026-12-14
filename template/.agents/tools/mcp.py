@@ -89,11 +89,23 @@ def validate(source):
 BEGIN, END = "# BEGIN copier-agent-workflow mcp (.agents/tools/mcp.py)", "# END copier-agent-workflow mcp"
 
 
+def answers_text():
+    """the method's copier answers: the answers file whose `_src_path` names copier-agent-workflow
+    (a project may name the file otherwise: `copier copy -a`; a vendored layer has answers of its
+    own), else .copier-answers.yml, else the one other answers file with an `agents` answer (a
+    template cloned under another name); None without one"""
+    import glob
+    names = dict.fromkeys([".copier-answers.yml"] + sorted(glob.glob(".copier-answers*.yml")))
+    texts = [t for t in (read(n) for n in names) if t is not None]
+    mine = [t for t in texts if re.search(r"^_src_path:.*copier-agent-workflow", t, re.M)]
+    with_agents = [t for t in texts if re.search(r"^agents:", t, re.M)]
+    return mine[0] if mine else read(".copier-answers.yml") or (with_agents[0] if len(with_agents) == 1 else None)
+
+
 def agents():
-    """the `agents` answer from .copier-answers.yml (block or flow list); default claude-code"""
-    try:
-        text = open(".copier-answers.yml", encoding="utf-8").read()
-    except OSError:
+    """the `agents` answer of the copier answers (block or flow list); default claude-code"""
+    text = answers_text()
+    if text is None:
         return ["claude-code"]
     m = re.search(r"^agents:\s*\[(.*?)\]\s*$", text, re.M)
     if m:
@@ -232,15 +244,18 @@ def cline_servers(source):
 
 def write_user(path, key, servers):
     """merge servers into an agent's per-user file under key: those of the source's names replaced,
-    others kept, a backup before a change (a symlink is written through)"""
+    others kept (a symlink is written through). Written only when the data changes, not when the
+    agent merely saved its file in another layout; the first change keeps the file as it was in
+    <path>.bak, later ones leave that backup alone."""
     old = read(path)
     data = json.loads(old) if old and old.strip() else {}
+    before = json.dumps(data, sort_keys=True)
     data.setdefault(key, {}).update(servers)
-    new = dump(data)
-    if new == old:
+    if old is not None and json.dumps(data, sort_keys=True) == before:
         return
+    new = dump(data)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    if old is not None:
+    if old is not None and not os.path.exists(f"{path}.bak"):
         with open(f"{path}.bak", "w", encoding="utf-8") as f:
             f.write(old)
     with open(path, "w", encoding="utf-8") as f:
@@ -267,8 +282,10 @@ def absolute_args(s):
     """an argument naming a path of the project (".wiki") absolute: for a per-user file"""
     if not isinstance(s.get("args"), list):
         return s
-    return {**s, "args": [os.path.join(ROOT, a) if isinstance(a, str) and a.startswith(".")
-                          and os.path.exists(os.path.join(ROOT, a)) else a for a in s["args"]]}
+    def project_path(a):  # ".wiki", "sub/proj/.wiki" (a nested copy's): relative, and there
+        return (isinstance(a, str) and (a.startswith(".") or "/" in a) and not a.startswith(("-", "/"))
+                and os.path.exists(os.path.join(ROOT, a)))
+    return {**s, "args": [os.path.join(ROOT, a) if project_path(a) else a for a in s["args"]]}
 
 
 def opencode_server(s):
@@ -385,6 +402,16 @@ def main(argv):
         if "--check" not in argv:
             print("mcp.py: nested copy, the outer repository renders the agents' files")
         return 0
+    # files mcp.py rewrites are plain JSON: a comment or a trailing comma is named, not a traceback
+    user = [] if "--check" in argv else [f for a, f in (("cline", CLINE_USER), ("kilo", KILO_USER)) if a in agents()]
+    for path in (SOURCE, ".claude/settings.json", OPENCODE, OPENCODE_ONLY, KILO, *user):
+        text = read(path)
+        try:
+            json.loads(text) if text and text.strip() else None
+        except ValueError as e:
+            print(f"mcp.py: {path}: not JSON ({e}); mcp.py rewrites this file, so it holds no comments"
+                  " and no trailing commas", file=sys.stderr)
+            return 1
     source = with_nested(json.loads(read(SOURCE)))
     try:
         validate(source)

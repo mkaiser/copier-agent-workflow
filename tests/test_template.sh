@@ -558,7 +558,7 @@ grep -q '"saoudrizwan.claude-dev"' "$C/.devcontainer/devcontainer.json"; if grep
 if python3 "$C/.agents/tools/guard.py" --check 2>/dev/null; then exit 1; fi
 python3 "$C/.agents/tools/guard.py" --write >/dev/null && test -x "$C/.clinerules/hooks/PreToolUse"
 python3 "$C/.agents/tools/guard.py" --check
-chmod -x "$C/.clinerules/hooks/PreToolUse"; ! python3 "$C/.agents/tools/guard.py" --check 2>/dev/null
+chmod -x "$C/.clinerules/hooks/PreToolUse"; if python3 "$C/.agents/tools/guard.py" --check 2>/dev/null; then exit 1; fi
 python3 "$C/.agents/tools/guard.py" --write >/dev/null && test -x "$C/.clinerules/hooks/PreToolUse"
 mkdir -p "$C/.agents/guards"; printf 'def check(call):\n    return "no" if "secret" in call.paths() else None\n' > "$C/.agents/guards/t.py"
 echo '{"preToolUse": {"toolName": "read_file", "parameters": {"path": "secret"}}}' | "$C/.clinerules/hooks/PreToolUse" | grep -q '"cancel": true'
@@ -575,6 +575,27 @@ assert d["llmwiki"]["args"] == [sys.argv[2] + "/.wiki"] and "readOnlyTools" not 
 PY
 test -f "$CH/.cline/data/settings/cline_mcp_settings.json.bak"
 HOME=$CH python3 "$C/.agents/tools/mcp.py" --check
+# the per-user file saved by the agent in another layout is no change: not rewritten, and the
+# backup still holds the user's original; a nested copy's wiki path is absolute there
+python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); open(sys.argv[1], "w").write(json.dumps(d, indent=4))' "$CH/.cline/data/settings/cline_mcp_settings.json"
+test -z "$(HOME=$CH python3 "$C/.agents/tools/mcp.py")"
+grep -q '"command": "old"' "$CH/.cline/data/settings/cline_mcp_settings.json.bak"
+mkdir -p "$C/sub/proj/.wiki/wiki" && sed -i 's|^nested_copies: .*|nested_copies: ["sub/proj"]|' "$C/backlog/config.yml"
+HOME=$CH python3 "$C/.agents/tools/mcp.py" >/dev/null
+grep -q "\"$C/sub/proj/.wiki\"" "$CH/.cline/data/settings/cline_mcp_settings.json"
+grep -q '"command": "old"' "$CH/.cline/data/settings/cline_mcp_settings.json.bak"
+rm -r "$C/sub" && sed -i 's|^nested_copies: .*|nested_copies: []|' "$C/backlog/config.yml"
+python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); del d["mcpServers"]["llmwiki-proj"]; open(sys.argv[1], "w").write(json.dumps(d, indent=2) + "\n")' "$CH/.cline/data/settings/cline_mcp_settings.json"
+HOME=$CH python3 "$C/.agents/tools/mcp.py" >/dev/null && HOME=$CH python3 "$C/.agents/tools/mcp.py" --check
+# a comment in a file mcp.py rewrites is named, no traceback
+printf '{ // mine\n  "mcpServers": {} }\n' > "$CH/.cline/data/settings/cline_mcp_settings.json.c"
+cp "$C/.claude/settings.json" "$CH/settings.keep"; printf '{ // mine\n}\n' > "$C/.claude/settings.json"
+{ HOME=$CH python3 "$C/.agents/tools/mcp.py" --check 2>&1 || true; } | grep -q '^mcp.py: .claude/settings.json: not JSON'
+cp "$CH/settings.keep" "$C/.claude/settings.json"; rm "$CH/settings.keep" "$CH/.cline/data/settings/cline_mcp_settings.json.c"
+# the answers file under another name (copier copy -a) is found by its _src_path
+(cd "$C" && git mv .copier-answers.yml .copier-answers.caw.yml 2>/dev/null || mv .copier-answers.yml .copier-answers.caw.yml
+ test "$(python3 -c "import sys; sys.path.insert(0, '.agents/tools'); import mcp; print('cline' in mcp.agents())")" = True
+ mv .copier-answers.caw.yml .copier-answers.yml; git add -A . >/dev/null 2>&1 || true)
 # a linked worktree (the update skill's temporary one) leaves the per-user file on the main worktree
 git -C "$C" add -A && git -C "$C" -c user.email=t@example.invalid -c user.name=t commit -qm c --no-verify
 WT=$(mktemp -d); git -C "$C" worktree add -q --detach "$WT/wt" HEAD

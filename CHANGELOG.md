@@ -55,6 +55,12 @@ moves every project that crosses the release; "Manual:" is only for what needs j
 - `check.py` finds a dependency cycle, an archived id used twice and an archived task file that
   does not parse itself: `backlog doctor` did, but only where the CLI runs and never in the
   pre-commit run, so two tasks waiting on each other parked for good unnoticed.
+- `mcp.py`: the copier answers are found by their `_src_path` (under another file name it rendered
+  for claude-code only, without a word); an agent's per-user file is rewritten only when its data
+  changes, and the `.bak` of the first change is kept (a re-save in another layout replaced the
+  backup with the already merged file); a nested copy's wiki path is absolute in the per-user
+  file; a comment or trailing comma in a file mcp.py rewrites (`opencode.json`,
+  `.claude/settings.json`, …) is an error naming the file, also for `--check`, not a traceback.
 - Docs: the README counted six milestones (five); the port-method skill names OpenCode's and
   Kilo's rendered files, the guard hook and `.agents/guards/git_bypass.py` in the linter exclusions.
 
