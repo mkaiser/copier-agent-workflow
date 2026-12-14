@@ -19,7 +19,8 @@ that skill's parts 3–5 (tools, session cost, finish) still apply on their sche
    where the agent's question tool allows (the current answer preselected, new questions and
    new choices marked new; a multi-select question as a multi-select): skip those a `when:`
    turns off and computed ones (`when: false`). Answers kept in `backlog/config.yml` (labels,
-   docs_dir, skill_dirs, claude_skill_links) are asked the same way and change there.
+   docs_dir, skill_dirs, claude_skill_links) are asked the same way and change there; a renamed
+   label moves with `python3 .agents/tools/rename_label.py <old> <new>` (config.yml and every task).
 3. Temporary worktree as in copier-agent-workflow-update, part 2, step 2
    (`S=$PWD && W=$(mktemp -d) && git worktree add --detach "$W" HEAD && cd "$W"`); then
    `copier recopy --trust --force --vcs-ref <tag> --data key=value …` with every answer of

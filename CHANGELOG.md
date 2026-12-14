@@ -15,6 +15,11 @@ moves every project that crosses the release; "Manual:" is only for what needs j
   since v0.22.0, when ids past T-999 became ids).
 - `.wiki/tools/check.py` (no flags): a backticked name of a removed root file is not reported where a
   subfolder still tracks a file of that name (`.gitlab-ci.yml` of an image folder).
+- `.agents/tools/rename_label.py <old> <new>`: renames a label in `backlog/config.yml` (`labels`,
+  `topic_labels`, `actor_labels`, `cross_labels`) and in every task's and draft's `labels:`, archived
+  ones included; idempotent. A changed label answer reached neither (config.yml is `_skip_if_exists`):
+  a project renamed hundreds of task files by hand. The update and mainline skills name it.
+  `rename_status.py` reads a block list whose items start at column 0.
 
 ## v0.23.1
 

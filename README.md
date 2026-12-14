@@ -39,7 +39,8 @@ A working method for coding agents (Claude Code, Codex, Cursor, Cline, OpenCode,
   each `skillOverrides` key still names a skill; the update skill proposes what to hide.
 - **Migrations**: a rename of something a project owns (a task status in its task files and
   `backlog/config.yml`) runs on the `copier update` that crosses the release, through copier's
-  `_migrations` (`--trust`), e.g. `.agents/tools/rename_status.py <old> <new>`.
+  `_migrations` (`--trust`), e.g. `.agents/tools/rename_status.py <old> <new>`; a label renamed
+  by changing an answer moves with `.agents/tools/rename_label.py <old> <new>`.
 - **Cache keep-alive** (Claude Code): `.agents/tools/keepAlive.py`, a SessionStart hook
   `mcp.py` registers, has each session create a cron job that pings every 30 min while it idles:
   the prompt cache (1 h) stays warm, a break of 1 h to ~5 h costs a few cache reads instead of

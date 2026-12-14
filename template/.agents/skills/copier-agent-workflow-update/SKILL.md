@@ -28,7 +28,7 @@ temporary worktree.
    a valid choice. Ask the maintainer about each before step 3 (a multi-select question: the
    current answer preselected, new choices marked new); never pick for them. Not on every
    update: unchanged questions keep their answers. Answers kept in `backlog/config.yml` are
-   asked the same way and changed there.
+   asked the same way and changed there (a renamed label: `.agents/tools/rename_label.py <old> <new>`).
 2. `S=$PWD && W=$(mktemp -d) && git worktree add --detach "$W" HEAD && cd "$W"`, chained
    with `&&`: if a step fails, nothing runs in the shared tree. Before step 3, `git rev-parse
    --show-toplevel` must print `$W`.

@@ -228,6 +228,14 @@ python3 backlog/tools/check.py > "$DST/.ref" 2>&1 || true
 grep -q "doc/tmp_ref.md:2: task reference 'T001' needs the form" "$DST/.ref"
 test "$(grep -c 'doc/tmp_ref.md' "$DST/.ref")" = 1
 rm doc/tmp_ref.md "$DST/.ref"
+# rename_label.py renames a label in config.yml and in every task's labels:, idempotent, and back
+cp -r backlog "$DST/.bl"
+python3 .agents/tools/rename_label.py agent helper | grep -q '^\[rename_label\] agent -> helper: [1-9]'
+grep -q '"helper"' backlog/config.yml && ! grep -q '"agent"' backlog/config.yml
+grep -qx '  - helper' backlog/tasks/t-001*.md
+python3 .agents/tools/rename_label.py agent helper | grep -q ': 0 file(s)$'
+python3 .agents/tools/rename_label.py helper agent >/dev/null
+diff -r backlog "$DST/.bl"; rm -rf "$DST/.bl" .agents/tools/__pycache__
 # a task whose SECTION markers were edited away is named
 G=$(ls backlog/tasks/t-001*.md); cp "$G" "$DST/.t001s"; sed -i '/SECTION:DESCRIPTION:END/d' "$G"
 { python3 backlog/tools/check.py 2>&1 || true; } | has "SECTION:… --> markers are broken"
