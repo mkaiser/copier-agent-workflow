@@ -24,7 +24,7 @@
 // own entries). The agent toolchain is installed after the start by .agents/tools/setup.sh, so a
 // network problem does not break the image build.
 {
-    "name": "{{ project_name }}",
+    "name": {{ project_name | tojson }},
     "build": { "dockerfile": "Dockerfile" },
     "remoteUser": "user",
 

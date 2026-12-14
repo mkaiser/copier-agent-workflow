@@ -64,6 +64,10 @@ moves every project that crosses the release; "Manual:" is only for what needs j
 - `cline.py` leaves a shared `providers.json` (or a `globalState.json`) that does not parse as it
   is and names the error: it took a hand edit with a syntax error for a missing file and wrote the
   container's copy over it, API key and base URL gone.
+- copier.yml validates its answers: a string where a list belongs (`--data skill_dirs=a/b` wrote
+  `["a", "/", "b"]`), an empty or multi-line `project_name`, an absolute `docs_dir` are refused.
+  `backlog/config.yml` and the devcontainer base render every answer JSON-quoted, so a name with
+  a quote no longer gives invalid YAML and JSONC with copier exiting 0.
 - Docs: the README counted six milestones (five); the port-method skill names OpenCode's and
   Kilo's rendered files, the guard hook and `.agents/guards/git_bypass.py` in the linter exclusions.
 

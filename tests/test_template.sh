@@ -916,4 +916,15 @@ grep -qx -- '- kilo' .copier-answers.yml
 test -f .agents/skills/copier-agent-workflow-upload/SKILL.md && test -f .claude/skills/copier-agent-workflow-upload/SKILL.md
 test -f .agents/skills/copier-agent-workflow-mainline/SKILL.md && test -f .claude/skills/copier-agent-workflow-mainline/SKILL.md
 if grep -q 'recopy' .agents/skills/copier-agent-workflow-update/SKILL.md; then exit 1; fi
+# copier.yml validators: a string for a list answer and an empty name are refused; a name with
+# quotes renders valid YAML and JSONC (it broke backlog/config.yml and base.jsonc, copier exiting 0)
+VA=$(mktemp -d); (cd "$VA" && git init -q -b main
+ if copier copy --trust --defaults --vcs-ref HEAD --data project_name=demo --data 'skill_dirs=shared/.agents/skills' "$SRC" . >/dev/null 2>"$VA/.err"; then exit 1; fi
+ grep -q "skill_dirs: a YAML list of strings" "$VA/.err"
+ if copier copy --trust --defaults --vcs-ref HEAD --data 'project_name= ' "$SRC" . >/dev/null 2>&1; then exit 1; fi
+ copier copy --trust --defaults --vcs-ref HEAD --data 'project_name=my "proj" $x' --data devcontainer=true "$SRC" . >/dev/null 2>&1
+ test "$(python3 -c "import sys; sys.path.insert(0, 'backlog/tools'); import backlog_files as bf; print(bf.config()['project_name'])")" = 'my "proj" $x'
+ python3 .agents/tools/devcontainer.py --check
+ grep -q '"name": "my \\"proj\\" $x"' .devcontainer/devcontainer.json)
+rm -rf "$VA"
 echo "template test: OK"

@@ -1,7 +1,7 @@
-project_name: "{{ project_name }}"
+project_name: {{ project_name | tojson }}
 default_status: "Ready"
 statuses: ["Decision", "Go", "Hands", "Dependency", "Upstream-release", "Event", "On-demand", "Ready", "WIP", "Verify", "Done", "Recurring"]
-labels: [{% for l in topic_labels + actor_labels + cross_labels + ["recurring"] %}"{{ l }}"{% if not loop.last %}, {% endif %}{% endfor %}]
+labels: {{ (topic_labels + actor_labels + cross_labels + ["recurring"]) | tojson }}
 date_format: "yyyy-mm-dd"
 max_column_width: 20
 auto_open_browser: false
@@ -15,10 +15,10 @@ bypass_git_hooks: false
 check_active_branches: false
 active_branch_days: 30
 task_prefix: "T"
-topic_labels: [{% for l in topic_labels %}"{{ l }}"{% if not loop.last %}, {% endif %}{% endfor %}]
-actor_labels: [{% for l in actor_labels %}"{{ l }}"{% if not loop.last %}, {% endif %}{% endfor %}]
-docs_dir: "{{ docs_dir }}"
-claude_skill_links: "{{ claude_skill_links }}"
-skill_dirs: [{% for d in skill_dirs %}"{{ d }}"{% if not loop.last %}, {% endif %}{% endfor %}]
+topic_labels: {{ topic_labels | tojson }}
+actor_labels: {{ actor_labels | tojson }}
+docs_dir: {{ docs_dir | tojson }}
+claude_skill_links: {{ claude_skill_links | tojson }}
+skill_dirs: {{ skill_dirs | tojson }}
 nested_copies: []
 remove_when_forms: []
