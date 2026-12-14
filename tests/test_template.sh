@@ -100,6 +100,10 @@ s = re.sub(r"(?m)^due_date:.*\n", "", s).replace("\n---\n", '\nrequires: ["event
 open(sys.argv[1], "w").write(s)
 EOF2
 python3 backlog/tools/next.py | grep -A1 '^Recurring, on event' | grep -q 'T-003 (Weekly review).*event: image bump'
+# a recurring trigger is a due_date or an event:, never another kind
+sed -i 's/"event: image bump"/"go: the maintainer says so"/' "$F"
+{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "a Recurring task's trigger is a due_date or an \`event:\`"
+sed -i 's/"go: the maintainer says so"/"event: image bump"/' "$F"
 # Without the CLI's doctor (the pre-commit run): a dependency cycle, an archived id used twice
 # and an archived file that does not parse are findings of check.py itself.
 G=$(ls backlog/tasks/t-001*.md); cp "$G" "$DST/.t001"
@@ -208,6 +212,37 @@ python3 backlog/tools/check.py > "$DST/.ref" 2>&1 || true
 grep -q "doc/tmp_ref.md:1: T-001 (Wrong name): the task's brief is 'First task'" "$DST/.ref"
 test "$(grep -c 'doc/tmp_ref.md' "$DST/.ref")" = 1
 rm doc/tmp_ref.md "$DST/.ref"
+# an indented code block is code, a nested list item is not; a link to a task file is named
+printf 'Text.\n\n    T-001 in code\n\n- item\n\n    T-001 in the item\n\nSee [it](../backlog/tasks/t-001%%20-%%20First-task.md).\n' > doc/tmp_ref.md
+python3 backlog/tools/check.py > "$DST/.ref" 2>&1 || true
+grep -q "doc/tmp_ref.md:7: task reference 'T-001' needs the form" "$DST/.ref"
+grep -q "doc/tmp_ref.md:9: link to a task file" "$DST/.ref"
+test "$(grep -c 'doc/tmp_ref.md' "$DST/.ref")" = 2
+rm doc/tmp_ref.md "$DST/.ref"
+# a task whose SECTION markers were edited away is named
+G=$(ls backlog/tasks/t-001*.md); cp "$G" "$DST/.t001s"; sed -i '/SECTION:DESCRIPTION:END/d' "$G"
+{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "SECTION:… --> markers are broken"
+cp "$DST/.t001s" "$G"
+# a title with | or ] keeps its SUMMARY.md row and link; an e.g. does not end the description's sentence
+sed -i 's/^title: First task$/title: First | task]/' "$G"
+sed -i 's/SECTION:DESCRIPTION:BEGIN -->/SECTION:DESCRIPTION:BEGIN -->\nDo it, e.g. `this` way. Then more./' "$G"
+python3 backlog/tools/summary.py
+grep -q '\[T-001 (First \\| task\\])\](tasks/' backlog/SUMMARY.md
+grep -qF 'Do it, e.g. `this` way. |' backlog/SUMMARY.md
+cp "$DST/.t001s" "$G"; rm "$DST/.t001s"; python3 backlog/tools/summary.py
+# statuses and labels written as YAML block lists read like flow lists
+cp backlog/config.yml "$DST/.cfg"
+python3 - <<'EOF2'
+import re
+p = "backlog/config.yml"
+s = open(p).read()
+for key in ("statuses", "labels"):
+    s = re.sub(rf"(?m)^{key}: \[(.*)\]$", lambda m: f"{key}:\n" + "".join(f"  - {x.strip()}\n" for x in m.group(1).split(",")).rstrip("\n"), s)
+open(p, "w").write(s)
+EOF2
+grep -q '^statuses:$' backlog/config.yml
+python3 backlog/tools/check.py; python3 backlog/tools/summary.py
+cp "$DST/.cfg" backlog/config.yml; rm "$DST/.cfg"
 G=$(ls backlog/tasks/t-001*.md); cp "$G" "$DST/.t001"
 python3 - "$G" <<'EOF2'
 import sys
@@ -518,6 +553,10 @@ if grep '"initializeCommand"' .devcontainer/devcontainer.json | sed 's/^ *"initi
 FH=$(mktemp -d)/"fake home"; HOME=$FH sh .agents/tools/init-host.sh >/dev/null
 test -d "$FH/.claude" && test -d "$FH/.codex" && test -d "$FH/.cursor"
 test -z "$(HOME=$FH sh .agents/tools/init-host.sh)"
+# a mount source that exists as a file stays a file, and the sources after it are still created
+rm -rf "$FH/.codex" "$FH/.cursor"; touch "$FH/.codex"
+HOME=$FH sh .agents/tools/init-host.sh | grep -q 'created .*/\.cursor$'
+test -f "$FH/.codex"; rm "$FH/.codex"; HOME=$FH sh .agents/tools/init-host.sh >/dev/null
 # v0.5.4: a ${localEnv:...} source in another form is named, not silently skipped
 cp .devcontainer/devcontainer.json "$FH/dc.json"
 sed -i 's#"mounts": \[#&\n        "source=${localEnv:USERPROFILE}\\\\.other,target=/x,type=bind",#' .devcontainer/devcontainer.json
@@ -823,6 +862,17 @@ d["attribution"] = {"commit": "x"}; open(p, "w").write(json.dumps(d))
 EOF
 python3 .agents/tools/mcp.py >/dev/null && python3 .agents/tools/mcp.py --check
 python3 -c 'import json; a = json.load(open(".claude/settings.json"))["attribution"]; assert a == {"commit": "x"}, a'
+# mcp.py adds an ask rule for setup.sh (auto mode's classifier denies it) and keeps the project's own ask
+# rules; settings.json re-saved in another layout without a final newline passes --check
+python3 - <<'EOF'
+import json; p = ".claude/settings.json"; d = json.load(open(p))
+assert "Bash(bash .agents/tools/setup.sh:*)" in d["permissions"]["ask"], d["permissions"]
+d["permissions"]["ask"] = ["Bash(make deploy:*)"]; open(p, "w").write(json.dumps(d, indent=4))
+EOF
+python3 .agents/tools/mcp.py >/dev/null && python3 .agents/tools/mcp.py --check
+python3 -c 'import json; a = json.load(open(".claude/settings.json"))["permissions"]["ask"]; assert a[0] == "Bash(make deploy:*)" and len(a) == 3, a'
+python3 -c 'import json; p = ".claude/settings.json"; d = json.load(open(p)); open(p, "w").write(json.dumps(d, indent=2))'
+python3 .agents/tools/mcp.py --check
 # v0.16.6: sessionCost.py reads a transcript's first-call usage and its recorded request
 SC=$(mktemp -d); mkdir -p "$SC/.claude/projects/-p-x"
 python3 - "$SC/.claude/projects/-p-x/s1.jsonl" <<'EOF'

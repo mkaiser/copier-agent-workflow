@@ -121,9 +121,12 @@ def install():
     # the file's own indent, tabs included
     indent = next((l[:len(l) - len(l.lstrip(" \t"))] for l in text.splitlines()[1:] if l.strip()), "") or 2
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    if text:                                       # the user's own file: keep the copy we change
+        with open(path + ".bak", "w", encoding="utf-8") as f:
+            f.write(text)
     with open(path, "w", encoding="utf-8") as f:
         f.write(json.dumps(data, indent=indent, ensure_ascii=False) + "\n")
-    print(f"[keep-alive] auto mode rule written to {path}")
+    print(f"[keep-alive] auto mode rule written to {path}" + (f" (before: {path}.bak)" if text else ""))
 
 
 if __name__ == "__main__":

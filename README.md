@@ -96,7 +96,8 @@ devcontainer's `project.jsonc` and `Dockerfile` and `.vscode/extensions.json`, w
 skeleton is written to `.agents/AGENTS.skeleton.md` either way.
 
 On Windows (`core.fileMode=false`) `git add` drops the executable bits of the copied scripts:
-run `bash .agents/tools/setup.sh` before the first commit (it stages them), or `git
+run `bash .agents/tools/setup.sh` after `git add`, before the first commit (it stages the bits of
+files already in the index), or `git
 update-index --chmod=+x` on each file `python3 backlog/tools/check.py` names. In Git Bash,
 put Windows folders on `PATH` as `/c/...`, never `C:/...`: the colon splits `PATH` and
 breaks every command lookup without an error.

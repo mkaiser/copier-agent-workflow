@@ -165,12 +165,18 @@ def as_list(v):
 def config(staged=False):
     path = f"{BACKLOG}/config.yml"
     text = _git("show", f":./{path}") if staged else open(path, encoding="utf-8").read()
-    cfg = {}
+    cfg, key = {}, None
     for line in text.splitlines():
         kv = re.match(r"^([a-z_]+):\s*(.*)$", line)
+        item = re.match(r"^\s+-\s+(.*)$", line)
         if kv:
             v = kv.group(2)
+            key = kv.group(1) if v == "" else None       # a key with nothing after it may open a block list
             cfg[kv.group(1)] = _flow_list(v) if v.startswith("[") else _scalar(v)
+        elif item and key:                                # block list: '  - item' lines under 'key:'
+            cfg[key] = (cfg[key] if isinstance(cfg[key], list) else []) + [_scalar(item.group(1))]
+        elif line.strip() and not line.lstrip().startswith("#"):
+            key = None
     return cfg
 
 

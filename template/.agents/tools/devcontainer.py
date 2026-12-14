@@ -159,6 +159,9 @@ def main(argv):
         return 2
     base = os.path.join(ROOT, BASE)
     if project is not None:
+        if not os.path.isdir(project):
+            print(f"devcontainer.py: --project {project}: no such folder", file=sys.stderr)
+            return 1
         os.chdir(project)
         if not os.path.isdir(DIR):
             print(f"devcontainer.py: {project} has no {DIR}/", file=sys.stderr)

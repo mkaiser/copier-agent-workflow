@@ -57,9 +57,9 @@ Fails on:
     `.agents/tools/devcontainer.py --check`: devcontainer.json out of date with its layers;
     `.agents/tools/guard.py --check` / `--selftest`: the agent guard not registered, a guard module
     failing its CASES.
-  - a file the template ships executable (`.githooks/*`, `.agents/tools/*.sh`, `mcp.py`,
-    `devcontainer.py`, `guard.py`)
-    recorded in git without the executable bit (core.fileMode=false drops it on `git add`; git
+  - a file the template ships executable (`EXECUTABLE` in backlog_files.py: the git hooks, setup.sh,
+    prepush.sh, init-host.sh, mcp.py, devcontainer.py, guard.py, Cline's hook; precommit.sh is run
+    by `bash` and ships 100644) recorded in git without the executable bit (core.fileMode=false drops it on `git add`; git
     then skips the hook silently): `bash .agents/tools/setup.sh` stages the bit;
   - a `nested_copies` entry (config.yml) that holds no copy of the method; (worktree mode) a
     finding of a nested copy's own check.py.
@@ -83,6 +83,37 @@ import summary  # noqa: E402
 BARE_REF = re.compile(r"(?<![\w/-])(T-\d{3,})(?!\d)(?! \()|(?<![\w/-])(T\d{3,})(?![\d\w])")
 FENCE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1", re.S | re.M)
 CODE = re.compile(r"``.+?``|`[^`\n]*`")
+SECTION_BEGIN = re.compile(r"<!-- SECTION:(\w+):BEGIN -->")
+SECTION_END = re.compile(r"<!-- SECTION:(\w+):END -->")
+# a markdown link to a task file: the file name follows the title, the link breaks on a retitle
+TASK_LINK = re.compile(r"\]\(((?:[^)\n]*/)?tasks/t-\d+[^)\n]*)\)")
+LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
+
+
+def blank_indented_code(body):
+    """body with its indented code blocks (4 spaces or a tab, after a blank line, outside a list)
+    blanked; a nested list item or a list item's continuation is indented the same way and stays"""
+    out, in_list, in_code, prev_blank = [], False, False, True
+    for line in body.split("\n"):
+        indented = line.startswith(("    ", "\t"))
+        if not line.strip():
+            prev_blank = True
+            out.append(line)
+            continue
+        if in_code and indented:
+            out.append("")
+            continue
+        in_code = indented and prev_blank and not in_list
+        if in_code:
+            out.append("")
+        else:
+            if LIST_ITEM.match(line):
+                in_list = True
+            elif not indented:
+                in_list = False
+            out.append(line)
+        prev_blank = False
+    return "\n".join(out)
 # A reference with a brief: the brief is the task's title (a retitled task leaves the old one behind)
 BRIEFED_REF = re.compile(r"(?<![\w/-])(T-\d{3,}) \(([^()\n]*)\)")
 
@@ -130,11 +161,15 @@ def check_tasks(staged, errs):
     tasks = {}
     for path, text in bf.read_files("tasks", staged).items():
         try:
-            fm, _ = bf.parse(text)
+            fm, body = bf.parse(text)
         except ValueError as e:
             errs.append(f"{path}: {e}")
             continue
         tid = fm.get("id", "")
+        begins, ends = SECTION_BEGIN.findall(body), SECTION_END.findall(body)
+        if "DESCRIPTION" not in begins or sorted(begins) != sorted(ends):
+            errs.append(f"{path}: the <!-- SECTION:… --> markers are broken (a BEGIN without its END, or no"
+                        " DESCRIPTION section): restore them, the backlog CLI reads its sections by them")
         num = bf.task_num(tid)
         fnum = re.match(r"t-(\d+) - ", os.path.basename(path))
         if re.fullmatch(r"T-\d+\.\d+", str(tid)):
@@ -201,6 +236,9 @@ def check_tasks(staged, errs):
                         " (next.py compares it with today)")
         if recurring and not (fm.get("due_date") or fm.get("requires")):
             errs.append(f"{path}: a Recurring task needs a due_date or a requires: trigger")
+        for r in bf.as_list(fm.get("requires")) if recurring else ():
+            if bf.need_kind(r) not in (None, bf.NEED_KINDS["event"]):
+                errs.append(f"{path}: requires: {r!r}: a Recurring task's trigger is a due_date or an `event:`")
         if fm.get("status") == bf.VERIFY and not (
                 any(bf.need_kind(r) in [bf.NEED_KINDS[k] for k in bf.VERIFY_KINDS]
                     for r in bf.as_list(fm.get("requires")))
@@ -240,8 +278,11 @@ def check_refs(staged, errs, known):
             continue
         body = re.sub(r"\A---\n.*?\n---\n", lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
         body = FENCE.sub(lambda m: "\n" * m.group(0).count("\n"), body)
-        body = CODE.sub("", body)
+        body = CODE.sub("", blank_indented_code(body))
         for n, line in enumerate(body.split("\n"), 1):
+            for m in TASK_LINK.finditer(line):
+                errs.append(f"{path}:{n}: link to a task file ({m.group(1)}): its name follows the title;"
+                            " write `T-### (brief)` instead")
             for m in BARE_REF.finditer(line):
                 if m.group(1) and m.group(1) not in known:
                     continue

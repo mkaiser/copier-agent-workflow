@@ -39,10 +39,15 @@ def rebase(text):
     return re.sub(r"\[([^\]]*)\]\(([^)\s]+)\)", fix, text)
 
 
+ABBREVIATIONS = ("e.g.", "i.e.", "etc.", "vs.", "cf.")   # a full stop that ends no sentence
+
+
 def first_sentence(text):
     text = re.sub(r"\s+", " ", text).strip()
-    m = re.search(r"(?<=[.?!])\s+(?=[A-Z`(\[*])", text)
-    return text[:m.start()] if m else text
+    for m in re.finditer(r"(?<=[.?!])\s+(?=[A-Z`(\[*])", text):
+        if not text[:m.start()].lower().endswith(ABBREVIATIONS):
+            return text[:m.start()]
+    return text
 
 
 def ordinal(task):
@@ -59,7 +64,9 @@ def ref(task):
 def link(path, task):
     # '/' also on Windows (relpath gives '\\' there): the link must work on GitLab / GitHub and Linux
     rel = os.path.relpath(path, bf.BACKLOG).replace(os.sep, "/").replace(" ", "%20")
-    return f"[{ref(task)}]({rel})"
+    # link text: '[', ']' and '\\' would end or bend the link, '|' the table cell
+    text = re.sub(r"([\[\]|\\])", r"\\\1", ref(task))
+    return f"[{text}]({rel})"
 
 
 def render(staged=False):

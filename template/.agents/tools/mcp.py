@@ -20,7 +20,9 @@ Per agent of the copier answer `agents` (.copier-answers.yml):
                `readOnlyTools` (added only), plus an empty `attribution` when the key is
                missing (AGENTS.workflow.md: no Co-Authored-By; Claude Code otherwise asks
                for one in every session), and the SessionStart hook keepAlive.py when no
-               hook runs it; nothing else in .claude/settings.json changes
+               hook runs it, and a permissions.ask rule for setup.sh (auto mode's classifier
+               denies it; the rule makes Claude Code ask); nothing else in
+               .claude/settings.json changes
   codex        .codex/config.toml, the block between the copier-agent-workflow markers, first
                in the file as dotted keys (Codex loads a project config only for trusted
                projects)
@@ -208,9 +210,26 @@ def with_block(old, block):
     return block + ("\n" + rest if rest.strip() else "")
 
 
+def same(old, new, path):
+    """old file text holds what mcp.py renders: equal bytes, or for a JSON file the same data (an editor
+    or an agent that re-saves the file changes its layout, a final newline, not its content)"""
+    if old == new:
+        return True
+    if old is None or not path.endswith(".json"):
+        return False
+    try:
+        return json.loads(old) == json.loads(new)
+    except ValueError:
+        return False
+
+
+SETUP_ASK = ("Bash(bash .agents/tools/setup.sh:*)", "Bash(bash ./.agents/tools/setup.sh:*)")
+
+
 def claude_settings(old_text, source):
-    """.claude/settings.json with the source's read-only tools added to permissions.allow,
-    `attribution` empty unless the project set its own, and the keep-alive SessionStart hook
+    """.claude/settings.json with the source's read-only tools added to permissions.allow, an ask
+    rule for setup.sh in permissions.ask, `attribution` empty unless the project set its own, and the
+    keep-alive SessionStart hook
     (startup and resume) unless a hook runs keepAlive.py already. Only adds: entries already there
     (the project's own, or of a tool no longer read-only) stay; remove those by hand. Keeps
     the file's indent."""
@@ -221,6 +240,10 @@ def claude_settings(old_text, source):
             allow += [e for e in (f"mcp__{name}__{t}" for t in s.get("readOnlyTools", [])) if e not in allow]
     if allow or "allow" in data.get("permissions", {}):
         data.setdefault("permissions", {})["allow"] = allow
+    # auto mode's classifier denies setup.sh (it writes the user's settings); an ask rule is resolved
+    # first, so Claude Code asks the person instead (read at session start)
+    ask = data.setdefault("permissions", {}).setdefault("ask", [])
+    ask += [r for r in SETUP_ASK if r not in ask]
     data.setdefault("attribution", {"commit": "", "pr": ""})
     start = data.setdefault("hooks", {}).setdefault("SessionStart", [])
     if not any(KEEPALIVE in h.get("command", "") for e in start for h in e.get("hooks", [])):
@@ -421,7 +444,7 @@ def main(argv):
         return 1
     stale = []
     for path, text in rendered.items():
-        if read(path) == text:
+        if same(read(path), text, path):
             continue
         if "--check" in argv:
             stale.append(path)

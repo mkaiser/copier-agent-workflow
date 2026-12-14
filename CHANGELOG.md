@@ -8,6 +8,34 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## Unreleased
+
+- `.claude/settings.json` (mcp.py): a `permissions.ask` rule for `bash .agents/tools/setup.sh`. Auto mode's
+  classifier denies the script (it writes the keep-alive rule into the user's settings); an ask rule is resolved
+  before it, so Claude Code asks the person instead (measured: from the session's start, not when added during
+  one). Skill copier-agent-workflow-update says so.
+- `mcp.py --check` compares a JSON file by content: a `.claude/settings.json` re-saved in another layout or
+  without its final newline failed the pre-commit hook.
+- `init-host.sh` / `init-host.ps1`: a mount source that exists as a file (a file mount) stopped the script, and
+  with it the container start; any existing source is left alone now.
+- `setup.sh`: a tool installed newer than the release looked up is kept (was reinstalled, a downgrade, on every
+  run); llmwiki takes release tags only (`sort -V` ranks `v1.2.0-rc.1` above `v1.2.0`); gh on Debian armhf / i386
+  downloads `armv6` / `386` (gh's asset names); `sudo -n npm install -g`: where sudo wants a password, setup.sh
+  fails with the reason instead of waiting on a prompt (not reproduced; the containers tested have passwordless
+  sudo).
+- `backlog/tools/check.py`, new findings: a markdown link to a task file (its name follows the title); a task
+  whose `<!-- SECTION:… -->` markers were edited away; a Recurring task's `requires:` of another kind than
+  `event:`. Task references in indented code blocks are skipped (a nested list item is not code).
+- `summary.py`: a title with `|` or `]` broke its SUMMARY.md row and link; a description's first sentence ended
+  at `e.g.` (also `i.e.`, `etc.`, `vs.`, `cf.`).
+- `backlog_files.config()`: `statuses` / `labels` written as YAML block lists crashed summary.py and check.py.
+- `devcontainer.py --project <missing folder>`: an error line instead of a traceback.
+- `keepAlive.py --install` keeps the user's settings.json as `settings.json.bak` before changing it.
+- Docs: README (setup.sh stages the executable bits of files already in the index: after `git add`),
+  backlog/AGENTS.md (every task has a milestone), check.py's docstring (which files ship executable).
+
+Manual: a link to a task file in a doc or task now fails check.py; write `T-### (brief)` instead.
+
 ## v0.22.1
 
 - `.wiki/tools/check.py`: a backticked word without a slash is a path only as a file in the root

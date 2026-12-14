@@ -45,7 +45,7 @@ Part of copier-agent-workflow (using backlog/ without it: its README). Tool: [Ba
     A task with several takes the first in this order (what may cancel it, then what must
     come first; hands last). Recurring (derived too): the tasks of milestone Recurring, in a
     column of their own.
-  - `milestone`: the section; Next is in priority order (`ordinal`).
+  - `milestone`: the section, on every task (check.py); Next is in priority order (`ordinal`).
   - `labels`: exactly one topic label (`topic_labels` in `config.yml`) first, then exactly
     one actor label (`actor_labels`), then any cross-cutting label (the rest of `labels`).
   - Actor = who can do the work once unblocked, in `actor_labels` order: an agent alone

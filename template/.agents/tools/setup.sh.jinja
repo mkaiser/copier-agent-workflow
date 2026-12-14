@@ -31,7 +31,8 @@ failed() {   # failed <name> <command> <why>: warns; a tool not installed at all
 
 npm_global() {   # npm -g, with sudo where the global prefix belongs to root (devcontainers)
     local prefix; prefix=$(npm prefix -g 2>/dev/null)
-    if [[ -w "$prefix/lib" || -w "$prefix" ]]; then npm install -g "$@"; else sudo npm install -g "$@"; fi
+    # sudo -n: where sudo wants a password, fail with the reason instead of waiting on a prompt no one sees
+    if [[ -w "$prefix/lib" || -w "$prefix" ]]; then npm install -g "$@"; else sudo -n npm install -g "$@"; fi
 }
 
 latest_github() {   # latest_github <owner/repo>: version of its latest release (no leading v)
@@ -45,7 +46,14 @@ current() {   # current <name> <installed> <newest>: true when nothing is to ins
         else echo "[$1] WARNING: newest release unknown and none installed (network?) - $RERUN" >&2; MISSING+=("$1"); fi
         return 0
     fi
-    [[ "$2" == "$3" ]] && echo "[$1] $2 (newest)"
+    [[ "$2" == "$3" ]] && { echo "[$1] $2 (newest)"; return 0; }
+    # installed newer than the release looked up (a pre-release, a mirror that lags): keep it, never downgrade
+    # or reinstall on every run; the same release with a suffix on one side (an rc) is not newer
+    local have=${2%%-*} new=${3%%-*}
+    if [[ -n "$2" && "$have" != "$new" && "$(printf '%s\n%s\n' "${have#v}" "${new#v}" | sort -V | tail -1)" == "${have#v}" ]]; then
+        echo "[$1] $2 (newer than the release $3)"; return 0
+    fi
+    return 1
 }
 
 ensure_uv() {
@@ -63,6 +71,7 @@ ensure_gh() {    # GitHub CLI: release tarball, bin/gh into ~/.local/bin
     new=$(latest_github cli/cli)
     current gh "$have" "$new" && return
     arch=$(dpkg --print-architecture 2>/dev/null || { case "$(uname -m)" in aarch64|arm64) echo arm64;; armv*) echo armv6;; *) echo amd64;; esac; })
+    case "$arch" in armhf) arch=armv6;; i386) arch=386;; esac   # gh's asset names, not Debian's
     tmp=$(mktemp -d)
     if curl -fsSL "https://github.com/cli/cli/releases/download/v$new/gh_${new}_linux_${arch}.tar.gz" | tar -xz -C "$tmp" \
         && mkdir -p "$HOME/.local/bin" \
@@ -111,7 +120,8 @@ ensure_llmwiki() {
     local url=https://github.com/microsoft/llmwiki have="" tag new="$LLMWIKI_DIR.new"
     [[ -x "$HOME/.local/bin/llmwiki-mcp" && -f "$LLMWIKI_DIR/packages/core/dist/mcp/bin.js" ]] \
         && have=$(git -C "$LLMWIKI_DIR" describe --tags 2>/dev/null)
-    tag=$(git ls-remote --tags --refs "$url" 'v*' 2>/dev/null | sed 's#.*refs/tags/##' | sort -V | tail -1)
+    # release tags only: sort -V ranks v1.2.0-rc.1 above v1.2.0
+    tag=$(git ls-remote --tags --refs "$url" 'v*' 2>/dev/null | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+(\.[0-9]+)*$' | sort -V | tail -1)
     current llmwiki "$have" "$tag" && return
     command -v npm >/dev/null 2>&1 || { failed llmwiki llmwiki-mcp "Node.js/npm not found"; return; }
     rm -rf "$new"
