@@ -58,7 +58,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 MARK = ".agents/tools/guard.py"
 COMMAND = ('g="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}/' + MARK + '"; '
            '[ -f "$g" ] || { echo "agent guard missing: $g" >&2; exit 2; }; python3 "$g"; rc=$?; '
-           '[ $rc -ne 127 ] || { echo "agent guard: no python3 here" >&2; exit 2; }; exit $rc')
+           '[ $rc -ne 127 ] || { echo "agent guard: no python3 here" >&2; exit 2; }; '
+           # any other exit (a crash, Windows' python3 alias: 49) blocks too: Claude Code runs the tool on 1
+           '[ $rc -eq 0 ] || [ $rc -eq 2 ] || echo "agent guard failed (exit $rc)" >&2; [ $rc -eq 0 ] || exit 2')
 
 # Tool classes across agents (runtime names; Copilot reports Claude names with PascalCase PreToolUse)
 SHELL_TOOLS = {"Bash", "bash", "powershell", "Shell", "shell", "run_commands", "execute_command", "run_in_terminal",
@@ -265,14 +267,19 @@ class _Broken:
 
 
 def run_hook():
-    try:
-        data = json.load(sys.stdin)
-    except Exception:
+    raw = sys.stdin.buffer.read()  # bytes: a Windows python decodes stdin as cp1252 and fails on UTF-8
+    if not raw.strip():
         return 0  # not a hook call: nothing to guard
-    if not isinstance(data, dict):
-        return 0
-    call = parse(data)
-    out, err, rc = answer(call.agent, verdict(call, modules()))
+    try:
+        data = json.loads(raw.decode("utf-8", "replace"))
+        if not isinstance(data, dict):
+            raise ValueError("no JSON object")
+        call = parse(data)
+        out, err, rc = answer(call.agent, verdict(call, modules()))
+    except Exception as e:  # a call the guard cannot read lets nothing through
+        why = f"agent guard could not read the call ({type(e).__name__}: {e}) - report it"
+        cline = b'"preToolUse"' in raw or b'"tool_call"' in raw
+        out, err, rc = answer("cline" if cline else "claude", why)
     if out:
         print(out)
     if err:

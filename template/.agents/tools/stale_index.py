@@ -42,20 +42,13 @@ def git(*args, stdin=None):
     return r.stdout
 
 
-def blobs(refs):
-    """{rev:path ref: object id, or None when absent}, in one git cat-file."""
-    if not refs:
-        return {}
-    out = git("cat-file", "--batch-check=%(objectname)", stdin="".join(r + "\n" for r in refs))
-    res = {}
-    for ref, line in zip(refs, out.splitlines()):
-        res[ref] = None if line.endswith(" missing") else line.strip()
-    return res
-
-
-def worktree_blob(path):
-    """The object id the worktree's copy would get (git's filters applied), None when absent."""
+def worktree_blob(path, gitlink=False):
+    """The object id the worktree's copy would get (git's filters applied), None when absent;
+    of a submodule (gitlink) the commit it has checked out."""
     full = os.path.join(ROOT, path)
+    if gitlink:
+        r = subprocess.run(["git", "-C", full, "rev-parse", "-q", "--verify", "HEAD"], capture_output=True, text=True)
+        return r.stdout.strip() if r.returncode == 0 and os.path.exists(os.path.join(full, ".git")) else None
     if not os.path.lexists(full) or os.path.isdir(full):
         return None
     if os.path.islink(full):
@@ -74,30 +67,34 @@ def main():
               if p and not p.endswith("backlog/SUMMARY.md")]
     if not staged:
         return 0
-    index = {}
-    for line in git("ls-files", "-s", "-z", "--", *staged).split("\0"):
+    # the whole index, filtered here: thousands of staged paths do not fit on one command line
+    wanted, index, gitlinks = set(staged), {}, set()
+    for line in git("ls-files", "-s", "-z").split("\0"):
         if line:
             meta, path = line.split("\t", 1)
-            index[path] = meta.split()[1]
-    wanted = set(staged)
-    # Newest first: the commits that changed each staged path.
+            if path in wanted:
+                index[path] = meta.split()[1]
+                if meta.startswith("160000"):
+                    gitlinks.add(path)
+    # Newest first: the commits that changed each staged path, with its id before and after
+    # (from the commit's own diff, so a submodule pointer counts: its object is not in this store).
     touched, cur = {}, None
-    for line in git("log", f"--since={SINCE}", f"-n{MAX_COMMITS}", "--no-renames", "--name-only",
+    for line in git("log", f"--since={SINCE}", f"-n{MAX_COMMITS}", "--no-renames", "--raw", "--no-abbrev",
                     "--format=@@%H %s", "HEAD").splitlines():
         if line.startswith("@@"):
             cur = line[2:]
-        elif line in wanted and cur:
-            touched.setdefault(line, []).append(cur)
-    refs = [f"{c.split(' ', 1)[0]}{side}:{p}" for p, cs in touched.items() for c in cs for side in ("^", "")]
-    seen = blobs(refs)
+        elif line.startswith(":") and "\t" in line and cur:
+            meta, path = line.split("\t", 1)
+            if path in wanted:
+                before, after = (None if set(x) == {"0"} else x for x in meta.split()[2:4])
+                touched.setdefault(path, []).append((cur, before, after))
     ok = [s.strip().lower() for s in os.environ.get("STALE_INDEX_OK", "").split(",") if len(s.strip()) >= 7]
     findings = []
     for p in staged:
         mine = index.get(p)  # None: the commit deletes it
-        for c in touched.get(p, []):
+        for c, before, after in touched.get(p, []):
             sha, subject = c.split(" ", 1) if " " in c else (c, "")
-            before, after = seen.get(f"{sha}^:{p}"), seen.get(f"{sha}:{p}")
-            if before != after and mine == before and mine != worktree_blob(p):
+            if before != after and mine == before and mine != worktree_blob(p, p in gitlinks):
                 if not any(sha.startswith(o) for o in ok):
                     findings.append((p, sha, subject))
                 break

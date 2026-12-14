@@ -30,6 +30,12 @@ CMD=$(python3 -c "import json; print(json.load(open('.claude/settings.json'))['h
 hook() { local rc=0; printf '%s' "$1" | env -u CLAUDE_PROJECT_DIR bash -c "$CMD" >"$DST/.hook.out" 2>"$DST/.hook.err" || rc=$?; echo "$rc"; }
 test "$(hook '{"tool_name":"Bash","tool_input":{"command":"git commit --no-verify -m x"}}')" = 2
 grep -q 'git_bypass.py' "$DST/.hook.err"
+# a call the guard cannot read, or a guard that dies (Windows' python3 alias exits 49), blocks
+test "$(hook '{"tool_name":["Bash"],"tool_input":{}}')" = 2
+test "$(hook '{"tool_name":"Bash"')" = 2
+mkdir "$DST/.fakepy" && printf '#!/bin/sh\nexit 49\n' > "$DST/.fakepy/python3" && chmod +x "$DST/.fakepy/python3"
+test "$(PATH="$DST/.fakepy:$PATH" hook '{"tool_name":"Bash","tool_input":{"command":"ls"}}')" = 2
+rm -r "$DST/.fakepy"
 test "$(hook '{"tool_name":"Bash","tool_input":{"command":"git commit -m \"no --no-verify here\""}}')" = 0
 test "$(hook '{"preToolUse":{"toolName":"execute_command","parameters":{"command":"git commit -n"}}}')" = 0
 grep -q '"cancel": true' "$DST/.hook.out"
@@ -147,6 +153,12 @@ git checkout -q -- .agents/skills/own-skill/SKILL.md
 printf '# REMOVE-WHEN(T-001): a\n# REMOVE-WHEN(it ships, owner/repo#7): b\n' > tmp_marker.py
 git add tmp_marker.py   # tracked files only: git grep
 python3 backlog/tools/check.py
+# a cp1252 byte or a form feed in a marker's line is no crash, and a four-digit id is an id
+printf '# REMOVE-WHEN(T-001): caf\xe9\n# REMOVE-WHEN(T-001): a\fb\n' > tmp_bytes.sh && git add tmp_bytes.sh
+python3 backlog/tools/check.py
+printf '# REMOVE-WHEN(T-1999): d\n' >> tmp_bytes.sh
+{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "REMOVE-WHEN(T-1999): T-1999 is not an open task"
+git rm -qf tmp_bytes.sh
 printf '# REMOVE-WHEN(soon): c\n' >> tmp_marker.py
 { python3 backlog/tools/check.py 2>&1 || true; } | grep -q "tmp_marker.py:3: unknown REMOVE-WHEN form"
 sed -i 's/^remove_when_forms: \[\]$/remove_when_forms: ["soon"]/' backlog/config.yml
@@ -246,6 +258,15 @@ export GIT_INDEX_FILE="$N/.stale-index"; git read-tree HEAD; git add mine.txt; g
 git reset -q; test "$(git show HEAD:shared.txt)" = two && git show HEAD:mine.txt | grep -qx mine
 # An undo made in the worktree too is deliberate: it commits.
 printf 'one\n' > shared.txt && git add shared.txt && git commit -qm "deliberate undo"
+# A submodule pointer another session moved is covered too (its commit is not in this store).
+SM=$(mktemp -d); git init -q -b main "$SM"; git -C "$SM" -c user.email=t@example.invalid -c user.name=t commit -q --allow-empty -m p1
+git -c protocol.file.allow=always submodule --quiet add "$SM" sublayer && git commit -qm "sublayer at p1"
+export GIT_INDEX_FILE="$N/.stale-index"; git read-tree HEAD; printf 'mine2\n' > mine2.txt; git add mine2.txt; unset GIT_INDEX_FILE
+git -C sublayer -c user.email=t@example.invalid -c user.name=t commit -q --allow-empty -m p2
+git add sublayer && git commit -qm "the other session bumps sublayer"
+rc=0; GIT_INDEX_FILE="$N/.stale-index" git commit -qm "stale pointer" 2>"$N/.stale.err" || rc=$?
+test "$rc" != 0 && grep -q 'sublayer: back to its copy before' "$N/.stale.err"
+git rm -q -f sublayer && rm -f mine2.txt && git commit -qm "sublayer gone"; rm -rf "$SM" .git/modules/sublayer
 rm -f "$N/.stale-index" "$N/.stale.err"
 # v0.16.0: the pre-push hook checks the pushed tip in a temporary worktree: a commit made around
 # the pre-commit hook that breaks a check is refused, a checked one goes out.
