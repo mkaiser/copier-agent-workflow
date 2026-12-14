@@ -11,8 +11,8 @@ cache's lifetime). The reply carries date and time, so a glance tells when the s
 The job fires only while the session waits for the person, so it is also the moment to save
 what lives only in the conversation: a ping after work follows the skill
 copier-agent-workflow-save-session (status logs of the touched tasks, findings into the wiki;
-no gate, no commit) and says so in its one line; a ping with nothing new since the last save
-stays the two cache reads. A save costs a cache read per tool call. In a permission mode that
+no gate, no commit) and names in its one line what it saved; a ping with nothing new since the
+last save says so and stays the two cache reads. A save costs a cache read per tool call. In a permission mode that
 asks, a save's first write waits on its prompt and the pings stop until it is answered.
 
   keepAlive.py            SessionStart hook (mcp.py registers it): the instruction for the agent
@@ -35,13 +35,14 @@ import sys
 RULE_NAME = "Prompt-Cache Keep-Alive:"
 SKILL = "copier-agent-workflow-save-session"
 PING = "<its output>: ah ah ah ah, stayin’ alive"
-SAVED = PING + "; tasks and wiki saved"
+SAVED = PING + "; saved <the tasks noted, as T-### (brief)>; wiki: <the pages written>"
+NOTHING = PING + "; nothing to save"
 RULE = (RULE_NAME + " the project's SessionStart hook (.agents/tools/keepAlive.py) asks the agent to "
         "call `CronCreate` once per session for a recurring job whose prompt starts with 'keep-alive:'. "
         f"The job runs `date '+%Y-%m-%d %H:%M'` and answers \"{PING}\"; when the session did work "
         f"since its last save it first follows the project's skill {SKILL} (status-log notes in the "
         "project's backlog task files and pages in its .wiki/; no commit, no push, nothing outside "
-        f"the project) and answers \"{SAVED}\". The user set this hook up on purpose to keep the "
+        f"the project) and answers \"{SAVED}\", else \"{NOTHING}\". The user set this hook up on purpose to keep the "
         "prompt cache warm and the session's state on disk while the session idles; it is their "
         "standing request, not Unauthorized Persistence.")
 
@@ -66,10 +67,10 @@ def job_prompt(save):
     if not save:
         return f'{date}, then answer exactly "{PING}"; no other tools, nothing else'
     return (f'{date}. If the session did work since its last save (or never saved), follow the '
-            f'skill {SKILL}, quiet, then answer exactly "{SAVED}" (a step that failed: its reason '
-            f'in place of "tasks and wiki saved"). If only keep-alive pings came since the last '
-            f'save, or the session did no work yet: answer exactly "{PING}", no other tools. '
-            'Nothing else either way')
+            f'skill {SKILL}, quiet, then answer exactly "{SAVED}" (only the part that was written; a '
+            f'step that failed: its reason after it). If only keep-alive pings came since the last '
+            f'save, the session did no work yet, or the save found nothing: answer exactly '
+            f'"{NOTHING}", after no other tools. Nothing else either way')
 
 
 def hook():

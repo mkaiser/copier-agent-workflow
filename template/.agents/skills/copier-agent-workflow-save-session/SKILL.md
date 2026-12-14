@@ -25,6 +25,7 @@ AGENTS.md.
 
 Reply:
 - Quiet (the keep-alive job calls it): no text before or between the tool calls; the reply
-  is the one line the job names, a failed step's reason in it.
+  is the one line the job names: the tasks noted as `T-### (brief)`, the wiki pages by slug,
+  a failed step's reason after them; "nothing to save" when step 1 found nothing.
 - Asked for by the maintainer: at most three lines: the tasks noted, the pages written, what
   is owed (docs, rules, uncommitted files).

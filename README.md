@@ -48,8 +48,9 @@ A working method for coding agents (Claude Code, Codex, Cursor, Cline, OpenCode,
   (`keepAlive.py --install`, after `"$defaults"`). The job fires only while the session waits
   for the person, so a ping after work also saves the session (skill
   copier-agent-workflow-save-session: status logs of the tasks worked on, findings into the
-  wiki; no gate, no commit) and answers "<date time>: ah ah ah ah, stayin’ alive; tasks and
-  wiki saved"; with nothing new since the last save it stays the plain ping. In a permission
+  wiki; no gate, no commit, the files stay in the worktree) and names them: "<date time>: ah ah
+  ah ah, stayin’ alive; saved T-012 (Guard quoting); wiki: guard-quoting"; with nothing new
+  since the last save: "…; nothing to save", at the plain ping's cost. In a permission
   mode that asks, a save waits on its first prompt and the pings stop until it is answered.
   Opt out with `CLAUDE_KEEPALIVE=0` at start (`CLAUDE_KEEPALIVE=ping`: pings, never saves), or
   tell a session it may go idle.

@@ -759,7 +759,7 @@ assert s[0]["matcher"] == "startup|resume", s
 EOF2
 echo '{}' | python3 .agents/tools/keepAlive.py | grep -q 'CronCreate with cron'
 # v0.18.3: the ping answers "<date time>: ah ah ah ah, stayin’ alive" from `date`
-echo '{}' | python3 .agents/tools/keepAlive.py | python3 -c 'import json, sys; assert "\"<its output>: ah ah ah ah, stayin’ alive\"" in json.load(sys.stdin)["hookSpecificOutput"]["additionalContext"]'
+echo '{}' | CLAUDE_KEEPALIVE=ping python3 .agents/tools/keepAlive.py | python3 -c 'import json, sys; assert "\"<its output>: ah ah ah ah, stayin’ alive\"" in json.load(sys.stdin)["hookSpecificOutput"]["additionalContext"]'
 KA=$(mktemp -d)
 echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | grep -q 'lacks the keep-alive auto mode rule'
 CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install >/dev/null
@@ -777,12 +777,12 @@ rm -rf "$KA"
 test -z "$(echo '{}' | CLAUDE_KEEPALIVE=0 python3 .agents/tools/keepAlive.py)"
 # a ping after work saves the session by the skill (which exists, with its Claude entry) and says
 # so in its line; CLAUDE_KEEPALIVE=ping only pings; the auto mode rule names the save
-echo '{}' | python3 .agents/tools/keepAlive.py | python3 -c 'import json, sys; assert "follow the skill copier-agent-workflow-save-session, quiet, then answer exactly \"<its output>: ah ah ah ah, stayin’ alive; tasks and wiki saved\"" in json.load(sys.stdin)["hookSpecificOutput"]["additionalContext"]'
+echo '{}' | python3 .agents/tools/keepAlive.py | python3 -c 'import json, sys; c = json.load(sys.stdin)["hookSpecificOutput"]["additionalContext"]; assert "follow the skill copier-agent-workflow-save-session, quiet, then answer exactly \"<its output>: ah ah ah ah, stayin’ alive; saved <the tasks noted, as T-### (brief)>; wiki: <the pages written>\"" in c and "\"<its output>: ah ah ah ah, stayin’ alive; nothing to save\"" in c, c'
 grep -q '^name: copier-agent-workflow-save-session$' .agents/skills/copier-agent-workflow-save-session/SKILL.md
 test -e .claude/skills/copier-agent-workflow-save-session/SKILL.md
 echo '{}' | CLAUDE_KEEPALIVE=ping python3 .agents/tools/keepAlive.py | grep -q 'CronCreate with cron'
 if echo '{}' | CLAUDE_KEEPALIVE=ping python3 .agents/tools/keepAlive.py | grep -q 'save-session'; then exit 1; fi
-python3 -c "import sys; sys.path.insert(0, '.agents/tools'); import keepAlive as k; assert k.SKILL in k.RULE and k.SAVED in k.RULE and k.PING in k.job_prompt(False)"
+python3 -c "import sys; sys.path.insert(0, '.agents/tools'); import keepAlive as k; assert k.SKILL in k.RULE and k.SAVED in k.RULE and k.NOTHING in k.RULE and k.job_prompt(False).endswith(k.PING + chr(34) + '; no other tools, nothing else')"
 KA=$(mktemp -d)
 CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install | grep -q written
 CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install | grep -q 'rule in'

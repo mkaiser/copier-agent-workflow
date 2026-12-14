@@ -13,8 +13,9 @@ moves every project that crosses the release; "Manual:" is only for what needs j
 - Skill copier-agent-workflow-save-session: a session's state saved without closing it (status
   logs of the tasks worked on, findings into the wiki; no housekeeping, gate or commit). The
   keep-alive job (`.agents/tools/keepAlive.py`) follows it, quiet, on a ping after work and
-  answers "<date time>: ah ah ah ah, stayin’ alive; tasks and wiki saved"; a ping with nothing
-  new since the last save is unchanged. A crash, a compaction or a break no longer loses what
+  names what it wrote: "<date time>: ah ah ah ah, stayin’ alive; saved T-012 (Guard quoting);
+  wiki: guard-quoting"; a ping with nothing new since the last save answers "…; nothing to
+  save" and costs what it did. A save never commits: its files stay in the worktree. A crash, a compaction or a break no longer loses what
   only the conversation held. `CLAUDE_KEEPALIVE=ping` at session start: pings, never saves.
   The auto mode rule names the new job, and the hook reports an older release's rule as
   missing (it matched by name only, so auto mode would have denied the new job without a word).
