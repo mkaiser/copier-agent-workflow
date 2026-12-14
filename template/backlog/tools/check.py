@@ -78,8 +78,9 @@ import backlog_files as bf  # noqa: E402
 import summary  # noqa: E402
 
 
-# A reference: T-### followed by " (" is fine; a bare T-### or an old T### is not. Ranges
-# written "T-077–T-086" need each end briefed too.
+# A reference: T-### followed by " (" is fine; a bare T-### or an old T### is not, when that id
+# exists (others are product names, part numbers). Ranges written "T-077–T-086" need each end
+# briefed too.
 BARE_REF = re.compile(r"(?<![\w/-])(T-\d{3,})(?!\d)(?! \()|(?<![\w/-])(T\d{3,})(?![\d\w])")
 FENCE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1", re.S | re.M)
 CODE = re.compile(r"``.+?``|`[^`\n]*`")
@@ -284,7 +285,8 @@ def check_refs(staged, errs, known):
                 errs.append(f"{path}:{n}: link to a task file ({m.group(1)}): its name follows the title;"
                             " write `T-### (brief)` instead")
             for m in BARE_REF.finditer(line):
-                if m.group(1) and m.group(1) not in known:
+                # only an id that exists: T-5000 or T5000 can be a product name (a Jetson module)
+                if (m.group(1) or f"T-{m.group(2)[1:]}") not in known:
                     continue
                 errs.append(f"{path}:{n}: task reference {m.group(0)!r} needs the form `T-### (brief)`")
             # archived task files are history: a later retitle does not reach into them

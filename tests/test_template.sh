@@ -222,6 +222,12 @@ grep -q "doc/tmp_ref.md:7: task reference 'T-001' needs the form" "$DST/.ref"
 grep -q "doc/tmp_ref.md:9: link to a task file" "$DST/.ref"
 test "$(grep -c 'doc/tmp_ref.md' "$DST/.ref")" = 2
 rm doc/tmp_ref.md "$DST/.ref"
+# a T-number that is no task id is a product name (T5000, T-5000); an old T001 is named
+printf 'Board T5000 and T-5000.\nOld T001.\n' > doc/tmp_ref.md
+python3 backlog/tools/check.py > "$DST/.ref" 2>&1 || true
+grep -q "doc/tmp_ref.md:2: task reference 'T001' needs the form" "$DST/.ref"
+test "$(grep -c 'doc/tmp_ref.md' "$DST/.ref")" = 1
+rm doc/tmp_ref.md "$DST/.ref"
 # a task whose SECTION markers were edited away is named
 G=$(ls backlog/tasks/t-001*.md); cp "$G" "$DST/.t001s"; sed -i '/SECTION:DESCRIPTION:END/d' "$G"
 { python3 backlog/tools/check.py 2>&1 || true; } | has "SECTION:… --> markers are broken"
@@ -1060,7 +1066,7 @@ tf "$TB/t-024 - Orphan-part.md" T-024 "Orphan part" Ready "repo, agent" m-0 "par
 tf "$TB/t-025 - No-trigger.md" T-025 "No trigger" Recurring "repo, agent, recurring" m-5
 cp backlog/milestones/m-0*.md "backlog/milestones/m-0 - next-copy.md"
 printf '<<<<<<< ours\nx\n>>>>>>> theirs\n' >> "$TB/t-010 - Dup-one.md"
-mkdir -p doc; echo 'Old form: T123.' > doc/old.md
+mkdir -p doc; echo 'Old form: T001.' > doc/old.md
 cp backlog/config.yml "$DST/.cfg"
 sed -i 's/"Hands", //; s/, "recurring"\]/]/; s/^topic_labels: \[/topic_labels: ["extra", /' backlog/config.yml
 python3 backlog/tools/check.py > "$DST/.chk" 2>&1 || true
@@ -1082,7 +1088,7 @@ for want in \
     "t-025 - No-trigger.md: a Recurring task needs a due_date or a requires: trigger" \
     "backlog/milestones: m-0 defined twice" \
     "t-010 - Dup-one.md: conflict marker" \
-    "doc/old.md:1: task reference 'T123' needs the form" \
+    "doc/old.md:1: task reference 'T001' needs the form" \
     "backlog/config.yml: topic_labels names 'extra', which \`labels\` lacks" \
     "backlog/config.yml: \`labels\` lacks 'recurring'" \
     "backlog/config.yml: \`statuses\` lacks 'Hands' (set by derive.py)"; do
