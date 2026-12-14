@@ -230,10 +230,10 @@ test "$(grep -c 'doc/tmp_ref.md' "$DST/.ref")" = 1
 rm doc/tmp_ref.md "$DST/.ref"
 # rename_label.py renames a label in config.yml and in every task's labels:, idempotent, and back
 cp -r backlog "$DST/.bl"
-python3 .agents/tools/rename_label.py agent helper | grep -q '^\[rename_label\] agent -> helper: [1-9]'
+python3 .agents/tools/rename_label.py agent helper | has '^\[rename_label\] agent -> helper: [1-9]'
 grep -q '"helper"' backlog/config.yml && ! grep -q '"agent"' backlog/config.yml
 grep -qx '  - helper' backlog/tasks/t-001*.md
-python3 .agents/tools/rename_label.py agent helper | grep -q ': 0 file(s)$'
+python3 .agents/tools/rename_label.py agent helper | has ': 0 file(s)$'
 python3 .agents/tools/rename_label.py helper agent >/dev/null
 diff -r backlog "$DST/.bl"; rm -rf "$DST/.bl" .agents/tools/__pycache__
 # a task whose SECTION markers were edited away is named
@@ -1074,7 +1074,7 @@ tf "$TB/t-024 - Orphan-part.md" T-024 "Orphan part" Ready "repo, agent" m-0 "par
 tf "$TB/t-025 - No-trigger.md" T-025 "No trigger" Recurring "repo, agent, recurring" m-5
 cp backlog/milestones/m-0*.md "backlog/milestones/m-0 - next-copy.md"
 printf '<<<<<<< ours\nx\n>>>>>>> theirs\n' >> "$TB/t-010 - Dup-one.md"
-mkdir -p doc; echo 'Old form: T001.' > doc/old.md
+mkdir -p doc; echo 'Old form: T014.' > doc/old.md
 cp backlog/config.yml "$DST/.cfg"
 sed -i 's/"Hands", //; s/, "recurring"\]/]/; s/^topic_labels: \[/topic_labels: ["extra", /' backlog/config.yml
 python3 backlog/tools/check.py > "$DST/.chk" 2>&1 || true
@@ -1096,7 +1096,7 @@ for want in \
     "t-025 - No-trigger.md: a Recurring task needs a due_date or a requires: trigger" \
     "backlog/milestones: m-0 defined twice" \
     "t-010 - Dup-one.md: conflict marker" \
-    "doc/old.md:1: task reference 'T001' needs the form" \
+    "doc/old.md:1: task reference 'T014' needs the form" \
     "backlog/config.yml: topic_labels names 'extra', which \`labels\` lacks" \
     "backlog/config.yml: \`labels\` lacks 'recurring'" \
     "backlog/config.yml: \`statuses\` lacks 'Hands' (set by derive.py)"; do
