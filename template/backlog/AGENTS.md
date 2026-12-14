@@ -26,7 +26,8 @@ Part of copier-agent-workflow (using backlog/ without it: its README). Tool: [Ba
 - Body: edit freely, keep the `<!-- SECTION:… -->` markers. Description first line: one
   sentence, what is to be done (it is the index's *What*).
 - Title = the brief, 1–4 words. Refer to a task as `T-### (brief)` everywhere: commits,
-  docs, code, chat. Never link a task file by path (it follows the title).
+  docs, code, chat; after a retitle check.py names the references that carry the old brief.
+  Never link a task file by path (it follows the title).
 - Fields:
   - `status`: waiting | Ready → WIP → Verify (in the repo, awaiting live verification) → Done.
     A Verify task names the run that proves it: `requires: "event: <the run>"` (`hands:` where
@@ -65,7 +66,7 @@ Part of copier-agent-workflow (using backlog/ without it: its README). Tool: [Ba
 - Done: what survives goes where it is read (how it works → docs; a runnable check →
   tests; an untested path → a new task), then `backlog task archive <id>`. A dependency on an
   archived task is removed in the same commit.
-- `REMOVE-WHEN(T-###)` marks code to remove when that task closes (correct only while it is open);
+- `REMOVE-WHEN(T-###)` (or `REMOVE-WHEN(T-### (brief))`, on one line) marks code to remove when that task closes (correct only while it is open);
   check.py fails while the marker outlives the task, and on a form it does not know
   (`remove_when_forms` in config.yml: the project's own, which a project check enforces).
 - Super tasks, two kinds:

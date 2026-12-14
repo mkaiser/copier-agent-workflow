@@ -32,6 +32,7 @@ Fails on:
     trigger (event-based);
   - a Verify task that names no run to prove it: no `event:` or `hands:` entry in
     `requires:` and no open task in `dependencies` (an event task);
+  - a reference whose brief is not the task's title (a retitled task), outside the archive;
   - a reference to an open or archived task without its brief (`T-182` instead of
     `T-182 (brief)`), or in the old `T182` form, in the markdown of backlog/, the docs
     (`docs_dir`), AGENTS.md and the project's skills (.agents/skills; a vendored layer's
@@ -80,8 +81,10 @@ import summary  # noqa: E402
 # A reference: T-### followed by " (" is fine; a bare T-### or an old T### is not. Ranges
 # written "T-077–T-086" need each end briefed too.
 BARE_REF = re.compile(r"(?<![\w/-])(T-\d{3,})(?!\d)(?! \()|(?<![\w/-])(T\d{3,})(?![\d\w])")
-FENCE = re.compile(r"```.*?```", re.S)
-CODE = re.compile(r"`[^`\n]*`")
+FENCE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1", re.S | re.M)
+CODE = re.compile(r"``.+?``|`[^`\n]*`")
+# A reference with a brief: the brief is the task's title (a retitled task leaves the old one behind)
+BRIEFED_REF = re.compile(r"(?<![\w/-])(T-\d{3,}) \(([^()\n]*)\)")
 
 
 def staged_text(path):
@@ -103,10 +106,13 @@ def check_tasks(staged, errs):
         dup = [p for p, fm, _ in mlist if fm["id"] == mid]
         if len(dup) > 1:
             errs.append(f"backlog/milestones: {mid} defined twice ({', '.join(dup)}): keep one")
+    archived_titles = {}
     archived = {}  # id: path; an archived id stays reserved, so its file must parse and be the only one
     for path, text in bf.read_files("archive/tasks", staged).items():
         try:
-            aid = bf.parse(text)[0].get("id")
+            afm = bf.parse(text)[0]
+            aid = afm.get("id")
+            archived_titles.setdefault(aid, str(afm.get("title", "")))
         except ValueError as e:
             errs.append(f"{path}: {e} (an archived task: its id stays reserved)")
             continue
@@ -206,14 +212,15 @@ def check_tasks(staged, errs):
             errs.append(f"{path}: parent {parent} " + ("is archived but this subtask is open"
                         if parent in archived else "does not exist"))
         req = fm.get("requires", [])
+        req = [req] if isinstance(req, str) and req else req  # one need written as a scalar (derive.py reads it too)
         if not isinstance(req, list) or not all(isinstance(r, str) and r for r in req):
-            errs.append(f"{path}: requires: must be a list of non-empty strings")
+            errs.append(f"{path}: requires: must be a list of non-empty strings (or one string)")
         else:
             for r in req:
                 if bf.need_kind(r) is None:
                     errs.append(f"{path}: requires: {r!r} needs a kind: "
                                 + ", ".join(f"{k}:" for k in bf.NEED_KINDS))
-    return set(tasks) | set(archived)
+    return {**archived_titles, **{t: str(fm.get("title", "")) for t, (_, fm) in tasks.items()}}
 
 
 def check_refs(staged, errs, known):
@@ -239,12 +246,22 @@ def check_refs(staged, errs, known):
                 if m.group(1) and m.group(1) not in known:
                     continue
                 errs.append(f"{path}:{n}: task reference {m.group(0)!r} needs the form `T-### (brief)`")
+            # archived task files are history: a later retitle does not reach into them
+            for m in BRIEFED_REF.finditer(line) if not path.startswith(f"{bf.BACKLOG}/archive/") else ():
+                title, brief = known.get(m.group(1)), m.group(2).strip()
+                # the title, or the title and a note after it (`T-061 (Rule classes, maintainer)`)
+                if title and not (brief == title or (brief.startswith(title) and not brief[len(title)].isalnum())):
+                    errs.append(f"{path}:{n}: {m.group(1)} ({m.group(2)}): the task's brief is {title!r}"
+                                " (its title; retitled since?)")
 
 
 MARKER = "REMOVE-WHEN("
-REMOVE_WHEN = re.compile(r"REMOVE-WHEN\(([^()\n]*)\)")
-TASK_TRIGGER = re.compile(r"T-\d{3,}")
-UPSTREAM_TRIGGER = re.compile(r"[^()\n]+, [\w.-]+/[\w.-]+#\d+")
+# any spelling (case, a space before the bracket), so a marker check.py would not read is named
+ANY_MARKER = re.compile(r"remove-when ?\(", re.I)
+# what ends it: text with at most one level of brackets inside (`T-012 (Guard quoting)`, `k3s (the distro) > 1.30`)
+REMOVE_WHEN = re.compile(r"REMOVE-WHEN\(((?:[^()\n]|\([^()\n]*\))*)\)")
+TASK_TRIGGER = re.compile(r"(T-\d{3,})(?: \([^()\n]*\))?")
+UPSTREAM_TRIGGER = re.compile(r"(?:[^()\n]|\([^()\n]*\))+, [\w.-]+/[\w.-]+#\d+")
 
 
 def own_backlogs():
@@ -265,8 +282,8 @@ def check_remove_when(staged, errs):
     # never searched, also under submodule.recurse=true (ls-files above lists it only as a gitlink).
     skip = [":!*.md", ":(exclude,glob)**/backlog/tools/check.py",
             *(f":(exclude){d}/" for d in own_backlogs())]
-    r = subprocess.run(["git", "-c", "submodule.recurse=false", "grep", "-z", "-n", "-I", "-F", *(["--cached"] if staged else []),
-                        MARKER, "--", ".", *skip], capture_output=True)
+    r = subprocess.run(["git", "-c", "submodule.recurse=false", "grep", "-z", "-n", "-I", "-i", "-E", *(["--cached"] if staged else []),
+                        "remove-when ?\\(", "--", ".", *skip], capture_output=True)
     if r.returncode > 1:
         errs.append(f"REMOVE-WHEN check: git grep failed: {r.stderr.decode('utf-8', 'replace').strip()}")
         return
@@ -276,19 +293,23 @@ def check_remove_when(staged, errs):
         if rec.count("\0") < 2:
             continue
         path, n, line = rec.split("\0", 2)
-        pos = line.find(MARKER)
-        while pos >= 0:
+        for hit in ANY_MARKER.finditer(line):
+            pos = hit.start()
+            if hit.group(0) != MARKER:
+                errs.append(f"{path}:{n}: {hit.group(0)!r}: write the marker as REMOVE-WHEN(...), or check.py"
+                            " does not read it")
+                continue
             m = REMOVE_WHEN.match(line, pos)
             what = m.group(1) if m else None
-            if what is not None and TASK_TRIGGER.fullmatch(what):
-                if what not in open_ids:
-                    errs.append(f"{path}:{n}: REMOVE-WHEN({what}): {what} is not an open task;"
+            task = TASK_TRIGGER.fullmatch(what) if what is not None else None
+            if task:
+                if task.group(1) not in open_ids:
+                    errs.append(f"{path}:{n}: REMOVE-WHEN({what}): {task.group(1)} is not an open task;"
                                 " the marked code goes in the commit that archives it")
             elif what is None or not (UPSTREAM_TRIGGER.fullmatch(what) or (own and what.startswith(own))):
                 errs.append(f"{path}:{n}: unknown REMOVE-WHEN form {line[pos:pos + 50]!r}: use"
                             " REMOVE-WHEN(T-###), REMOVE-WHEN(<what ends it>, <owner>/<repo>#<n>)"
                             " or a form of `remove_when_forms` (backlog/config.yml)")
-            pos = line.find(MARKER, pos + len(MARKER))
 
 
 def check_summary(staged, errs):

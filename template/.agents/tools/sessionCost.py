@@ -39,9 +39,11 @@ def project_dir(cwd):
 def entries(path):
     for line in open(path):
         try:
-            yield json.loads(line)
+            d = json.loads(line)
         except ValueError:
             continue
+        if isinstance(d, dict):  # a line that is JSON but no entry (a bare list or string) is skipped
+            yield d
 
 
 def first_call(path):
@@ -52,7 +54,7 @@ def first_call(path):
             ts = ts or d.get("timestamp")
             if "<command-name>/clear" in json.dumps(d.get("message", {}).get("content", "")):
                 kind = "clear"
-        if d.get("type") == "attachment" and d["attachment"].get("type") == "hook_success":
+        if d.get("type") == "attachment" and (d.get("attachment") or {}).get("type") == "hook_success":
             m = re.search(r"SessionStart:(\w+)", json.dumps(d["attachment"]))
             if m:
                 kind = m.group(1)
@@ -87,12 +89,12 @@ def section_sizes(text):
 
 def breakdown(args):
     es = list(entries(args.session))
-    shapes = [d for d in es if d["type"] == "api-request-shape"]
-    reqs = [d for d in es if d["type"] == "api-request"]
+    shapes = [d for d in es if d.get("type") == "api-request-shape"]
+    reqs = [d for d in es if d.get("type") == "api-request"]
     if not shapes or not reqs:
         sys.exit("no recorded request in this transcript")
     shape, req = shapes[0]["shape"], reqs[0]
-    blobs = {d["hash"]: d["message"] for d in es if d["type"] == "api-request-blob"}
+    blobs = {d["hash"]: d["message"] for d in es if d.get("type") == "api-request-blob"}
     usage = first_call(args.session)[2]
     prefix_chars = len(json.dumps(shape.get("tools", []))) + sum(len(b.get("text", "")) for b in shape["system"])
     msg_chars = sum(len(c.get("text", "")) for h in req["tail"] for c in blobs[h]["content"])
@@ -164,19 +166,22 @@ def overrides(args):
         lines = open(args.listing).read().splitlines()
     else:
         env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
-        run = subprocess.run(
-            ["claude", "-p", "ok", "--max-turns", "1", "--model", "haiku", "--output-format", "stream-json",
-             "--verbose", "--no-session-persistence",
-             "--settings", json.dumps({"skillOverrides": {k: "on" for k in keys}})],
-            cwd=args.project, env=env, capture_output=True, text=True, timeout=300)
-        lines = run.stdout.splitlines()
+        try:
+            run = subprocess.run(
+                ["claude", "-p", "ok", "--max-turns", "1", "--model", "haiku", "--output-format", "stream-json",
+                 "--verbose", "--no-session-persistence",
+                 "--settings", json.dumps({"skillOverrides": {k: "on" for k in keys}})],
+                cwd=args.project, env=env, capture_output=True, text=True, timeout=300)
+            lines = run.stdout.splitlines()
+        except (OSError, subprocess.TimeoutExpired):
+            lines = []  # no claude on PATH: the message below
     init = None
     for line in lines:
         try:
             d = json.loads(line)
         except ValueError:
             continue
-        if d.get("type") == "system" and d.get("subtype") == "init":
+        if isinstance(d, dict) and d.get("type") == "system" and d.get("subtype") == "init":
             init = d
             break
     if init is None:

@@ -3,8 +3,10 @@
 # backlog validator to pass. Needs copier and the `backlog` CLI on PATH.
 set -euo pipefail
 SRC=$(cd "$(dirname "$0")/.." && pwd)
+# every mktemp below lands in one folder, removed on exit: a failing run leaves nothing behind either
+TMPROOT=$(mktemp -d); export TMPDIR="$TMPROOT"
+trap 'cd /; rm -rf "$TMPROOT"' EXIT
 DST=$(mktemp -d)
-trap 'rm -rf "$DST"' EXIT
 cd "$DST"
 git init -q -b main
 git config user.email test@example.invalid; git config user.name test
@@ -194,7 +196,26 @@ printf '# REMOVE-WHEN(T-001): caf\xe9\n# REMOVE-WHEN(T-001): a\fb\n' > tmp_bytes
 python3 backlog/tools/check.py
 printf '# REMOVE-WHEN(T-1999): d\n' >> tmp_bytes.sh
 { python3 backlog/tools/check.py 2>&1 || true; } | grep -q "REMOVE-WHEN(T-1999): T-1999 is not an open task"
+printf '# REMOVE-WHEN(T-001 (First task)): with its brief\n# REMOVE-WHEN(T-001 (First task) is done, owner/repo#7): e\n' > tmp_bytes.sh
+python3 backlog/tools/check.py
+printf '# remove-when (T-001): f\n' >> tmp_bytes.sh
+{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "tmp_bytes.sh:3: 'remove-when (': write the marker as REMOVE-WHEN"
 git rm -qf tmp_bytes.sh
+# a reference with another brief than the task's title is named (a note after the title is fine);
+# a ~~~ fence and a double-backtick span are code; one need as a scalar `requires:` passes
+mkdir -p doc; printf 'See T-001 (Wrong name) and T-001 (First task, soon).\n\n~~~\nT-001\n~~~\n\nAnd ``T-001`` too.\n' > doc/tmp_ref.md
+python3 backlog/tools/check.py > "$DST/.ref" 2>&1 || true
+grep -q "doc/tmp_ref.md:1: T-001 (Wrong name): the task's brief is 'First task'" "$DST/.ref"
+test "$(grep -c 'doc/tmp_ref.md' "$DST/.ref")" = 1
+rm doc/tmp_ref.md "$DST/.ref"
+G=$(ls backlog/tasks/t-001*.md); cp "$G" "$DST/.t001"
+python3 - "$G" <<'EOF2'
+import sys
+s = open(sys.argv[1]).read().replace("\n---\n", '\nrequires: "go: the maintainer says so"\n---\n', 1)
+open(sys.argv[1], "w").write(s)
+EOF2
+if python3 backlog/tools/check.py 2>&1 | grep 'requires: must be'; then exit 1; fi
+cp "$DST/.t001" "$G"; rm "$DST/.t001"
 printf '# REMOVE-WHEN(soon): c\n' >> tmp_marker.py
 { python3 backlog/tools/check.py 2>&1 || true; } | grep -q "tmp_marker.py:3: unknown REMOVE-WHEN form"
 sed -i 's/^remove_when_forms: \[\]$/remove_when_forms: ["soon"]/' backlog/config.yml
@@ -236,13 +257,13 @@ B=$(mktemp -d); printf '#!/bin/sh\necho "Error relocating backlog: symbol not fo
 PATH="$B:$PATH" python3 backlog/tools/check.py 2>&1 | grep -q 'does not run here (Error relocating'
 rm -rf "$B"
 # An existing AGENTS.md is kept; its skeleton is written beside it.
-U=$(mktemp -d); trap 'rm -rf "$DST" "$U"' EXIT
+U=$(mktemp -d)
 cd "$U"; git init -q -b main; git config user.email test@example.invalid; git config user.name test
 echo "# Ours" > AGENTS.md; git add -A; git commit -qm init
 copier copy --trust --defaults --overwrite --vcs-ref HEAD --data project_name=demo "$SRC" . >/dev/null
 grep -qx '# Ours' AGENTS.md && test -f .agents/AGENTS.skeleton.md
 # An update from the first version refreshes backlog/AGENTS.md, keeps the project's AGENTS.md.
-V=$(mktemp -d); trap 'rm -rf "$DST" "$U" "$V"' EXIT
+V=$(mktemp -d)
 cd "$V"; git init -q -b main; git config user.email test@example.invalid; git config user.name test
 copier copy --trust --defaults --vcs-ref v0.1.0 --data project_name=demo "$SRC" . >/dev/null
 echo "# Ours" >> AGENTS.md; git add -A; git commit -qm v1
@@ -254,7 +275,7 @@ test ! -e AGENTS.general.md
 test ! -e .agents/skills/port-method && test ! -e .claude/skills/close-session
 test -f .agents/skills/copier-agent-workflow-update/SKILL.md
 # v0.4.0: the shipped pre-commit hook renders SUMMARY.md into the commit.
-N=$(mktemp -d); trap 'rm -rf "$DST" "$U" "$V" "$N"' EXIT
+N=$(mktemp -d)
 cd "$N"; git init -q -b main; git config user.email test@example.invalid; git config user.name test
 copier copy --trust --defaults --vcs-ref HEAD --data project_name=demo --data 'skill_dirs=[shared/.agents/skills]' "$SRC" . >/dev/null
 python3 .agents/tools/mcp.py >/dev/null && python3 .agents/tools/guard.py --write >/dev/null
@@ -449,7 +470,7 @@ rm -rf "$P"
 grep -q 'eol=lf' .wiki/tools/.gitattributes
 grep -qx '\* text=auto eol=lf' .gitattributes
 # v0.5.0: skills in .agents/skills only; Claude entries; Recurring; toolchain, MCP, devcontainer.
-W=$(mktemp -d); trap 'rm -rf "$DST" "$U" "$V" "$N" "$W"' EXIT
+W=$(mktemp -d)
 cd "$W"; git init -q -b main; git config user.email test@example.invalid; git config user.name test
 copier copy --trust --defaults --vcs-ref HEAD --data project_name=demo \
     --data 'agents=[claude-code, codex, cursor]' --data devcontainer=true "$SRC" . >/dev/null
@@ -874,7 +895,7 @@ assert a[:2] == ["$defaults", "Mine: x"] and len(a) == 3 and a[2].startswith("Pr
 EOF2
 rm -rf "$KA"
 # symlink mode survives a copier update from v0.5.0 (the update wrote stubs through the links)
-Y=$(mktemp -d); trap 'rm -rf "$DST" "$U" "$V" "$N" "$W" "$Y"' EXIT
+Y=$(mktemp -d)
 cd "$Y"; git init -q -b main; git config user.email test@example.invalid; git config user.name test
 copier copy --trust --defaults --vcs-ref v0.5.0 --data project_name=demo --data claude_skill_links=symlink "$SRC" . >/dev/null
 python3 .agents/tools/mcp.py >/dev/null && python3 backlog/tools/stubs.py >/dev/null
@@ -887,7 +908,7 @@ test -L .claude/skills/copier-agent-workflow-close-session
 # project past v0.16.12 that missed the manual step; once; an update from v0.17.3 on does not run
 # it. The template is a tagged clone of this worktree (v99.0.0, v99.0.1): before the real tag,
 # copier reads HEAD as 0.17.2.postN, below the migration's version.
-M=$(mktemp -d); T=$(mktemp -d); trap 'rm -rf "$DST" "$U" "$V" "$N" "$W" "$Y" "$M" "$T"' EXIT
+M=$(mktemp -d); T=$(mktemp -d)
 git clone -q "$SRC" "$T"; git -C "$T" rm -rqf . >/dev/null
 (cd "$SRC" && git ls-files -co --exclude-standard -z | xargs -0 cp --parents -t "$T")
 git -C "$T" add -A; git -C "$T" -c user.email=t@example.invalid -c user.name=t commit -qm worktree --allow-empty --no-verify

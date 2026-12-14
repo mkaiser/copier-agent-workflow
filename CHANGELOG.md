@@ -79,6 +79,14 @@ moves every project that crosses the release; "Manual:" is only for what needs j
   checks of that old commit, and its failure could be fixed by no new commit) and checks a commit
   pushed under two refs once.
 - CI runs the template test on Node 24: on 22 the import check of the guard plugin files never ran.
+- `check.py`: a reference whose brief is not the task's title is a finding (`T-024 (Old name)`
+  after a retitle; a note after the title passes, archived task files are left out); `~~~` fences
+  and double-backtick spans are code; `REMOVE-WHEN(T-### (brief))` and a project form with
+  brackets inside are read; a marker in another spelling (`remove-when (…)`) is named instead of
+  skipped; one need as a scalar `requires:` passes, as derive.py and next.py always read it.
+- `sessionCost.py`: `overrides` without `claude` on PATH gives its message, not a traceback; a
+  transcript line that is no entry is skipped.
+- The template's test keeps every temp folder under one that it removes, on a failing run too.
 - Docs: the README counted six milestones (five); the port-method skill names OpenCode's and
   Kilo's rendered files, the guard hook and `.agents/guards/git_bypass.py` in the linter exclusions.
 
