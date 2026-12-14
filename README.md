@@ -106,7 +106,7 @@ tools (`.agents/tools/setup.sh` from the install script or devcontainer, MCP ser
 
 backlog/ alone, without copier, needs what `backlog/config.yml` and the milestones of the
 template hold (labels incl. `recurring`, `topic_labels`, `actor_labels`, `docs_dir`,
-`skill_dirs`, `claude_skill_links`, the six milestones), the skills in `.agents/skills/`,
+`skill_dirs`, `claude_skill_links`, the five milestones), the skills in `.agents/skills/`,
 `stubs.py`, and `.agents/tools/precommit.sh` called from a pre-commit hook.
 
 Update later with the skill **copier-agent-workflow-update** (`copier update` in a
