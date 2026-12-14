@@ -68,6 +68,9 @@ moves every project that crosses the release; "Manual:" is only for what needs j
   `["a", "/", "b"]`), an empty or multi-line `project_name`, an absolute `docs_dir` are refused.
   `backlog/config.yml` and the devcontainer base render every answer JSON-quoted, so a name with
   a quote no longer gives invalid YAML and JSONC with copier exiting 0.
+- `.wiki/tools/check.py` reports a page naming a renamed file, a removed folder or a removed
+  root-level file (`Makefile`), and warns for a summary whose `source_path` is quoted or whose doc
+  has a non-ASCII name: all five passed unseen.
 - Docs: the README counted six milestones (five); the port-method skill names OpenCode's and
   Kilo's rendered files, the guard hook and `.agents/guards/git_bypass.py` in the linter exclusions.
 

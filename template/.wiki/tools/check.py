@@ -7,14 +7,15 @@
                       copier-agent-workflow-wiki-cleanup skill); a path git stopped tracking
                       that is still on disk (made gitignored, a local settings file) exists
 
-A page "names" a path when it writes it in backticks and the path is (or was) tracked. A
-named file covers itself; a named folder covers the files directly in it, not its subfolders.
+A page "names" a path when it writes it in backticks and the path is (or was) tracked, a file
+in the root (`Makefile`) included. A named file covers itself; a named folder covers the files
+directly in it, not its subfolders. A renamed file and a removed folder count as removed.
 The working method's own and generated files (backlog/, .agents/, .claude/, .wiki/, .githooks/,
 .codex/, .cursor/, .mcp.json, AGENTS.workflow.md, .copier-answers.yml) never trigger the
 staged warning, nor do files of nested copies (`nested_copies` in backlog/config.yml: they
 have their own wiki), nor does a change of line endings alone (a CRLF / LF renormalization
 stages hundreds of files). Summaries map to their doc through
-`source_path: ../<doc>`. Runs in its own copy's root (.wiki/tools/../..), from any directory.
+`source_path: ../<doc>` (llmwiki writes it on ingest, relative to .wiki/; quoted or not). Runs in its own copy's root (.wiki/tools/../..), from any directory.
 """
 import os
 import re
@@ -24,7 +25,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WIKI = ".wiki/wiki"
 PAGE_DIRS = ("entities", "concepts", "sources", "queries")
-TICKED = re.compile(r"`([^`\s]+/[^`\s]*)`")
+TICKED = re.compile(r"`([^`\s]+)`")  # any backticked word: main() keeps those git knows as paths
+SOURCE_PATH = re.compile(r"""^source_path: ["']?\.\./(.+?)["']?[ \t]*$""", re.M)
 METHOD = ("backlog/", ".agents/", ".claude/", ".wiki/", ".githooks/", ".codex/", ".cursor/", ".mcp.json",
           "AGENTS.workflow.md", ".copier-answers.yml")
 
@@ -65,7 +67,24 @@ def pages():
 
 
 def named_paths(text):
-    return {m.rstrip("/").rstrip(".,;:") for m in TICKED.findall(text)}
+    return {m.rstrip("/").rstrip(".,;:") for m in TICKED.findall(text)} - {""}
+
+
+def parents(paths):
+    """every folder above the paths"""
+    dirs = set()
+    for p in paths:
+        while "/" in p:
+            p = p.rsplit("/", 1)[0]
+            if p in dirs:
+                break
+            dirs.add(p)
+    return dirs
+
+
+def zlist(*args):
+    """git's path list, NUL-separated: a non-ASCII name comes as it is, not quoted"""
+    return [p for p in git(*args, "-z").split("\0") if p]
 
 
 def covers(named, rel):
@@ -75,24 +94,18 @@ def covers(named, rel):
 
 def main(argv):
     os.chdir(ROOT)
-    tracked = set(git("ls-files").splitlines())
-    dirs = {os.path.dirname(p) for p in tracked}
-    while "" not in dirs and dirs:
-        more = {os.path.dirname(d) for d in dirs} - dirs
-        if not more:
-            break
-        dirs |= more
-    exists = tracked | dirs
+    tracked = set(zlist("ls-files"))
+    exists = tracked | parents(tracked)
     if "--staged" in argv:
         nested = tuple(d + "/" for d in nested_copies())
-        files = [f for f in git("diff", "--cached", "--relative", "--name-only",
-                                "--diff-filter=ACMR").splitlines() if f and not (nested and f.startswith(nested))]
+        files = [f for f in zlist("diff", "--cached", "--relative", "--name-only", "--diff-filter=ACMR")
+                 if not (nested and f.startswith(nested))]
         staged_wiki = any(f.startswith(".wiki/") for f in files)
         real = content_changed()
         files = [f for f in files if f in real]
         summaries, refs = {}, {}
         for path, text in pages():
-            m = re.search(r"^source_path: \.\./(\S+)$", text, re.M)
+            m = SOURCE_PATH.search(text)
             if m:
                 summaries[m.group(1)] = path
             for p in named_paths(text):
@@ -108,7 +121,9 @@ def main(argv):
                     print(f"wiki: warning: {rel} changed and no .wiki page is staged; check "
                           f"{', '.join(sorted(hit)[:3])} (.wiki/AGENTS.md)", file=sys.stderr)
         return 0
-    ever = set(git("log", "--all", "--relative", "--format=", "--name-only", "--diff-filter=D").splitlines())
+    # --no-renames: a renamed file is gone under its old name (git reports it as R, not D, otherwise)
+    ever = set(zlist("log", "--all", "--relative", "--no-renames", "--format=", "--name-only", "--diff-filter=D"))
+    ever |= parents(ever)  # a removed folder: it held deleted files and no tracked one is left in it
     for path, text in pages():
         gone = sorted(p for p in named_paths(text) if p in ever and p not in exists and not os.path.exists(p))
         if gone:

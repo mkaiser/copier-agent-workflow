@@ -424,6 +424,19 @@ printf -- '---\ntitle: Z\ntype: concept\n---\nSee `src/gone.txt` and `src/local.
 echo g > src/gone.txt; echo l > src/local.txt; git add .wiki src && git commit -qm z --no-verify
 git rm -q src/gone.txt; git rm -q --cached src/local.txt; git commit -qm untrack --no-verify
 out=$(python3 .wiki/tools/check.py); [[ $out == *'names removed paths: src/gone.txt' ]]
+# a renamed file, a removed folder and a root-level file count too; a quoted source_path and a
+# non-ASCII doc name give the staged warning
+printf -- '---\ntitle: Y\ntype: concept\n---\nSee `src/ren.txt`, `src/olddir/` and `rootfile.txt`.\n' > .wiki/wiki/concepts/y.md
+mkdir -p src/olddir; echo r > src/ren.txt; echo o > src/olddir/o.txt; echo t > rootfile.txt
+git add .wiki src rootfile.txt && git commit -qm y --no-verify
+git mv src/ren.txt src/ren2.txt; git rm -qr src/olddir; git rm -q rootfile.txt; git commit -qm gone2 --no-verify
+out=$(python3 .wiki/tools/check.py | grep 'concepts/y.md'); [[ $out == *'names removed paths: rootfile.txt, src/olddir, src/ren.txt' ]]
+mkdir -p doc; echo a > 'doc/Über.md'; mkdir -p .wiki/wiki/sources
+printf -- '---\ntitle: U\ntype: source\nsource_path: "../doc/Über.md"\n---\nSummary.\n' > .wiki/wiki/sources/u.md
+git add doc .wiki && git commit -qm u --no-verify
+echo b >> 'doc/Über.md'; git add doc
+python3 .wiki/tools/check.py --staged 2>&1 | grep -q 'doc/Über.md changed, .wiki/wiki/sources/u.md not staged'
+git reset -q; git checkout -q -- doc; git rm -q 'doc/Über.md' .wiki/wiki/sources/u.md .wiki/wiki/concepts/y.md; git commit -qm cleanup --no-verify
 [[ $out != *local.txt* ]]
 rm -f src/local.txt .wiki/wiki/concepts/z.md; git add -A .wiki && git commit -qm z-gone --no-verify
 # a host without a working python3 (Windows Store alias): the hook skips with a warning, exit 0
