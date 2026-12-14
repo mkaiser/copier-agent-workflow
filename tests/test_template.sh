@@ -450,7 +450,7 @@ git rm -q src/gone.txt; git rm -q --cached src/local.txt; git commit -qm untrack
 out=$(python3 .wiki/tools/check.py); [[ $out == *'names removed paths: src/gone.txt' ]]
 # a renamed file, a removed folder and a root-level file count too; a quoted source_path and a
 # non-ASCII doc name give the staged warning
-printf -- '---\ntitle: Y\ntype: concept\n---\nSee `src/ren.txt`, `src/olddir/` and `rootfile.txt`.\n' > .wiki/wiki/concepts/y.md
+printf -- '---\ntitle: Y\ntype: concept\n---\nSee `src/ren.txt`, `src/olddir/` and `rootfile.txt`; `olddir` and `src` are words.\n' > .wiki/wiki/concepts/y.md
 mkdir -p src/olddir; echo r > src/ren.txt; echo o > src/olddir/o.txt; echo t > rootfile.txt
 git add .wiki src rootfile.txt && git commit -qm y --no-verify
 git mv src/ren.txt src/ren2.txt; git rm -qr src/olddir; git rm -q rootfile.txt; git commit -qm gone2 --no-verify

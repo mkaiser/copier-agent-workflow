@@ -7,8 +7,8 @@
                       copier-agent-workflow-wiki-cleanup skill); a path git stopped tracking
                       that is still on disk (made gitignored, a local settings file) exists
 
-A page "names" a path when it writes it in backticks and the path is (or was) tracked, a file
-in the root (`Makefile`) included. A named file covers itself; a named folder covers the files
+A page "names" a path when it writes it in backticks and the path is (or was) tracked; a word
+without a slash only as a file in the root (`Makefile`; once removed, only with an extension). A named file covers itself; a named folder covers the files
 directly in it, not its subfolders. A renamed file and a removed folder count as removed.
 The working method's own and generated files (backlog/, .agents/, .claude/, .wiki/, .githooks/,
 .codex/, .cursor/, .mcp.json, AGENTS.workflow.md, .copier-answers.yml) never trigger the
@@ -66,8 +66,11 @@ def pages():
                     yield path, f.read()
 
 
-def named_paths(text):
-    return {m.rstrip("/").rstrip(".,;:") for m in TICKED.findall(text)} - {""}
+def named_paths(text, root_files):
+    """the backticked words that can be paths: one with a slash (`src/x.py`, `docs/`), or the name
+    of a file in the root (`Makefile`); a bare word is never a folder (`skills`, `wiki` are words)"""
+    return {m.rstrip("/").rstrip(".,;:") for m in TICKED.findall(text)
+            if "/" in m or m.rstrip(".,;:") in root_files} - {""}
 
 
 def parents(paths):
@@ -96,6 +99,7 @@ def main(argv):
     os.chdir(ROOT)
     tracked = set(zlist("ls-files"))
     exists = tracked | parents(tracked)
+    root_files = {p for p in tracked if "/" not in p}
     if "--staged" in argv:
         nested = tuple(d + "/" for d in nested_copies())
         files = [f for f in zlist("diff", "--cached", "--relative", "--name-only", "--diff-filter=ACMR")
@@ -108,7 +112,7 @@ def main(argv):
             m = SOURCE_PATH.search(text)
             if m:
                 summaries[m.group(1)] = path
-            for p in named_paths(text):
+            for p in named_paths(text, root_files):
                 if p in exists:
                     refs.setdefault(p, set()).add(path)
         for rel in files:
@@ -123,9 +127,12 @@ def main(argv):
         return 0
     # --no-renames: a renamed file is gone under its old name (git reports it as R, not D, otherwise)
     ever = set(zlist("log", "--all", "--relative", "--no-renames", "--format=", "--name-only", "--diff-filter=D"))
+    # a removed root file counts by its extension (`CLAUDE.md`, `setup.py`): a bare word that once
+    # was a root entry (a submodule `wiki`, a link `workflow`) is a word in every page that writes it
+    root_files |= {p for p in ever if "/" not in p and "." in p.lstrip(".")}
     ever |= parents(ever)  # a removed folder: it held deleted files and no tracked one is left in it
     for path, text in pages():
-        gone = sorted(p for p in named_paths(text) if p in ever and p not in exists and not os.path.exists(p))
+        gone = sorted(p for p in named_paths(text, root_files) if p in ever and p not in exists and not os.path.exists(p))
         if gone:
             print(f"{path}: names removed paths: {', '.join(gone)}")
     return 0

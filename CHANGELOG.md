@@ -8,6 +8,12 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## v0.22.1
+
+- `.wiki/tools/check.py`: a backticked word without a slash is a path only as a file in the root
+  (`Makefile`; a removed one only with an extension), never as a folder: v0.22.0 reported pages
+  that write `skills` or `wiki` as words wherever a root entry of that name had ever been removed.
+
 ## v0.22.0
 
 - Skill copier-agent-workflow-save-session: a session's state saved without closing it (status
