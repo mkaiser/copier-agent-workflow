@@ -76,7 +76,7 @@ import summary  # noqa: E402
 
 # A reference: T-### followed by " (" is fine; a bare T-### or an old T### is not. Ranges
 # written "T-077–T-086" need each end briefed too.
-BARE_REF = re.compile(r"(?<![\w/-])(T-\d{3})(?!\d)(?! \()|(?<![\w/-])(T\d{3})(?![\d\w])")
+BARE_REF = re.compile(r"(?<![\w/-])(T-\d{3,})(?!\d)(?! \()|(?<![\w/-])(T\d{3,})(?![\d\w])")
 FENCE = re.compile(r"```.*?```", re.S)
 CODE = re.compile(r"`[^`\n]*`")
 
@@ -205,7 +205,7 @@ def check_refs(staged, errs, known):
         paths = [os.path.join(r, f) for d in REF_DIRS for r, _, fs in os.walk(d) for f in sorted(fs)
                  if f.endswith(".md")]
         for p in paths + (["AGENTS.md"] if os.path.isfile("AGENTS.md") else []):
-            with open(p, encoding="utf-8") as fh:
+            with open(p, encoding="utf-8", errors="replace") as fh:
                 files[p] = fh.read()
     for path, text in files.items():
         if text is None or path == summary.OUT:
@@ -222,7 +222,7 @@ def check_refs(staged, errs, known):
 
 MARKER = "REMOVE-WHEN("
 REMOVE_WHEN = re.compile(r"REMOVE-WHEN\(([^()\n]*)\)")
-TASK_TRIGGER = re.compile(r"T-\d{3}")
+TASK_TRIGGER = re.compile(r"T-\d{3,}")
 UPSTREAM_TRIGGER = re.compile(r"[^()\n]+, [\w.-]+/[\w.-]+#\d+")
 
 
@@ -245,11 +245,15 @@ def check_remove_when(staged, errs):
     skip = [":!*.md", ":(exclude,glob)**/backlog/tools/check.py",
             *(f":(exclude){d}/" for d in own_backlogs())]
     r = subprocess.run(["git", "-c", "submodule.recurse=false", "grep", "-z", "-n", "-I", "-F", *(["--cached"] if staged else []),
-                        MARKER, "--", ".", *skip], capture_output=True, text=True)
+                        MARKER, "--", ".", *skip], capture_output=True)
     if r.returncode > 1:
-        errs.append(f"REMOVE-WHEN check: git grep failed: {r.stderr.strip()}")
+        errs.append(f"REMOVE-WHEN check: git grep failed: {r.stderr.decode('utf-8', 'replace').strip()}")
         return
-    for rec in r.stdout.splitlines():
+    # bytes, split at \n only: a cp1252 file decodes with replacements, and a form feed or
+    # U+2028 inside a line (str.splitlines breaks there) ends no record
+    for rec in r.stdout.decode("utf-8", "replace").split("\n"):
+        if rec.count("\0") < 2:
+            continue
         path, n, line = rec.split("\0", 2)
         pos = line.find(MARKER)
         while pos >= 0:
@@ -349,7 +353,7 @@ def check_conflicts(staged, errs):
                 with open(p, encoding="utf-8", errors="replace") as fh:
                     files[p] = fh.read()
     for path, text in files.items():
-        if re.search(r"^(<{7}|>{7}) ", text, re.M) or re.search(r"^={7}$", text, re.M):
+        if re.search(r"^(<{7}|>{7}) ", text, re.M):
             errs.append(f"{path}: conflict marker")
 
 

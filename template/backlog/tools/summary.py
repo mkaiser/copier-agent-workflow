@@ -45,8 +45,15 @@ def first_sentence(text):
     return text[:m.start()] if m else text
 
 
+def ordinal(task):
+    try:
+        return float(task.get("ordinal") or 1e9)
+    except (TypeError, ValueError):
+        return 1e9
+
+
 def ref(task):
-    return f"{task['id']} ({task['title']})"
+    return f"{task['id']} ({task.get('title', '')})"
 
 
 def link(path, task):
@@ -62,7 +69,7 @@ def render(staged=False):
         tasks[fm["id"]] = fm
         paths[fm["id"]] = path
     milestones = sorted(((fm["id"], fm.get("title", fm["id"])) for _, fm, _ in bf.load("milestones", staged)),
-                        key=lambda m: int(m[0].split("-")[1]))
+                        key=lambda m: (int(re.sub(r"\D", "", m[0]) or 0), m[0]))
     drafts = bf.load("drafts", staged)
     archived = [fm for _, fm, _ in bf.load("archive/tasks", staged)]
     topics = bf.config(staged).get("topic_labels", [])
@@ -93,7 +100,7 @@ def render(staged=False):
             cell(rebase(first_sentence(t["_desc"]))), cell(deps), cell(rebase(needs))]) + " |"
 
     def order(tids):
-        return sorted(tids, key=lambda i: (float(tasks[i].get("ordinal", 1e9) or 1e9), bf.task_num(i) or 0))
+        return sorted(tids, key=lambda i: (ordinal(tasks[i]), bf.task_num(i) or 0))
 
     titles = dict(milestones)
     waiting = {s: order([i for i, t in tasks.items() if t.get("status") == s]) for s in bf.WAITING}

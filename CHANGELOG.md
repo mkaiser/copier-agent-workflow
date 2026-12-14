@@ -19,8 +19,31 @@ moves every project that crosses the release; "Manual:" is only for what needs j
   The auto mode rule names the new job, and the hook reports an older release's rule as
   missing (it matched by name only, so auto mode would have denied the new job without a word).
 
-Manual: `bash .agents/tools/setup.sh` rewrites the auto mode rule in `~/.claude/settings.json`
-and writes the skill's Claude entry; sessions started before it keep their old job.
+- Guard `git_bypass.py` splits a command where the shell does, quotes respected. Missed before:
+  `--no-verify` after a heredoc message (`git commit -m "$(cat <<'EOF' … EOF)" --no-verify`), in a
+  subshell or `$( )`, on a continued line, abbreviated (`--no-verif`), `git.exe`. Blocked before
+  without reason: a multi-line or `;`-holding commit message naming `-n`, `--no-verify` or
+  `git update-ref`, `git grep -e --no-verify`, `git log --grep`, `git config get core.hooksPath`,
+  `git commit -uno`, `echo git commit-tree …`.
+- The guard hook fails closed: a call it cannot read (broken JSON, an unexpected shape) and a guard
+  that dies with any exit code (Windows' `python3` store alias: 49) block; Claude Code ran the tool
+  on every exit code but 2. stdin is read as UTF-8 bytes (a native Windows python decoded cp1252
+  and let the call pass).
+- `stale_index.py` covers a submodule pointer (a stale temp index put it back unnoticed: the
+  pointer's commit is not in the repository's own object store) and no longer puts every staged
+  path on one command line (a commit of some 20 000 files failed with "Argument list too long").
+- `backlog/tools/check.py`: no crash on a non-UTF-8 file, or on a form feed or U+2028 in a
+  REMOVE-WHEN line; task ids past T-999 are ids (bare references, REMOVE-WHEN); a setext heading
+  underline (`=======`) is no conflict marker; a CRLF task blob in the index parses.
+  `summary.py` renders a task without a title, with a non-numeric `ordinal`, and a milestone id
+  without a number, so check.py's own finding is printed instead of a traceback.
+- Docs: the README counted six milestones (five); the port-method skill names OpenCode's and
+  Kilo's rendered files, the guard hook and `.agents/guards/git_bypass.py` in the linter exclusions.
+
+Manual: `bash .agents/tools/setup.sh` rewrites the auto mode rule in `~/.claude/settings.json`,
+writes the skill's Claude entry and registers the guard's new hook command (commit
+`.claude/settings.json`, `.codex/hooks.json`, `.cursor/hooks.json`: `guard.py --check` in the
+pre-commit hook fails until then); sessions started before it keep their old keep-alive job.
 
 ## v0.21.1
 

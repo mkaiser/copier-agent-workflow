@@ -46,7 +46,7 @@ def _flow_list(v):
 
 def parse(text):
     """-> (frontmatter dict, body str). Raises ValueError on a missing frontmatter."""
-    m = re.match(r"\ufeff?---\n(.*?)\n---\n?(.*)", text, re.S)
+    m = re.match(r"\ufeff?---\n(.*?)\n---\n?(.*)", text.replace("\r\n", "\n"), re.S)
     if not m:
         raise ValueError("no frontmatter")
     fm, key = {}, None
@@ -128,7 +128,7 @@ def read_files(subdir, staged=False):
         if os.path.isdir(d):
             for f in sorted(os.listdir(d)):
                 if f.endswith(".md"):
-                    with open(os.path.join(d, f), encoding="utf-8") as fh:
+                    with open(os.path.join(d, f), encoding="utf-8", errors="replace") as fh:
                         out[os.path.join(d, f)] = fh.read()
     return out
 
