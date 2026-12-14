@@ -498,13 +498,13 @@ printf -- '---\ntitle: Z\ntype: concept\n---\nSee `src/gone.txt` and `src/local.
 echo g > src/gone.txt; echo l > src/local.txt; git add .wiki src && git commit -qm z --no-verify
 git rm -q src/gone.txt; git rm -q --cached src/local.txt; git commit -qm untrack --no-verify
 out=$(python3 .wiki/tools/check.py); [[ $out == *'names removed paths: src/gone.txt' ]]
-# a renamed file, a removed folder and a root-level file count too; a quoted source_path and a
-# non-ASCII doc name give the staged warning
-printf -- '---\ntitle: Y\ntype: concept\n---\nSee `src/ren.txt`, `src/olddir/` and `rootfile.txt`; `olddir` and `src` are words.\n' > .wiki/wiki/concepts/y.md
-mkdir -p src/olddir; echo r > src/ren.txt; echo o > src/olddir/o.txt; echo t > rootfile.txt
-git add .wiki src rootfile.txt && git commit -qm y --no-verify
-git mv src/ren.txt src/ren2.txt; git rm -qr src/olddir; git rm -q rootfile.txt; git commit -qm gone2 --no-verify
-out=$(python3 .wiki/tools/check.py | grep 'concepts/y.md'); [[ $out == *'names removed paths: rootfile.txt, src/olddir, src/ren.txt' ]]
+# a renamed file, a removed folder and a root-level file count too, a removed root file whose name a
+# subfolder still tracks does not; a quoted source_path and a non-ASCII doc name give the staged warning
+printf -- '---\ntitle: Y\ntype: concept\n---\nSee `src/ren.txt`, `src/olddir/` and `rootfile.txt`; `olddir` and `src` are words; `ci.yml` lives in src.\n' > .wiki/wiki/concepts/y.md
+mkdir -p src/olddir; echo r > src/ren.txt; echo o > src/olddir/o.txt; echo t > rootfile.txt; echo c > ci.yml; echo c > src/ci.yml
+git add .wiki src rootfile.txt ci.yml && git commit -qm y --no-verify
+git mv src/ren.txt src/ren2.txt; git rm -qr src/olddir; git rm -q rootfile.txt ci.yml; git commit -qm gone2 --no-verify
+out=$(python3 .wiki/tools/check.py | grep 'concepts/y.md'); [[ $out == *'names removed paths: rootfile.txt, src/olddir, src/ren.txt' ]] && [[ $out != *ci.yml* ]]
 mkdir -p doc; echo a > 'doc/Über.md'; mkdir -p .wiki/wiki/sources
 printf -- '---\ntitle: U\ntype: source\nsource_path: "../doc/Über.md"\n---\nSummary.\n' > .wiki/wiki/sources/u.md
 git add doc .wiki && git commit -qm u --no-verify

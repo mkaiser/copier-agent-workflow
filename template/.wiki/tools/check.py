@@ -9,7 +9,8 @@
                       that is still on disk (made gitignored, a local settings file) exists
 
 A page "names" a path when it writes it in backticks and the path is (or was) tracked; a word
-without a slash only as a file in the root (`Makefile`; once removed, only with an extension). A named file covers itself; a named folder covers the files
+without a slash only as a file in the root (`Makefile`; once removed, only with an extension and only while
+no subfolder tracks a file of that name). A named file covers itself; a named folder covers the files
 directly in it, not its subfolders. A renamed file and a removed folder count as removed.
 The working method's own and generated files (backlog/, .agents/, .claude/, .wiki/, .githooks/,
 .codex/, .cursor/, .mcp.json, AGENTS.workflow.md, .copier-answers.yml) never trigger the
@@ -137,8 +138,11 @@ def main(argv):
     # was a root entry (a submodule `wiki`, a link `workflow`) is a word in every page that writes it
     root_files |= {p for p in ever if "/" not in p and "." in p.lstrip(".")}
     ever |= parents(ever)  # a removed folder: it held deleted files and no tracked one is left in it
+    # a bare name still tracked in a subfolder (`.gitlab-ci.yml` of an image folder) is that file
+    elsewhere = {os.path.basename(p) for p in tracked if "/" in p}
     for path, text in pages():
-        gone = sorted(p for p in named_paths(text, root_files) if p in ever and p not in exists and not os.path.exists(p))
+        gone = sorted(p for p in named_paths(text, root_files) if p in ever and p not in exists
+                      and not os.path.exists(p) and not ("/" not in p and p in elsewhere))
         if gone:
             print(f"{path}: names removed paths: {', '.join(gone)}")
     return 0

@@ -13,6 +13,8 @@ moves every project that crosses the release; "Manual:" is only for what needs j
 - `backlog/tools/check.py`: a bare `T-####` or old-style `T####` is a task reference only when that
   task exists; others are product names or part numbers (a Jetson module "T5000" failed the check
   since v0.22.0, when ids past T-999 became ids).
+- `.wiki/tools/check.py` (no flags): a backticked name of a removed root file is not reported where a
+  subfolder still tracks a file of that name (`.gitlab-ci.yml` of an image folder).
 
 ## v0.23.1
 
