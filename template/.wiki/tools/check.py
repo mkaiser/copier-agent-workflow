@@ -2,7 +2,8 @@
 """Keep the LLM wiki (.wiki/) in step with the repository. Warnings only; exit code 0.
 
   check.py --staged   precommit: a staged doc whose source summary is not staged, and a
-                      staged file a wiki page names when no .wiki page is staged at all
+                      staged file a wiki page names when no .wiki page is staged at all; a
+                      removed or renamed file counts (under its old name)
   check.py            report pages that name a repo path which no longer exists (for the
                       copier-agent-workflow-wiki-cleanup skill); a path git stopped tracking
                       that is still on disk (made gitignored, a local settings file) exists
@@ -104,25 +105,30 @@ def main(argv):
         nested = tuple(d + "/" for d in nested_copies())
         files = [f for f in zlist("diff", "--cached", "--relative", "--name-only", "--diff-filter=ACMR")
                  if not (nested and f.startswith(nested))]
-        staged_wiki = any(f.startswith(".wiki/") for f in files)
+        # removed, or renamed away (--no-renames: the old name as a deletion): a page naming it goes stale
+        gone = [f for f in zlist("diff", "--cached", "--relative", "--name-only", "--no-renames", "--diff-filter=D")
+                if not (nested and f.startswith(nested))]
+        staged_wiki = any(f.startswith(".wiki/") for f in files + gone)
         real = content_changed()
         files = [f for f in files if f in real]
+        known = exists | set(gone) | parents(set(gone))
+        root_files |= {f for f in gone if "/" not in f}
         summaries, refs = {}, {}
         for path, text in pages():
             m = SOURCE_PATH.search(text)
             if m:
                 summaries[m.group(1)] = path
             for p in named_paths(text, root_files):
-                if p in exists:
+                if p in known:
                     refs.setdefault(p, set()).add(path)
-        for rel in files:
+        for rel, what in [(f, "changed") for f in files] + [(f, "removed") for f in gone]:
             s = summaries.get(rel)
             if s and s not in files:
-                print(f"wiki: warning: {rel} changed, {s} not staged (.wiki/AGENTS.md)", file=sys.stderr)
+                print(f"wiki: warning: {rel} {what}, {s} not staged (.wiki/AGENTS.md)", file=sys.stderr)
             if not staged_wiki and not rel.startswith(METHOD):
                 hit = set().union(*(v for k, v in refs.items() if covers(k, rel)))
                 if hit:
-                    print(f"wiki: warning: {rel} changed and no .wiki page is staged; check "
+                    print(f"wiki: warning: {rel} {what} and no .wiki page is staged; check "
                           f"{', '.join(sorted(hit)[:3])} (.wiki/AGENTS.md)", file=sys.stderr)
         return 0
     # --no-renames: a renamed file is gone under its old name (git reports it as R, not D, otherwise)

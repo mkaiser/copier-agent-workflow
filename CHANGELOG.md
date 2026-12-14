@@ -8,6 +8,19 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## Unreleased
+
+- `.wiki/tools/check.py --staged` (pre-commit): a staged removal or rename of a file a wiki page names warns
+  like a change, under the old name (`src/a.txt removed and no .wiki page is staged`); before, the page went
+  stale silently until the next wiki cleanup.
+- Tests: check.py's findings (duplicate or reused ids, id against file name, long titles, unknown status,
+  milestone and label, topic and actor labels, dependencies and parents, duplicate milestones, conflict markers,
+  the `T###` form, Recurring without a trigger, config gaps), summary.py (`--stdout`, drafts, tasks without a
+  section, an epic's parts, rebased links), next.py (`--actor`, `--all`, epics), stubs.py's two refusals,
+  rename_status.py (block and flow lists, `default_status`, CRLF, a failed render) and derive.py (labels at
+  column 0, no labels key, CRLF) are tested now. `| grep -q` in the tests reads the whole output first
+  (`has`): under `pipefail` an early grep exit failed a writer still writing.
+
 ## v0.23.0
 
 - `.claude/settings.json` (mcp.py): a `permissions.ask` rule for `bash .agents/tools/setup.sh`. Auto mode's

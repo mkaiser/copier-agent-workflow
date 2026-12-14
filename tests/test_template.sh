@@ -2,6 +2,9 @@
 # Copy the template into an empty repo, create tasks with the Backlog.md CLI, and require the
 # backlog validator to pass. Needs copier and the `backlog` CLI on PATH.
 set -euo pipefail
+# `producer | has <grep args>`: grep -q on the whole output. A plain `| grep -q` exits at the first
+# match, and a producer still writing then dies of SIGPIPE, which pipefail turns into a failure.
+has() { local out; out=$(cat); grep -q "$@" <<<"$out"; }
 SRC=$(cd "$(dirname "$0")/.." && pwd)
 # every mktemp below lands in one folder, removed on exit: a failing run leaves nothing behind either
 TMPROOT=$(mktemp -d); export TMPDIR="$TMPROOT"
@@ -87,10 +90,10 @@ python3 backlog/tools/check.py
 python3 backlog/tools/check.py --staged
 # v0.16.2: `create -p` mints a sub-id; check.py names the fix (a part keeps an id of its own).
 backlog task create "Sub part" -p T-001 -m Next -l repo,agent -d "A part." --plain >/dev/null
-{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "is a sub-id (\`backlog task create -p\`)"
+{ python3 backlog/tools/check.py 2>&1 || true; } | has "is a sub-id (\`backlog task create -p\`)"
 git checkout -q -- backlog && git clean -qfd backlog
 python3 backlog/tools/check.py
-python3 backlog/tools/next.py | grep -A1 '^Recurring, due:' | grep -q 'T-003 (Weekly review)'
+python3 backlog/tools/next.py | grep -A1 '^Recurring, due:' | has 'T-003 (Weekly review)'
 # An event-triggered recurring task (no due_date) is listed with its event, never hidden.
 F=$(ls backlog/tasks/t-003*.md); cp "$F" "$DST/.t003"
 python3 - "$F" <<'EOF2'
@@ -99,10 +102,10 @@ s = open(sys.argv[1]).read()
 s = re.sub(r"(?m)^due_date:.*\n", "", s).replace("\n---\n", '\nrequires: ["event: image bump"]\n---\n', 1)
 open(sys.argv[1], "w").write(s)
 EOF2
-python3 backlog/tools/next.py | grep -A1 '^Recurring, on event' | grep -q 'T-003 (Weekly review).*event: image bump'
+python3 backlog/tools/next.py | grep -A1 '^Recurring, on event' | has 'T-003 (Weekly review).*event: image bump'
 # a recurring trigger is a due_date or an event:, never another kind
 sed -i 's/"event: image bump"/"go: the maintainer says so"/' "$F"
-{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "a Recurring task's trigger is a due_date or an \`event:\`"
+{ python3 backlog/tools/check.py 2>&1 || true; } | has "a Recurring task's trigger is a due_date or an \`event:\`"
 sed -i 's/"go: the maintainer says so"/"event: image bump"/' "$F"
 # Without the CLI's doctor (the pre-commit run): a dependency cycle, an archived id used twice
 # and an archived file that does not parse are findings of check.py itself.
@@ -113,7 +116,7 @@ s = open(sys.argv[1]).read()
 s = re.sub(r"(?m)^dependencies:.*\n(?:[ \t]*- .*\n)*", "", s).replace("\n---\n", '\ndependencies: ["T-002"]\n---\n', 1)
 open(sys.argv[1], "w").write(s)
 EOF2
-{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "T-001 waits on itself (a dependency cycle through T-002)"
+{ python3 backlog/tools/check.py 2>&1 || true; } | has "T-001 waits on itself (a dependency cycle through T-002)"
 cp "$DST/.t001" "$G"; rm "$DST/.t001"
 mkdir -p backlog/archive/tasks
 printf -- '---\nid: T-900\ntitle: Old one\n---\n' > "backlog/archive/tasks/t-900 - Old-one.md"
@@ -125,23 +128,23 @@ grep -q "t-901 - Broken.md: no frontmatter (an archived task" "$DST/.arch"
 rm "$DST/.arch" backlog/archive/tasks/t-90[01]*.md
 # A due_date that is no ISO date: check.py fails it, next.py names it instead of mis-sorting it.
 cp "$DST/.t003" "$F"; sed -i "s/^due_date:.*/due_date: '14.12.2099'/" "$F"
-{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "due_date '14.12.2099' is no date"
-python3 backlog/tools/next.py | grep -A1 '^Bad due_date' | grep -q 'T-003 (Weekly review)'
-if python3 backlog/tools/next.py | grep -A1 '^Recurring, due:' | grep -q 'T-003'; then exit 1; fi
+{ python3 backlog/tools/check.py 2>&1 || true; } | has "due_date '14.12.2099' is no date"
+python3 backlog/tools/next.py | grep -A1 '^Bad due_date' | has 'T-003 (Weekly review)'
+if python3 backlog/tools/next.py | grep -A1 '^Recurring, due:' | has 'T-003'; then exit 1; fi
 cp "$DST/.t003" "$F"; rm "$DST/.t003"
-if python3 backlog/tools/next.py | grep -q '^Recurring, on event'; then exit 1; fi
+if python3 backlog/tools/next.py | has '^Recurring, on event'; then exit 1; fi
 python3 backlog/tools/check.py
 # A recurring task has a status of its own, never Ready: derive.py sets it, check.py holds it.
 grep -qx 'status: Recurring' backlog/tasks/t-003*.md
 sed -i 's/^status: Recurring$/status: Ready/' backlog/tasks/t-003*.md
 if python3 backlog/tools/check.py >/dev/null 2>&1; then exit 1; fi
-python3 backlog/tools/derive.py | grep -q 'T-003: Ready -> Recurring'
+python3 backlog/tools/derive.py | has 'T-003: Ready -> Recurring'
 python3 backlog/tools/check.py
 grep -q '^| \[T-002 (Second task)\].*| Dependency | 1 |' backlog/SUMMARY.md
 # v0.16.13: a Verify task names the run that proves it (an event: or hands: need, or an open dependency).
 f=$(ls backlog/tasks/t-001*.md); cp "$f" "$DST/.t1"
 sed -i 's/^status: Ready$/status: Verify/' "$f"
-{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q 'a Verify task names the run that proves it'
+{ python3 backlog/tools/check.py 2>&1 || true; } | has 'a Verify task names the run that proves it'
 sed -i 's/^dependencies: \[\]$/dependencies: []\nrequires:\n  - "event: next recreate"/' "$f"
 python3 backlog/tools/derive.py >/dev/null; grep -qx 'status: Verify' "$f"
 python3 backlog/tools/summary.py && python3 backlog/tools/check.py
@@ -152,22 +155,22 @@ backlog task create "Needs hands" -m Future -l repo,person -d "Needs a person." 
 f=$(ls backlog/tasks/t-004*.md)
 sed -i 's/^\(milestone: .*\)$/\1\nrequires:\n  - "two free SATA ports"/' "$f"
 if python3 backlog/tools/derive.py >/dev/null 2>&1; then exit 1; fi   # set -e ignores a `!` command
-{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "requires: 'two free SATA ports' needs a kind"
+{ python3 backlog/tools/check.py 2>&1 || true; } | has "requires: 'two free SATA ports' needs a kind"
 sed -i 's/^  - "two free SATA ports"$/  - "hands: two free SATA ports"/' "$f"
-python3 backlog/tools/derive.py | grep -q 'T-004: Ready -> Hands'
+python3 backlog/tools/derive.py | has 'T-004: Ready -> Hands'
 python3 backlog/tools/summary.py && python3 backlog/tools/check.py
 sed -i 's/^  - "hands: two free SATA ports"$/  - "hands: two free SATA ports"\n  - "upstream-release: tool >= 2.0"/' "$f"
-python3 backlog/tools/derive.py | grep -q 'T-004: Hands -> Upstream-release'
+python3 backlog/tools/derive.py | has 'T-004: Hands -> Upstream-release'
 sed -i 's/^dependencies: \[\]$/dependencies:\n  - T-001/' "$f"
-python3 backlog/tools/derive.py | grep -q 'T-004: Upstream-release -> Dependency'
+python3 backlog/tools/derive.py | has 'T-004: Upstream-release -> Dependency'
 sed -i 's/^  - "upstream-release: tool >= 2.0"$/  - "on-demand: a site that wants it"/' "$f"
-python3 backlog/tools/derive.py | grep -q 'T-004: Dependency -> On-demand'
-python3 backlog/tools/next.py --waiting on-demand | grep -q 'T-004 (Needs hands).*T-001 (First task); hands: two free SATA ports; on-demand: a site'
+python3 backlog/tools/derive.py | has 'T-004: Dependency -> On-demand'
+python3 backlog/tools/next.py --waiting on-demand | has 'T-004 (Needs hands).*T-001 (First task); hands: two free SATA ports; on-demand: a site'
 python3 backlog/tools/summary.py
 grep -q '^Waiting (see \[Waiting\](#waiting)): On-demand 1, Dependency 1\.$' backlog/SUMMARY.md
 grep -q '^### On-demand (1)$' backlog/SUMMARY.md
 sed -i 's/^status: On-demand$/status: Hands/' "$f"
-{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "status Hands but On-demand"
+{ python3 backlog/tools/check.py 2>&1 || true; } | has "status Hands but On-demand"
 git rm -q --cached --ignore-unmatch "$f"; rm "$f"
 python3 backlog/tools/derive.py; python3 backlog/tools/summary.py; python3 backlog/tools/check.py
 test -f AGENTS.workflow.md && test ! -e AGENTS.general.md
@@ -182,13 +185,13 @@ printf -- '---\nname: own-skill\ndescription: A project skill.\n---\n\nBody.\n' 
 python3 backlog/tools/stubs.py >/dev/null
 grep -q 'Claude Code stub: follow `.agents/skills/own-skill/SKILL.md`' .claude/skills/own-skill/SKILL.md
 git add -A && git commit -qm "own skill"
-python3 backlog/tools/stubs.py | (! grep -q .)   # the template's own stubs are already current
+python3 backlog/tools/stubs.py | (! has .)   # the template's own stubs are already current
 # v0.10.0: a task reference in AGENTS.md or a skill needs its brief too.
 echo 'See T-001.' >> AGENTS.md
-{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "AGENTS.md:.*'T-001' needs the form"
+{ python3 backlog/tools/check.py 2>&1 || true; } | has "AGENTS.md:.*'T-001' needs the form"
 git checkout -q -- AGENTS.md
 echo 'See T-001.' >> .agents/skills/own-skill/SKILL.md
-{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "own-skill/SKILL.md:.*'T-001' needs the form"
+{ python3 backlog/tools/check.py 2>&1 || true; } | has "own-skill/SKILL.md:.*'T-001' needs the form"
 git checkout -q -- .agents/skills/own-skill/SKILL.md
 # v0.12.0: REMOVE-WHEN markers in code: an open task, a fix outside the repo and a declared
 # project form pass; a closed task and an unknown form fail; markdown (prose about the forms) never.
@@ -199,11 +202,11 @@ python3 backlog/tools/check.py
 printf '# REMOVE-WHEN(T-001): caf\xe9\n# REMOVE-WHEN(T-001): a\fb\n' > tmp_bytes.sh && git add tmp_bytes.sh
 python3 backlog/tools/check.py
 printf '# REMOVE-WHEN(T-1999): d\n' >> tmp_bytes.sh
-{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "REMOVE-WHEN(T-1999): T-1999 is not an open task"
+{ python3 backlog/tools/check.py 2>&1 || true; } | has "REMOVE-WHEN(T-1999): T-1999 is not an open task"
 printf '# REMOVE-WHEN(T-001 (First task)): with its brief\n# REMOVE-WHEN(T-001 (First task) is done, owner/repo#7): e\n' > tmp_bytes.sh
 python3 backlog/tools/check.py
 printf '# remove-when (T-001): f\n' >> tmp_bytes.sh
-{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "tmp_bytes.sh:3: 'remove-when (': write the marker as REMOVE-WHEN"
+{ python3 backlog/tools/check.py 2>&1 || true; } | has "tmp_bytes.sh:3: 'remove-when (': write the marker as REMOVE-WHEN"
 git rm -qf tmp_bytes.sh
 # a reference with another brief than the task's title is named (a note after the title is fine);
 # a ~~~ fence and a double-backtick span are code; one need as a scalar `requires:` passes
@@ -221,7 +224,7 @@ test "$(grep -c 'doc/tmp_ref.md' "$DST/.ref")" = 2
 rm doc/tmp_ref.md "$DST/.ref"
 # a task whose SECTION markers were edited away is named
 G=$(ls backlog/tasks/t-001*.md); cp "$G" "$DST/.t001s"; sed -i '/SECTION:DESCRIPTION:END/d' "$G"
-{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "SECTION:… --> markers are broken"
+{ python3 backlog/tools/check.py 2>&1 || true; } | has "SECTION:… --> markers are broken"
 cp "$DST/.t001s" "$G"
 # a title with | or ] keeps its SUMMARY.md row and link; an e.g. does not end the description's sentence
 sed -i 's/^title: First task$/title: First | task]/' "$G"
@@ -252,13 +255,13 @@ EOF2
 if python3 backlog/tools/check.py 2>&1 | grep 'requires: must be'; then exit 1; fi
 cp "$DST/.t001" "$G"; rm "$DST/.t001"
 printf '# REMOVE-WHEN(soon): c\n' >> tmp_marker.py
-{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "tmp_marker.py:3: unknown REMOVE-WHEN form"
+{ python3 backlog/tools/check.py 2>&1 || true; } | has "tmp_marker.py:3: unknown REMOVE-WHEN form"
 sed -i 's/^remove_when_forms: \[\]$/remove_when_forms: ["soon"]/' backlog/config.yml
 python3 backlog/tools/check.py
 git add tmp_marker.py backlog/config.yml && python3 backlog/tools/check.py --staged
 printf 'REMOVE-WHEN(nonsense)\n' > tmp_marker.md && git add tmp_marker.md && python3 backlog/tools/check.py
 printf '# REMOVE-WHEN(T-999): d\n' >> tmp_marker.py
-{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "REMOVE-WHEN(T-999): T-999 is not an open task"
+{ python3 backlog/tools/check.py 2>&1 || true; } | has "REMOVE-WHEN(T-999): T-999 is not an open task"
 git reset -q -- tmp_marker.py tmp_marker.md && rm tmp_marker.py tmp_marker.md && git checkout -q -- backlog/config.yml
 # v0.14.0: a folder with a backlog of its own (a vendored layer, a nested copy) keeps its markers
 # out: they name its own tasks and forms.
@@ -266,7 +269,7 @@ mkdir -p vendor/layer/backlog && printf 'project_name: "layer"\n' > vendor/layer
 printf '# REMOVE-WHEN(T-999): e\n# REMOVE-WHEN(every user moved): f\n' > vendor/layer/tool.sh
 git add vendor && python3 backlog/tools/check.py && python3 backlog/tools/check.py --staged
 git rm -q --cached vendor/layer/backlog/config.yml
-{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "vendor/layer/tool.sh:1: REMOVE-WHEN(T-999)"
+{ python3 backlog/tools/check.py 2>&1 || true; } | has "vendor/layer/tool.sh:1: REMOVE-WHEN(T-999)"
 git rm -rq --cached vendor && rm -rf vendor
 # A submodule keeps its markers out, also with submodule.recurse=true (git grep then enters it,
 # git ls-files does not list its backlog).
@@ -285,11 +288,11 @@ rc=0; bash .agents/tools/precommit.sh --bogus 2>/dev/null || rc=$?; test "$rc" =
 # Without the Backlog.md CLI (CI), check.py skips doctor and still checks the rest.
 # python3 alone on PATH: its folder may hold the CLI too (npm -g into /usr/local/bin).
 P=$(mktemp -d); ln -s "$(command -v python3)" "$P/python3"
-PATH="$P:/usr/bin:/bin" python3 backlog/tools/check.py 2>&1 | grep -q 'doctor skipped'
+PATH="$P:/usr/bin:/bin" python3 backlog/tools/check.py 2>&1 | has 'doctor skipped'
 rm -rf "$P"
 # A CLI that does not execute (a glibc binary on musl) skips doctor too, without a finding.
 B=$(mktemp -d); printf '#!/bin/sh\necho "Error relocating backlog: symbol not found" >&2; exit 127\n' > "$B/backlog"; chmod +x "$B/backlog"
-PATH="$B:$PATH" python3 backlog/tools/check.py 2>&1 | grep -q 'does not run here (Error relocating'
+PATH="$B:$PATH" python3 backlog/tools/check.py 2>&1 | has 'does not run here (Error relocating'
 rm -rf "$B"
 # An existing AGENTS.md is kept; its skeleton is written beside it.
 U=$(mktemp -d)
@@ -303,7 +306,7 @@ cd "$V"; git init -q -b main; git config user.email test@example.invalid; git co
 copier copy --trust --defaults --vcs-ref v0.1.0 --data project_name=demo "$SRC" . >/dev/null
 echo "# Ours" >> AGENTS.md; git add -A; git commit -qm v1
 copier update --trust --defaults --vcs-ref HEAD >/dev/null
-cmp -s backlog/AGENTS.md "$SRC/template/backlog/AGENTS.md" && tail -1 AGENTS.md | grep -qx '# Ours'
+cmp -s backlog/AGENTS.md "$SRC/template/backlog/AGENTS.md" && tail -1 AGENTS.md | has -x '# Ours'
 test ! -e backlog/skills && test "$(ls backlog/milestones | grep -c '^m-5 ')" = 1
 test ! -e AGENTS.general.md
 # ... and drops the skills under their old names.
@@ -333,10 +336,10 @@ test ! -e .agents/skills/copier-agent-workflow-old-skill && test ! -e .claude/sk
 rm -r shared/.agents/skills/copier-agent-workflow-old-skill
 # A stub whose skill is gone is reported.
 mkdir -p .agents/skills/gone && printf -- '---\nname: gone\ndescription: x\n---\n\nStub: follow `shared/.agents/skills/gone/SKILL.md`.\n' > .agents/skills/gone/SKILL.md
-{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q 'agents/skills/gone/SKILL.md: entry of a skill that no longer exists'
+{ python3 backlog/tools/check.py 2>&1 || true; } | has 'agents/skills/gone/SKILL.md: entry of a skill that no longer exists'
 rm -r .agents/skills/gone
 git add -A && git commit -qm "with hook"
-git show HEAD:backlog/SUMMARY.md | grep -q 'T-001 (Hooked task)'
+git show HEAD:backlog/SUMMARY.md | has 'T-001 (Hooked task)'
 python3 backlog/tools/summary.py && python3 backlog/tools/check.py
 # v0.18.2: a commit from a temp index read before another commit landed would undo that commit:
 # the hook refuses it (stale_index.py), a rebuilt index commits, an undo in the worktree too passes.
@@ -347,7 +350,7 @@ rc=0; GIT_INDEX_FILE="$N/.stale-index" git commit -qm "stale" 2>"$N/.stale.err" 
 test "$rc" != 0 && grep -q 'shared.txt: back to its copy before' "$N/.stale.err"
 test "$(git show HEAD:shared.txt)" = two
 export GIT_INDEX_FILE="$N/.stale-index"; git read-tree HEAD; git add mine.txt; git commit -qm "fresh"; unset GIT_INDEX_FILE
-git reset -q; test "$(git show HEAD:shared.txt)" = two && git show HEAD:mine.txt | grep -qx mine
+git reset -q; test "$(git show HEAD:shared.txt)" = two && git show HEAD:mine.txt | has -x mine
 # An undo made in the worktree too is deliberate: it commits.
 printf 'one\n' > shared.txt && git add shared.txt && git commit -qm "deliberate undo"
 # A submodule pointer another session moved is covered too (its commit is not in this store).
@@ -402,7 +405,7 @@ python3 shared/backlog/tools/derive.py >/dev/null
 python3 shared/backlog/tools/summary.py
 python3 shared/backlog/tools/check.py
 git add shared && python3 shared/backlog/tools/summary.py --staged && python3 shared/backlog/tools/check.py --staged
-git diff --cached --name-only | grep -qx 'shared/backlog/SUMMARY.md'
+git diff --cached --name-only | has -x 'shared/backlog/SUMMARY.md'
 python3 backlog/tools/check.py --staged
 git reset -q
 # v0.6.0 nested_copies: the nested copy renders no agent files; the root runs its checks,
@@ -422,15 +425,15 @@ WT=$(mktemp -d); git worktree add -q --detach "$WT/wt" HEAD
 git worktree remove --force "$WT/wt"; rm -rf "$WT"
 cp shared/backlog/tasks/t-001*.md "$N/t.bak"
 sed -i 's/^status: .*/status: Bogus/' shared/backlog/tasks/t-001*.md
-{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q '^shared: '
+{ python3 backlog/tools/check.py 2>&1 || true; } | has '^shared: '
 git add -A; if bash .agents/tools/precommit.sh >/dev/null 2>&1; then exit 1; fi
 cp "$N/t.bak" shared/backlog/tasks/t-001*.md && git add -A && git reset -q
 sed -i 's/^nested_copies: .*/nested_copies: ["nowhere"]/' backlog/config.yml
-{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q 'nested_copies: nowhere holds no copy'
+{ python3 backlog/tools/check.py 2>&1 || true; } | has 'nested_copies: nowhere holds no copy'
 sed -i 's/^nested_copies: .*/nested_copies: ["shared"]/' backlog/config.yml
 # v0.6.0: a hook recorded without the executable bit (core.fileMode=false) fails check.py
 git update-index --chmod=-x .githooks/pre-commit
-{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q '.githooks/pre-commit: not executable in git'
+{ python3 backlog/tools/check.py 2>&1 || true; } | has '.githooks/pre-commit: not executable in git'
 git update-index --chmod=+x .githooks/pre-commit
 python3 backlog/tools/check.py
 # v0.7.1: setup.sh stages the bit alone, never the file's unstaged edits (another session's)
@@ -460,7 +463,7 @@ mkdir -p .wiki/wiki/concepts src/deep
 printf -- '---\ntitle: X\ntype: concept\n---\nSee `src/` and `backlog/`.\n' > .wiki/wiki/concepts/x.md
 echo a > src/a.txt; echo b > src/deep/b.txt; git add .wiki src && git commit -qm wiki --no-verify
 echo a2 > src/a.txt; git add src/a.txt
-python3 .wiki/tools/check.py --staged 2>&1 | grep -q 'src/a.txt changed'
+python3 .wiki/tools/check.py --staged 2>&1 | has 'src/a.txt changed'
 git reset -q; echo b2 > src/deep/b.txt; git add src/deep/b.txt
 out=$(python3 .wiki/tools/check.py --staged 2>&1); [[ $out != *'changed and no .wiki page'* ]]
 git reset -q; python3 backlog/tools/summary.py; git add backlog
@@ -476,8 +479,14 @@ printf 'c\r\n' > src/c.txt && git add src/c.txt && git commit -qm crlf --no-veri
 printf 'c\n' > src/c.txt && git add src/c.txt
 test -z "$(python3 .wiki/tools/check.py --staged 2>&1)"
 printf 'c2\n' > src/c.txt && git add src/c.txt
-python3 .wiki/tools/check.py --staged 2>&1 | grep -q 'src/c.txt changed and no .wiki page'
+python3 .wiki/tools/check.py --staged 2>&1 | has 'src/c.txt changed and no .wiki page'
 git reset -q
+# a staged rename or removal of a named file warns too, under its old name; the page staged with it does not
+git mv src/c.txt src/c2.txt
+python3 .wiki/tools/check.py --staged 2>&1 | has 'src/c.txt removed and no .wiki page is staged'
+echo 'Renamed.' >> .wiki/wiki/concepts/x.md; git add .wiki
+test -z "$(python3 .wiki/tools/check.py --staged 2>&1)"
+git reset -q -- .wiki; git checkout -q -- .wiki; git mv src/c2.txt src/c.txt; git reset -q
 # v0.16.14: a named path git deleted is removed; one still on disk (now gitignored) is not
 printf -- '---\ntitle: Z\ntype: concept\n---\nSee `src/gone.txt` and `src/local.txt`.\n' > .wiki/wiki/concepts/z.md
 echo g > src/gone.txt; echo l > src/local.txt; git add .wiki src && git commit -qm z --no-verify
@@ -494,7 +503,7 @@ mkdir -p doc; echo a > 'doc/Über.md'; mkdir -p .wiki/wiki/sources
 printf -- '---\ntitle: U\ntype: source\nsource_path: "../doc/Über.md"\n---\nSummary.\n' > .wiki/wiki/sources/u.md
 git add doc .wiki && git commit -qm u --no-verify
 echo b >> 'doc/Über.md'; git add doc
-python3 .wiki/tools/check.py --staged 2>&1 | grep -q 'doc/Über.md changed, .wiki/wiki/sources/u.md not staged'
+python3 .wiki/tools/check.py --staged 2>&1 | has 'doc/Über.md changed, .wiki/wiki/sources/u.md not staged'
 git reset -q; git checkout -q -- doc; git rm -q 'doc/Über.md' .wiki/wiki/sources/u.md .wiki/wiki/concepts/y.md; git commit -qm cleanup --no-verify
 [[ $out != *local.txt* ]]
 rm -f src/local.txt .wiki/wiki/concepts/z.md; git add -A .wiki && git commit -qm z-gone --no-verify
@@ -526,7 +535,7 @@ backlog task create "Weekly review" -m Recurring -l infra,agent --due-date 2030-
 python3 backlog/tools/derive.py >/dev/null
 grep -q '^  - recurring$' "backlog/tasks/t-001 - Weekly-review.md"
 sed -i '/^  - recurring$/d' "backlog/tasks/t-001 - Weekly-review.md"
-{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "label 'recurring' goes on exactly"
+{ python3 backlog/tools/check.py 2>&1 || true; } | has "label 'recurring' goes on exactly"
 python3 backlog/tools/derive.py >/dev/null
 python3 .agents/tools/mcp.py >/dev/null
 grep -q '"llmwiki"' .mcp.json && grep -q '"llmwiki"' .cursor/mcp.json && grep -q '^mcp_servers."llmwiki".command = "llmwiki-mcp"' .codex/config.toml
@@ -549,18 +558,18 @@ rm "$GH/.gitconfig"; HOME=$GH sh -c "$CMD"
 test "$(HOME=$GH git config --global --get-all safe.directory)" = /workspaces/w; rm -rf "$GH"
 grep -q '"waitFor": "postStartCommand"' .devcontainer/devcontainer.json && grep -q 'openai.chatgpt' .devcontainer/devcontainer.json && grep -q '/.codex,target=/home/user/.codex' .devcontainer/devcontainer.json
 # v0.5.2: initializeCommand holds no double quote (cmd.exe gets them as \"); init-host.sh creates the homes
-if grep '"initializeCommand"' .devcontainer/devcontainer.json | sed 's/^ *"initializeCommand": "//; s/",$//' | grep -q '"'; then exit 1; fi
+if grep '"initializeCommand"' .devcontainer/devcontainer.json | sed 's/^ *"initializeCommand": "//; s/",$//' | has '"'; then exit 1; fi
 FH=$(mktemp -d)/"fake home"; HOME=$FH sh .agents/tools/init-host.sh >/dev/null
 test -d "$FH/.claude" && test -d "$FH/.codex" && test -d "$FH/.cursor"
 test -z "$(HOME=$FH sh .agents/tools/init-host.sh)"
 # a mount source that exists as a file stays a file, and the sources after it are still created
 rm -rf "$FH/.codex" "$FH/.cursor"; touch "$FH/.codex"
-HOME=$FH sh .agents/tools/init-host.sh | grep -q 'created .*/\.cursor$'
+HOME=$FH sh .agents/tools/init-host.sh | has 'created .*/\.cursor$'
 test -f "$FH/.codex"; rm "$FH/.codex"; HOME=$FH sh .agents/tools/init-host.sh >/dev/null
 # v0.5.4: a ${localEnv:...} source in another form is named, not silently skipped
 cp .devcontainer/devcontainer.json "$FH/dc.json"
 sed -i 's#"mounts": \[#&\n        "source=${localEnv:USERPROFILE}\\\\.other,target=/x,type=bind",#' .devcontainer/devcontainer.json
-HOME=$FH sh .agents/tools/init-host.sh 2>&1 >/dev/null | grep -q 'WARNING: source=${localEnv:USERPROFILE}.*is not created'
+HOME=$FH sh .agents/tools/init-host.sh 2>&1 >/dev/null | has 'WARNING: source=${localEnv:USERPROFILE}.*is not created'
 cp "$FH/dc.json" .devcontainer/devcontainer.json; rm -rf "$(dirname "$FH")"
 # v0.17.0: devcontainer.json is merged from base.jsonc, the layers in project.jsonc "layers", project.jsonc
 grep -q '^// GENERATED by .agents/tools/devcontainer.py' .devcontainer/devcontainer.json
@@ -578,24 +587,24 @@ cat > .devcontainer/layer-a.jsonc <<'JSONC'
 JSONC
 dc() { python3 -c 'import json, sys; t = open(".devcontainer/devcontainer.json").read(); d = json.loads("\n".join(l for l in t.splitlines() if not l.startswith("//"))); print(eval(sys.argv[1]))' "$1"; }
 # an unlisted layer file is an error, also in --task mode the file stays as it was
-{ python3 .agents/tools/devcontainer.py 2>&1 || true; } | grep -q 'layer-a.jsonc: a layer file not in'
+{ python3 .agents/tools/devcontainer.py 2>&1 || true; } | has 'layer-a.jsonc: a layer file not in'
 python3 .agents/tools/devcontainer.py --task 2>/dev/null
 sed -i 's#"layers": \[\]#"layers": [".devcontainer/layer-a.jsonc", ".devcontainer/layer-b.jsonc"]#' .devcontainer/project.jsonc
-{ python3 .agents/tools/devcontainer.py 2>&1 || true; } | grep -q 'layer .devcontainer/layer-b.jsonc does not exist'
+{ python3 .agents/tools/devcontainer.py 2>&1 || true; } | has 'layer .devcontainer/layer-b.jsonc does not exist'
 printf '{ "workspaceFolder": "/w/b", "postStartCommand": "bash b.sh", "mounts": ["type=tmpfs,target=/x"] }\n' > .devcontainer/layer-b.jsonc
-{ python3 .agents/tools/devcontainer.py --check 2>&1 || true; } | grep -q 'differs from its render'
+{ python3 .agents/tools/devcontainer.py --check 2>&1 || true; } | has 'differs from its render'
 python3 .agents/tools/devcontainer.py >/dev/null
 test "$(dc 'd["workspaceFolder"]')" = /w/b
 test "$(dc 'd["postStartCommand"]')" = "bash .agents/tools/setup.sh; bash a.sh; bash b.sh"
 test "$(dc 'd["postCreateCommand"]')" = "bash a-setup.sh"
-dc 'd["initializeCommand"]' | grep -q 'init-host.sh && echo a$'
+dc 'd["initializeCommand"]' | has 'init-host.sh && echo a$'
 test "$(dc 'd["mounts"].count("type=tmpfs,target=/x")')" = 1
 test "$(dc 'd["containerEnv"]["A"]')" = 1 && test "$(dc 'd["containerEnv"]["CLAUDE_CONFIG_DIR"]')" = /home/user/.claude
 grep -q 'Merged from, in this order: .devcontainer/base.jsonc, .devcontainer/layer-a.jsonc, .devcontainer/layer-b.jsonc, .devcontainer/project.jsonc' .devcontainer/devcontainer.json
 printf '{ "mounts": {"x": 1} }\n' > .devcontainer/layer-b.jsonc
-{ python3 .agents/tools/devcontainer.py 2>&1 || true; } | grep -q 'mounts is a map, the layers before made it a list'
+{ python3 .agents/tools/devcontainer.py 2>&1 || true; } | has 'mounts is a map, the layers before made it a list'
 printf '{ "layers": [] }\n' > .devcontainer/layer-b.jsonc
-{ python3 .agents/tools/devcontainer.py 2>&1 || true; } | grep -q 'only .devcontainer/project.jsonc lists layers'
+{ python3 .agents/tools/devcontainer.py 2>&1 || true; } | has 'only .devcontainer/project.jsonc lists layers'
 rm .devcontainer/layer-a.jsonc .devcontainer/layer-b.jsonc
 sed -i 's#"layers": \[.*\]#"layers": []#' .devcontainer/project.jsonc
 sed -i 's#^    "layers": \[\],#&\n    "containerEnv": { "MINE": "1" },#' .devcontainer/project.jsonc
@@ -604,7 +613,7 @@ python3 .agents/tools/devcontainer.py >/dev/null && test "$(dc 'd["containerEnv"
 H=$(mktemp -d); mkdir -p "$H/.devcontainer" "$H/sub"; cp -r . "$H/sub/" 2>/dev/null || true
 printf '{ "layers": [".devcontainer/hub.jsonc"] }\n' > "$H/.devcontainer/project.jsonc"
 printf '{ "replace": { "workspaceFolder": "/w/sub" } }\n' > "$H/.devcontainer/hub.jsonc"
-(cd "$H/sub" && python3 .agents/tools/devcontainer.py --project .. | grep -q 'wrote .devcontainer/devcontainer.json')
+(cd "$H/sub" && python3 .agents/tools/devcontainer.py --project .. | has 'wrote .devcontainer/devcontainer.json')
 grep -q 'Merged from, in this order: sub/.devcontainer/base.jsonc, .devcontainer/hub.jsonc, .devcontainer/project.jsonc' "$H/.devcontainer/devcontainer.json"
 grep -q 'then: python3 sub/.agents/tools/devcontainer.py --project .' "$H/.devcontainer/devcontainer.json"
 grep -q '"workspaceFolder": "/w/sub"' "$H/.devcontainer/devcontainer.json" && grep -q '"CLAUDE_CONFIG_DIR"' "$H/.devcontainer/devcontainer.json"
@@ -637,8 +646,8 @@ python3 "$C/.agents/tools/guard.py" --check
 chmod -x "$C/.clinerules/hooks/PreToolUse"; if python3 "$C/.agents/tools/guard.py" --check 2>/dev/null; then exit 1; fi
 python3 "$C/.agents/tools/guard.py" --write >/dev/null && test -x "$C/.clinerules/hooks/PreToolUse"
 mkdir -p "$C/.agents/guards"; printf 'def check(call):\n    return "no" if "secret" in call.paths() else None\n' > "$C/.agents/guards/t.py"
-echo '{"preToolUse": {"toolName": "read_file", "parameters": {"path": "secret"}}}' | "$C/.clinerules/hooks/PreToolUse" | grep -q '"cancel": true'
-echo '{"preToolUse": {"toolName": "read_file", "parameters": {"path": "open"}}}' | "$C/.clinerules/hooks/PreToolUse" | grep -q '"cancel": false'
+echo '{"preToolUse": {"toolName": "read_file", "parameters": {"path": "secret"}}}' | "$C/.clinerules/hooks/PreToolUse" | has '"cancel": true'
+echo '{"preToolUse": {"toolName": "read_file", "parameters": {"path": "open"}}}' | "$C/.clinerules/hooks/PreToolUse" | has '"cancel": false'
 rm "$C/.agents/guards/t.py"
 CH=$(mktemp -d); mkdir -p "$CH/.cline/data/settings" "$CH/shared"
 echo '{"mcpServers": {"own": {"command": "x"}, "llmwiki": {"command": "old"}}}' > "$CH/.cline/data/settings/cline_mcp_settings.json"
@@ -666,7 +675,7 @@ HOME=$CH python3 "$C/.agents/tools/mcp.py" >/dev/null && HOME=$CH python3 "$C/.a
 # a comment in a file mcp.py rewrites is named, no traceback
 printf '{ // mine\n  "mcpServers": {} }\n' > "$CH/.cline/data/settings/cline_mcp_settings.json.c"
 cp "$C/.claude/settings.json" "$CH/settings.keep"; printf '{ // mine\n}\n' > "$C/.claude/settings.json"
-{ HOME=$CH python3 "$C/.agents/tools/mcp.py" --check 2>&1 || true; } | grep -q '^mcp.py: .claude/settings.json: not JSON'
+{ HOME=$CH python3 "$C/.agents/tools/mcp.py" --check 2>&1 || true; } | has '^mcp.py: .claude/settings.json: not JSON'
 cp "$CH/settings.keep" "$C/.claude/settings.json"; rm "$CH/settings.keep" "$CH/.cline/data/settings/cline_mcp_settings.json.c"
 # the answers file under another name (copier copy -a) is found by its _src_path
 (cd "$C" && git mv .copier-answers.yml .copier-answers.caw.yml 2>/dev/null || mv .copier-answers.yml .copier-answers.caw.yml
@@ -675,7 +684,7 @@ cp "$CH/settings.keep" "$C/.claude/settings.json"; rm "$CH/settings.keep" "$CH/.
 # a linked worktree (the update skill's temporary one) leaves the per-user file on the main worktree
 git -C "$C" add -A && git -C "$C" -c user.email=t@example.invalid -c user.name=t commit -qm c --no-verify
 WT=$(mktemp -d); git -C "$C" worktree add -q --detach "$WT/wt" HEAD
-(cd "$WT/wt" && HOME=$CH python3 .agents/tools/mcp.py | grep -q 'linked worktree')
+(cd "$WT/wt" && HOME=$CH python3 .agents/tools/mcp.py | has 'linked worktree')
 grep -q "\"$C/.wiki\"" "$CH/.cline/data/settings/cline_mcp_settings.json"
 if grep -q "$WT" "$CH/.cline/data/settings/cline_mcp_settings.json"; then exit 1; fi
 git -C "$C" worktree remove --force "$WT/wt"; rm -rf "$WT"
@@ -707,15 +716,15 @@ rm "$CH/.cline/data/settings/providers.json"; echo '{"actModeLiteLlmModelId": "m
 HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$CH/shared/providers.json python3 "$C/.agents/tools/cline.py" >/dev/null
 grep -q '"mine"' "$CH/.cline/data/globalState.json"; if grep -q m1 "$CH/.cline/data/globalState.json"; then exit 1; fi
 sed -i 's#https://l.example#https://llm.example.invalid#' "$CH/shared/providers.json"
-HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$CH/shared/providers.json python3 "$C/.agents/tools/cline.py" | grep -q 'still holds placeholders'
+HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$CH/shared/providers.json python3 "$C/.agents/tools/cline.py" | has 'still holds placeholders'
 # init-host: a placeholder providers.json in ~/.cline/devcontainer/shared, user-only, never overwritten; cline.py names it
-IH=$(mktemp -d); (cd "$C" && HOME=$IH sh .agents/tools/init-host.sh) | grep -q 'created .*/.cline/devcontainer/shared/providers.json'
+IH=$(mktemp -d); (cd "$C" && HOME=$IH sh .agents/tools/init-host.sh) | has 'created .*/.cline/devcontainer/shared/providers.json'
 test "$(stat -c %a "$IH/.cline/devcontainer/shared/providers.json")" = 600 && test -d "$IH/.cline/devcontainer/chat"
 python3 -c 'import json, sys; s = json.load(open(sys.argv[1]))["providers"]["litellm"]["settings"]; assert s["apiKey"] == "PUT-API-KEY-HERE" and s["baseUrl"].startswith("https://"), s' "$IH/.cline/devcontainer/shared/providers.json"
 echo '{"kept": 1}' > "$IH/.cline/devcontainer/shared/providers.json"; (cd "$C" && HOME=$IH sh .agents/tools/init-host.sh >/dev/null)
 grep -q kept "$IH/.cline/devcontainer/shared/providers.json"
 rm "$IH/.cline/devcontainer/shared/providers.json"; (cd "$C" && HOME=$IH sh .agents/tools/init-host.sh >/dev/null)
-HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$IH/.cline/devcontainer/shared/providers.json python3 "$C/.agents/tools/cline.py" | grep -q 'still holds placeholders'
+HOME=$CH CLINE_PROVIDER_SETTINGS_PATH=$IH/.cline/devcontainer/shared/providers.json python3 "$C/.agents/tools/cline.py" | has 'still holds placeholders'
 rm -rf "$IH"; IH=$(mktemp -d); (cd "$W" && HOME=$IH sh .agents/tools/init-host.sh >/dev/null)
 test ! -e "$IH/.cline" && rm -rf "$IH"   # without cline: no shared folder, no file
 rm -rf "$C" "$CH"
@@ -805,7 +814,7 @@ backlog task create "Über Größe" -m Next -l infra,agent -d "Umlaut title." --
 python3 backlog/tools/derive.py >/dev/null
 mkdir -p .claude/skills && echo "notes" > .claude/skills/README.md
 git add -A && git update-index --add --cacheinfo "160000,$(git rev-parse HEAD),doc/vendored"
-python3 backlog/tools/summary.py --staged && git show :backlog/SUMMARY.md | grep -q 'Über Größe'
+python3 backlog/tools/summary.py --staged && git show :backlog/SUMMARY.md | has 'Über Größe'
 python3 backlog/tools/check.py --staged
 git rm -q --cached doc/vendored && git reset -q && rm .claude/skills/README.md
 # a skill only Claude Code sees: check.py says move, stubs.py does not overwrite a real one
@@ -850,9 +859,9 @@ assert x["web"]["bearer_token_env_var"] == "TOK" and x["web"]["env_http_headers"
 assert x["web"]["http_headers"] == {"X-Static": "v"} and x["tool"]["env_vars"] == ["API_KEY"] and x["tool"]["env"] == {"MODE": "x"}, x
 EOF
 sed -i 's/"X-Static": "v"/"X-Static": "pre-${env:KEY}"/' .agents/mcp.json
-{ python3 .agents/tools/mcp.py 2>&1 || true; } | grep -q "Codex cannot read an environment variable there"
+{ python3 .agents/tools/mcp.py 2>&1 || true; } | has "Codex cannot read an environment variable there"
 sed -i 's/pre-\${env:KEY}/v/; s/"MODE": "x"/"MODE": "${MODE}"/' .agents/mcp.json
-{ python3 .agents/tools/mcp.py 2>&1 || true; } | grep -q 'write environment values as'
+{ python3 .agents/tools/mcp.py 2>&1 || true; } | has 'write environment values as'
 cp "$W/mcp.json.bak" .agents/mcp.json && python3 .agents/tools/mcp.py >/dev/null
 # v0.16.6: mcp.py sets attribution empty when missing (no Co-Authored-By) and keeps a project's own
 python3 - <<'EOF'
@@ -885,7 +894,7 @@ rows = [{"type": "user", "timestamp": "2026-01-01T00:00:00Z", "message": {"conte
 open(sys.argv[1], "w").write("\n".join(json.dumps(r) for r in rows) + "\n")
 EOF
 CLAUDE_CONFIG_DIR="$SC/.claude" python3 .agents/tools/sessionCost.py --project /p/x history | grep -Eq 'clear +221 +100 +120 +m$'
-CLAUDE_CONFIG_DIR="$SC/.claude" python3 .agents/tools/sessionCost.py breakdown "$SC/.claude/projects/-p-x/s1.jsonl" | grep -q 'mcp w'
+CLAUDE_CONFIG_DIR="$SC/.claude" python3 .agents/tools/sessionCost.py breakdown "$SC/.claude/projects/-p-x/s1.jsonl" | has 'mcp w'
 # v0.16.10: overrides names a skillOverrides key that no listed skill has, and passes when all do
 python3 - <<'EOF'
 import json; p = ".claude/settings.json"; d = json.load(open(p))
@@ -896,7 +905,7 @@ if CLAUDE_CONFIG_DIR="$SC/.claude" python3 .agents/tools/sessionCost.py override
 grep -q 'names no skill: p:gone' "$SC/out"
 if grep -q 'p:docx' "$SC/out"; then exit 1; fi
 echo '{"type":"system","subtype":"init","skills":["p:docx","p:gone"],"slash_commands":[]}' > "$SC/init.jsonl"
-CLAUDE_CONFIG_DIR="$SC/.claude" python3 .agents/tools/sessionCost.py overrides --listing "$SC/init.jsonl" | grep -q '2 of 2'
+CLAUDE_CONFIG_DIR="$SC/.claude" python3 .agents/tools/sessionCost.py overrides --listing "$SC/init.jsonl" | has '2 of 2'
 python3 .agents/tools/mcp.py >/dev/null && python3 .agents/tools/mcp.py --check
 rm -rf "$SC"
 # v0.16.8: keep-alive hook registered once; its instruction, its opt-out; the user rule merged once,
@@ -907,21 +916,21 @@ s = json.load(open(".claude/settings.json"))["hooks"]["SessionStart"]
 assert sum(".agents/tools/keepAlive.py" in h["command"] for e in s for h in e["hooks"]) == 1, s
 assert s[0]["matcher"] == "startup|resume", s
 EOF2
-echo '{}' | python3 .agents/tools/keepAlive.py | grep -q 'CronCreate with cron'
+echo '{}' | python3 .agents/tools/keepAlive.py | has 'CronCreate with cron'
 # v0.18.3: the ping answers "<date time>: ah ah ah ah, stayin’ alive" from `date`
 echo '{}' | CLAUDE_KEEPALIVE=ping python3 .agents/tools/keepAlive.py | python3 -c 'import json, sys; assert "\"<its output>: ah ah ah ah, stayin’ alive\"" in json.load(sys.stdin)["hookSpecificOutput"]["additionalContext"]'
 KA=$(mktemp -d)
-echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | grep -q 'lacks the keep-alive auto mode rule'
+echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | has 'lacks the keep-alive auto mode rule'
 CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install >/dev/null
-if echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | grep -q 'lacks the'; then exit 1; fi
-echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | grep -q 'If CronCreate is denied, tell the person'
+if echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | has 'lacks the'; then exit 1; fi
+echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | has 'If CronCreate is denied, tell the person'
 printf '{\n\t"autoMode": null,\n\t"model": "m"\n}\n' > "$KA/settings.json"
 CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install >/dev/null && grep -q "$(printf '^\t"model": "m"')" "$KA/settings.json"
 # an older release's rule (another job) counts as missing; --install replaces it
 printf '{"autoMode": {"allow": ["$defaults", "Prompt-Cache Keep-Alive: an older text"]}}\n' > "$KA/settings.json"
-echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | grep -q 'lacks the keep-alive auto mode rule'
-CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install | grep -q written
-if echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | grep -q 'lacks the'; then exit 1; fi
+echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | has 'lacks the keep-alive auto mode rule'
+CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install | has written
+if echo '{}' | CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py | has 'lacks the'; then exit 1; fi
 test "$(grep -c 'Prompt-Cache Keep-Alive:' "$KA/settings.json")" = 1
 rm -rf "$KA"
 test -z "$(echo '{}' | CLAUDE_KEEPALIVE=0 python3 .agents/tools/keepAlive.py)"
@@ -930,12 +939,12 @@ test -z "$(echo '{}' | CLAUDE_KEEPALIVE=0 python3 .agents/tools/keepAlive.py)"
 echo '{}' | python3 .agents/tools/keepAlive.py | python3 -c 'import json, sys; c = json.load(sys.stdin)["hookSpecificOutput"]["additionalContext"]; assert "follow the skill copier-agent-workflow-save-session, quiet, then answer exactly \"<its output>: ah ah ah ah, stayin’ alive; saved <the tasks noted, as T-### (brief)>; wiki: <the pages written>\"" in c and "\"<its output>: ah ah ah ah, stayin’ alive; nothing to save\"" in c, c'
 grep -q '^name: copier-agent-workflow-save-session$' .agents/skills/copier-agent-workflow-save-session/SKILL.md
 test -e .claude/skills/copier-agent-workflow-save-session/SKILL.md
-echo '{}' | CLAUDE_KEEPALIVE=ping python3 .agents/tools/keepAlive.py | grep -q 'CronCreate with cron'
-if echo '{}' | CLAUDE_KEEPALIVE=ping python3 .agents/tools/keepAlive.py | grep -q 'save-session'; then exit 1; fi
+echo '{}' | CLAUDE_KEEPALIVE=ping python3 .agents/tools/keepAlive.py | has 'CronCreate with cron'
+if echo '{}' | CLAUDE_KEEPALIVE=ping python3 .agents/tools/keepAlive.py | has 'save-session'; then exit 1; fi
 python3 -c "import sys; sys.path.insert(0, '.agents/tools'); import keepAlive as k; assert k.SKILL in k.RULE and k.SAVED in k.RULE and k.NOTHING in k.RULE and k.job_prompt(False).endswith(k.PING + chr(34) + '; no other tools, nothing else')"
 KA=$(mktemp -d)
-CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install | grep -q written
-CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install | grep -q 'rule in'
+CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install | has written
+CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install | has 'rule in'
 printf '{\n    "autoMode": {"allow": ["$defaults", "Mine: x"]},\n    "model": "m"\n}\n' > "$KA/settings.json"
 CLAUDE_CONFIG_DIR="$KA" python3 .agents/tools/keepAlive.py --install >/dev/null
 python3 - "$KA/settings.json" <<'EOF2'
@@ -982,8 +991,8 @@ for run in v0.16.11:v99.0.0 v0.17.2:v99.0.0 v99.0.0:v99.0.1; do
     if [ "$from" != v99.0.0 ]; then
         ! grep -rq '^status: Built$' backlog/tasks backlog/archive/tasks
         grep -q '^statuses: \["Ready", "WIP", "Verify", "Done",' backlog/config.yml
-        tail -1 'backlog/tasks/t-001 - Built-task.md' | grep -qx 'status: Built'   # the body stays
-        git add -A; python3 .agents/tools/rename_status.py Built Verify | grep -q ': 0 file(s)$'
+        tail -1 'backlog/tasks/t-001 - Built-task.md' | has -x 'status: Built'   # the body stays
+        git add -A; python3 .agents/tools/rename_status.py Built Verify | has ': 0 file(s)$'
         git diff --quiet   # the second run changed nothing
     else
         grep -q '^status: Built$' 'backlog/archive/tasks/t-002 - Built-task.md' && grep -q '"Built"' backlog/config.yml
@@ -997,8 +1006,8 @@ echo "local edit" >> AGENTS.workflow.md; echo "# local" >> backlog/config.yml
 git commit -qam local --no-verify
 copier recopy --trust --force --vcs-ref v99.0.1 --data 'agents=["claude-code","kilo"]' >/dev/null 2>&1
 if grep -q '^local edit$' AGENTS.workflow.md; then exit 1; fi
-git diff HEAD -- AGENTS.workflow.md | grep -q '^-local edit$'
-tail -1 backlog/config.yml | grep -qx '# local'
+git diff HEAD -- AGENTS.workflow.md | has '^-local edit$'
+tail -1 backlog/config.yml | has -x '# local'
 grep -qx -- '- kilo' .copier-answers.yml
 test -f .agents/skills/copier-agent-workflow-upload/SKILL.md && test -f .claude/skills/copier-agent-workflow-upload/SKILL.md
 test -f .agents/skills/copier-agent-workflow-mainline/SKILL.md && test -f .claude/skills/copier-agent-workflow-mainline/SKILL.md
@@ -1014,4 +1023,149 @@ VA=$(mktemp -d); (cd "$VA" && git init -q -b main
  python3 .agents/tools/devcontainer.py --check
  grep -q '"name": "my \\"proj\\" $x"' .devcontainer/devcontainer.json)
 rm -rf "$VA"
+# Coverage on a fresh copy (no state from above): check.py findings, summary.py, next.py, stubs.py,
+# rename_status.py, derive.py
+NC=$(mktemp -d); cd "$NC"; DST=$NC
+git init -q -b main; git config user.email test@example.invalid; git config user.name test
+copier copy --trust --defaults --vcs-ref HEAD --data project_name=demo "$SRC" . >/dev/null 2>&1
+python3 .agents/tools/mcp.py >/dev/null; python3 .agents/tools/guard.py --write >/dev/null
+python3 backlog/tools/stubs.py >/dev/null; python3 backlog/tools/summary.py
+git add -A; git commit -qm init; python3 backlog/tools/check.py
+# check.py findings, each from one bad task or config line, all in one run
+tf() {   # tf <file> <id> <title> <status> <labels> <milestone> [extra front matter lines]
+    mkdir -p "$(dirname "$1")"
+    printf -- "---\nid: %s\ntitle: %s\nstatus: %s\nassignee: []\ncreated_date: '2026-12-01'\nlabels: [%s]\nmilestone: %s\ndependencies: []\n%b---\n\n## Description\n\n<!-- SECTION:DESCRIPTION:BEGIN -->\nDo it.\n<!-- SECTION:DESCRIPTION:END -->\n" \
+        "$2" "$3" "$4" "$5" "$6" "${7:-}" > "$1"
+}
+TB=backlog/tasks; TA=backlog/archive/tasks
+tf "$TB/t-010 - Dup-one.md" T-010 "Dup one" Ready "repo, agent" m-0
+tf "$TB/t-010 - Dup-two.md" T-010 "Dup two" Ready "repo, agent" m-0
+tf "$TA/t-011 - Old-one.md" T-011 "Old one" Done "repo, agent" m-0
+tf "$TB/t-011 - Reused.md" T-011 "Reused" Ready "repo, agent" m-0
+tf "$TA/t-026 - Old-two.md" T-026 "Old two" Done "repo, agent" m-0
+tf "$TB/t-012 - Wrong-file.md" T-013 "Wrong file" Ready "repo, agent" m-0
+tf "$TB/t-014 - Long.md" T-014 "Far too long a title here" Ready "repo, agent" m-0
+tf "$TB/t-015 - Bad-status.md" T-015 "Bad status" Bogus "repo, agent" m-0
+tf "$TB/t-016 - Bad-milestone.md" T-016 "Bad milestone" Ready "repo, agent" m-9
+tf "$TB/t-017 - Bad-label.md" T-017 "Bad label" Ready "repo, agent, zzz" m-0
+tf "$TB/t-018 - Two-topics.md" T-018 "Two topics" Ready "repo, docs, agent" m-0
+tf "$TB/t-019 - Actor-first.md" T-019 "Actor first" Ready "agent, repo" m-0
+tf "$TB/t-020 - No-actor.md" T-020 "No actor" Ready "repo" m-0
+tf "$TB/t-021 - Actor-late.md" T-021 "Actor late" Ready "repo, security, agent" m-0
+tf "$TB/t-022 - Dep-archived.md" T-022 "Dep archived" Ready "repo, agent" m-0
+tf "$TB/t-023 - Dep-unknown.md" T-023 "Dep unknown" Ready "repo, agent" m-0
+sed -i 's/^dependencies: \[\]$/dependencies: [T-026]/' "$TB/t-022 - Dep-archived.md"
+sed -i 's/^dependencies: \[\]$/dependencies: [T-999]/' "$TB/t-023 - Dep-unknown.md"
+tf "$TB/t-024 - Orphan-part.md" T-024 "Orphan part" Ready "repo, agent" m-0 "parent_task_id: T-026\n"
+tf "$TB/t-025 - No-trigger.md" T-025 "No trigger" Recurring "repo, agent, recurring" m-5
+cp backlog/milestones/m-0*.md "backlog/milestones/m-0 - next-copy.md"
+printf '<<<<<<< ours\nx\n>>>>>>> theirs\n' >> "$TB/t-010 - Dup-one.md"
+mkdir -p doc; echo 'Old form: T123.' > doc/old.md
+cp backlog/config.yml "$DST/.cfg"
+sed -i 's/"Hands", //; s/, "recurring"\]/]/; s/^topic_labels: \[/topic_labels: ["extra", /' backlog/config.yml
+python3 backlog/tools/check.py > "$DST/.chk" 2>&1 || true
+for want in \
+    "t-010 - Dup-two.md: id 'T-010' is also" \
+    "t-011 - Reused.md: id 'T-011' belongs to an archived task" \
+    "t-012 - Wrong-file.md: id 'T-013' does not match the filename" \
+    "t-014 - Long.md: title 'Far too long a title here' must be a brief of 1-4 words" \
+    "t-015 - Bad-status.md: status 'Bogus' not in config statuses" \
+    "t-016 - Bad-milestone.md: milestone 'm-9' unknown" \
+    "t-017 - Bad-label.md: label 'zzz' not in config labels" \
+    "t-018 - Two-topics.md: needs exactly one topic label" \
+    "t-019 - Actor-first.md: the topic label comes first" \
+    "t-020 - No-actor.md: needs exactly one actor label" \
+    "t-021 - Actor-late.md: the actor label goes right after the topic label" \
+    "t-022 - Dep-archived.md: depends on archived T-026" \
+    "t-023 - Dep-unknown.md: depends on unknown T-999" \
+    "t-024 - Orphan-part.md: parent T-026 is archived but this subtask is open" \
+    "t-025 - No-trigger.md: a Recurring task needs a due_date or a requires: trigger" \
+    "backlog/milestones: m-0 defined twice" \
+    "t-010 - Dup-one.md: conflict marker" \
+    "doc/old.md:1: task reference 'T123' needs the form" \
+    "backlog/config.yml: topic_labels names 'extra', which \`labels\` lacks" \
+    "backlog/config.yml: \`labels\` lacks 'recurring'" \
+    "backlog/config.yml: \`statuses\` lacks 'Hands' (set by derive.py)"; do
+    grep -qF "$want" "$DST/.chk" || { echo "check.py: missing finding: $want"; cat "$DST/.chk"; exit 1; }
+done
+cp "$DST/.cfg" backlog/config.yml; rm -f "$DST/.cfg" "$DST/.chk" doc/old.md "backlog/milestones/m-0 - next-copy.md"
+rm -f "$TB"/t-0[12]*.md "$TA"/t-011*.md "$TA"/t-026*.md
+python3 backlog/tools/check.py
+# summary.py: --stdout writes nothing; drafts, a task without a section, an epic's parts, links rebased from tasks/
+rm backlog/SUMMARY.md; python3 backlog/tools/summary.py --stdout > "$DST/.sum"; test ! -e backlog/SUMMARY.md
+python3 backlog/tools/summary.py; cmp "$DST/.sum" backlog/SUMMARY.md; rm "$DST/.sum"
+mkdir -p backlog/drafts; printf -- "---\nid: DRAFT-1\ntitle: An idea\n---\n" > "backlog/drafts/draft-1 - An-idea.md"
+tf "$TB/t-030 - Epic.md" T-030 "Epic" Ready "repo, agent" m-0
+tf "$TB/t-031 - Part-open.md" T-031 "Part open" Ready "repo, agent" m-0 "parent_task_id: T-030\n"
+tf "$TA/t-032 - Part-done.md" T-032 "Part done" Done "repo, agent" m-0 "parent_task_id: T-030\n"
+tf "$TB/t-033 - Loose.md" T-033 "Loose" Ready "repo, agent" m-9
+sed -i 's|^Do it\.$|See [the doc](../../doc/x.md#part), [a site](https://example.invalid/a) and [above](#top).|' "$TB/t-033 - Loose.md"
+python3 backlog/tools/summary.py; S=backlog/SUMMARY.md
+grep -q '^Open tasks: [0-9]*\. Drafts (the maintainer.s incoming items): 1\.$' $S
+sed -n '/^## Drafts$/,/^## /p' $S | has -x -- '- DRAFT-1 (An idea)'
+grep -q '^| \[T-030 (Epic)\](tasks/t-030%20-%20Epic.md) | Ready, parts 1/2 |' $S
+grep -q '^| \[T-031 (Part open)\](tasks/.*) | Ready, part of T-030 |' $S
+sed -n '/^## Without a section$/,$p' $S | has '^| \[T-033 (Loose)\]'
+grep -qF 'See [the doc](../doc/x.md#part), [a site](https://example.invalid/a) and [above](#top).' $S
+rm -r backlog/drafts "$TB"/t-03[013]*.md "$TA"/t-032*.md; python3 backlog/tools/summary.py
+# next.py: --actor filters, --all adds Ready tasks outside Next, an epic with open parts is not listed (its parts are)
+tf "$TB/t-040 - Agent-work.md" T-040 "Agent work" Ready "repo, agent" m-0
+tf "$TB/t-041 - Person-work.md" T-041 "Person work" Ready "repo, person" m-0
+tf "$TB/t-042 - Later-work.md" T-042 "Later work" Ready "repo, agent" m-4
+tf "$TB/t-043 - Big-epic.md" T-043 "Big epic" Ready "repo, agent" m-0
+tf "$TB/t-044 - Epic-part.md" T-044 "Epic part" Ready "repo, agent" m-0 "parent_task_id: T-043\n"
+python3 backlog/tools/next.py > "$DST/.nx"
+grep -q '^  T-040 (Agent work)  \[agent\]' "$DST/.nx" && grep -q '^  T-041 (Person work)  \[person\]' "$DST/.nx"
+grep -q '^  T-044 (Epic part)' "$DST/.nx"
+if grep -q 'T-043\|T-042\|^Ready elsewhere' "$DST/.nx"; then exit 1; fi
+python3 backlog/tools/next.py --actor person > "$DST/.nx"
+grep -q 'T-041 (Person work)' "$DST/.nx"; if grep -q 'T-040' "$DST/.nx"; then exit 1; fi
+python3 backlog/tools/next.py --all | sed -n '/^Ready elsewhere/,$p' | has '^  T-042 (Later work)  \[agent\]  (Future)$'
+rm "$DST/.nx" "$TB"/t-04[0-4]*.md
+# stubs.py never overwrites a skill: a real SKILL.md where a stub goes (stub mode) and a folder holding more
+# than a stub where a link goes (symlink mode) stop it with the fix
+E=.claude/skills/copier-agent-workflow-upload; cp "$E/SKILL.md" "$DST/.stub"
+printf -- '---\nname: copier-agent-workflow-upload\ndescription: x\n---\n\nA real skill body.\n' > "$E/SKILL.md"
+{ python3 backlog/tools/stubs.py 2>&1 || true; } | has "SKILL.md is a real skill, not a stub: merge it into"
+cp "$DST/.stub" "$E/SKILL.md"; touch "$E/notes.md"; cp backlog/config.yml "$DST/.cfg"
+if grep -q '^claude_skill_links:' backlog/config.yml; then sed -i 's/^claude_skill_links:.*/claude_skill_links: symlink/' backlog/config.yml
+else echo 'claude_skill_links: symlink' >> backlog/config.yml; fi
+{ python3 backlog/tools/stubs.py 2>&1 || true; } | has "$E holds more than a stub: move it to .agents/skills/ first"
+rm "$E/notes.md"; cp "$DST/.cfg" backlog/config.yml; rm "$DST/.cfg" "$DST/.stub"
+python3 backlog/tools/stubs.py >/dev/null; python3 backlog/tools/stubs.py | (! has .); git diff --quiet -- .claude
+# rename_status.py: block list and flow list, <old> dropped where <new> is listed, default_status, CRLF kept;
+# a SUMMARY.md that does not render is exit 1 with the reason
+python3 -B - <<'EOF'
+import sys; sys.path.insert(0, ".agents/tools"); import rename_status as R
+blk = 'default_status: "Built"\r\nstatuses:\r\n  - Ready\r\n  - "Built"\r\n  - Done\r\nlabels: [a]\r\n'
+out = R.rename_statuses(blk, "Built", "Verify")
+assert out == 'default_status: "Verify"\r\nstatuses:\r\n  - Ready\r\n  - "Verify"\r\n  - Done\r\nlabels: [a]\r\n', repr(out)
+both = "statuses:\n  - Built\n  - Verify\n"
+assert R.rename_statuses(both, "Built", "Verify") == "statuses:\n  - Verify\n", R.rename_statuses(both, "Built", "Verify")
+flow = 'statuses: ["Ready", "Built", "Verify"]\n'
+assert R.rename_statuses(flow, "Built", "Verify") == 'statuses: ["Ready", "Verify"]\n'
+assert R.rename_statuses("statuses: [Ready]\n", "Built", "Verify") == "statuses: [Ready]\n"
+task = "---\r\nid: T-1\r\nstatus: Built\r\n---\r\n\r\nstatus: Built\r\n"
+assert R.rename_task(task, "Built", "Verify") == "---\r\nid: T-1\r\nstatus: Verify\r\n---\r\n\r\nstatus: Built\r\n"
+EOF
+tf "$TB/t-050 - Old-status.md" T-050 "Old status" Ready "repo, agent" m-0
+sed -i 's/^status: Ready$/status: Built/' "$TB/t-050 - Old-status.md"
+cp backlog/tools/summary.py "$DST/.sumpy"; printf 'import sys\nsys.exit(3)\n' > backlog/tools/summary.py
+rc=0; python3 .agents/tools/rename_status.py Built Ready > /dev/null 2> "$DST/.rn" || rc=$?
+test "$rc" = 1 && grep -q 'SUMMARY.md did NOT render (summary.py exit 3' "$DST/.rn"
+grep -qx 'status: Ready' "$TB/t-050 - Old-status.md"
+cp "$DST/.sumpy" backlog/tools/summary.py; rm "$DST/.sumpy" "$DST/.rn" "$TB/t-050 - Old-status.md"
+python3 backlog/tools/summary.py
+# derive.py: a label list at column 0 is replaced whole, a task without a labels key gets one, a CRLF file stays CRLF
+D0="$TB/t-060 - Column-zero.md"; D1="$TB/t-061 - No-labels.md"; D2="$TB/t-062 - Crlf-task.md"
+printf -- "---\nid: T-060\ntitle: Column zero\nstatus: Ready\nlabels:\n- agent\n- repo\nmilestone: m-0\ndependencies: []\n---\n\nBody.\n" > "$D0"
+printf -- "---\nid: T-061\ntitle: No labels\nstatus: Ready\nmilestone: m-5\ndue_date: 2099-01-01\ndependencies: []\n---\n\nBody.\n" > "$D1"
+printf -- "---\r\nid: T-062\r\ntitle: Crlf task\r\nstatus: Ready\r\nlabels: [agent, repo]\r\nmilestone: m-0\r\ndependencies: [T-999]\r\n---\r\n\r\nBody.\r\n" > "$D2"
+python3 backlog/tools/derive.py > /dev/null
+test "$(sed -n '/^labels:/,/^milestone:/p' "$D0")" = "$(printf 'labels:\n  - repo\n  - agent\nmilestone: m-0')"
+grep -qx 'status: Recurring' "$D1" && test "$(sed -n '/^labels:/,/^---$/p' "$D1")" = "$(printf 'labels:\n  - recurring\n---')"
+test "$(grep -c $'\r$' "$D2")" = "$(wc -l < "$D2")" && grep -q $'^status: Dependency\r$' "$D2" && grep -q $'^  - repo\r$' "$D2"
+python3 backlog/tools/derive.py | (! has .)
+rm "$D0" "$D1" "$D2"
+python3 backlog/tools/check.py; cd /; rm -rf "$NC"
 echo "template test: OK"
