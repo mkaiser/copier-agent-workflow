@@ -7,7 +7,9 @@ where the Backlog.md CLI is not installed, as in CI, or does not run on the host
 
 Fails on:
   - a task file that does not parse, or whose id does not match its filename; an id two open
-    tasks share or an archived task holds (`backlog doctor` finds them only where the CLI runs);
+    tasks share or an archived task holds, an archived task file that does not parse or
+    shares its id, a task in its own dependency chain (`backlog doctor` finds these only
+    where the CLI runs, and never in the pre-commit run);
   - a title over 4 words (the title is the task's brief, written `T-### (brief)`);
   - a status or milestone the config does not list; labels that are not exactly one topic
     label (`topic_labels`) first, plus any of the other configured `labels`; not exactly one
@@ -101,12 +103,16 @@ def check_tasks(staged, errs):
         dup = [p for p, fm, _ in mlist if fm["id"] == mid]
         if len(dup) > 1:
             errs.append(f"backlog/milestones: {mid} defined twice ({', '.join(dup)}): keep one")
-    archived = set()
+    archived = {}  # id: path; an archived id stays reserved, so its file must parse and be the only one
     for path, text in bf.read_files("archive/tasks", staged).items():
         try:
-            archived.add(bf.parse(text)[0].get("id"))
-        except ValueError:
-            pass
+            aid = bf.parse(text)[0].get("id")
+        except ValueError as e:
+            errs.append(f"{path}: {e} (an archived task: its id stays reserved)")
+            continue
+        if aid in archived:
+            errs.append(f"{path}: id {aid!r} is also {archived[aid]}: ids are never reused")
+        archived.setdefault(aid, path)
     titles = {fm["id"]: fm.get("title", "") for _, fm, _ in mlist}
     if bf.RECURRING_LABEL not in labels:
         errs.append(f"backlog/config.yml: `labels` lacks {bf.RECURRING_LABEL!r} (set by derive.py on recurring tasks)")
@@ -135,7 +141,18 @@ def check_tasks(staged, errs):
         elif tid in archived:
             errs.append(f"{path}: id {tid!r} belongs to an archived task: ids are never reused")
         tasks[tid] = (path, fm)
+    edges = {t: [d for d in fm.get("dependencies", []) or [] if d in tasks] for t, (_, fm) in tasks.items()}
     for tid, (path, fm) in tasks.items():
+        seen, todo = set(), list(edges[tid])
+        while todo:
+            n = todo.pop()
+            if n == tid:
+                errs.append(f"{path}: {tid} waits on itself (a dependency cycle through"
+                            f" {', '.join(sorted(seen)) or 'its own dependencies'}): remove one dependency")
+                break
+            if n not in seen:
+                seen.add(n)
+                todo.extend(edges[n])
         title = str(fm.get("title", ""))
         if not title or len(title.split()) > 4:
             errs.append(f"{path}: title {title!r} must be a brief of 1-4 words")
@@ -196,7 +213,7 @@ def check_tasks(staged, errs):
                 if bf.need_kind(r) is None:
                     errs.append(f"{path}: requires: {r!r} needs a kind: "
                                 + ", ".join(f"{k}:" for k in bf.NEED_KINDS))
-    return set(tasks) | archived
+    return set(tasks) | set(archived)
 
 
 def check_refs(staged, errs, known):

@@ -98,6 +98,25 @@ s = re.sub(r"(?m)^due_date:.*\n", "", s).replace("\n---\n", '\nrequires: ["event
 open(sys.argv[1], "w").write(s)
 EOF2
 python3 backlog/tools/next.py | grep -A1 '^Recurring, on event' | grep -q 'T-003 (Weekly review).*event: image bump'
+# Without the CLI's doctor (the pre-commit run): a dependency cycle, an archived id used twice
+# and an archived file that does not parse are findings of check.py itself.
+G=$(ls backlog/tasks/t-001*.md); cp "$G" "$DST/.t001"
+python3 - "$G" <<'EOF2'
+import re, sys
+s = open(sys.argv[1]).read()
+s = re.sub(r"(?m)^dependencies:.*\n(?:[ \t]*- .*\n)*", "", s).replace("\n---\n", '\ndependencies: ["T-002"]\n---\n', 1)
+open(sys.argv[1], "w").write(s)
+EOF2
+{ python3 backlog/tools/check.py 2>&1 || true; } | grep -q "T-001 waits on itself (a dependency cycle through T-002)"
+cp "$DST/.t001" "$G"; rm "$DST/.t001"
+mkdir -p backlog/archive/tasks
+printf -- '---\nid: T-900\ntitle: Old one\n---\n' > "backlog/archive/tasks/t-900 - Old-one.md"
+printf -- '---\nid: T-900\ntitle: Old two\n---\n' > "backlog/archive/tasks/t-900 - Old-two.md"
+printf 'no front matter\n' > "backlog/archive/tasks/t-901 - Broken.md"
+python3 backlog/tools/check.py > "$DST/.arch" 2>&1 || true
+grep -q "id 'T-900' is also backlog/archive/tasks/t-900 - Old-one.md" "$DST/.arch"
+grep -q "t-901 - Broken.md: no frontmatter (an archived task" "$DST/.arch"
+rm "$DST/.arch" backlog/archive/tasks/t-90[01]*.md
 # A due_date that is no ISO date: check.py fails it, next.py names it instead of mis-sorting it.
 cp "$DST/.t003" "$F"; sed -i "s/^due_date:.*/due_date: '14.12.2099'/" "$F"
 { python3 backlog/tools/check.py 2>&1 || true; } | grep -q "due_date '14.12.2099' is no date"
@@ -105,6 +124,7 @@ python3 backlog/tools/next.py | grep -A1 '^Bad due_date' | grep -q 'T-003 (Weekl
 if python3 backlog/tools/next.py | grep -A1 '^Recurring, due:' | grep -q 'T-003'; then exit 1; fi
 cp "$DST/.t003" "$F"; rm "$DST/.t003"
 if python3 backlog/tools/next.py | grep -q '^Recurring, on event'; then exit 1; fi
+python3 backlog/tools/check.py
 # A recurring task has a status of its own, never Ready: derive.py sets it, check.py holds it.
 grep -qx 'status: Recurring' backlog/tasks/t-003*.md
 sed -i 's/^status: Recurring$/status: Ready/' backlog/tasks/t-003*.md

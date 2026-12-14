@@ -52,6 +52,9 @@ moves every project that crosses the release; "Manual:" is only for what needs j
   check.py rejects.
 - `check.py` fails a `due_date` that is no ISO date, and `next.py` lists such a task under "Bad
   due_date": `14.12.2099` counted as due today and `next week` never, by string comparison.
+- `check.py` finds a dependency cycle, an archived id used twice and an archived task file that
+  does not parse itself: `backlog doctor` did, but only where the CLI runs and never in the
+  pre-commit run, so two tasks waiting on each other parked for good unnoticed.
 - Docs: the README counted six milestones (five); the port-method skill names OpenCode's and
   Kilo's rendered files, the guard hook and `.agents/guards/git_bypass.py` in the linter exclusions.
 
