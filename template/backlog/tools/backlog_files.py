@@ -212,6 +212,22 @@ def unexecutable():
     return vcs.unexecutable(EXECUTABLE)
 
 
+# Where the method keeps what a project commits (its tools, skills, settings, agent configs), and
+# the folders whose new files are its skill entries (stubs.py). A project .gitignore rule that
+# matches here (`.claude/`: Claude Code's local state lives there too) keeps the method's next
+# file out of every commit while the ones tracked before stay, so nothing shows it.
+METHOD_PATHS = (".agents", ".claude", ".githooks", ".wiki", BACKLOG, ".devcontainer", ".codex", ".cursor",
+                ".kilo", ".opencode", ".clinerules", "opencode.json", "AGENTS.md", "AGENTS.workflow.md",
+                ".copier-answers.yml")
+METHOD_NEW = (".agents/skills", ".claude/skills")
+
+
+def ignored_method_files():
+    """the method's files an ignore rule matches: tracked ones under METHOD_PATHS, untracked
+    skill entries under METHOD_NEW"""
+    return vcs.ignored(METHOD_PATHS, METHOD_NEW)
+
+
 STUB_BODY = re.compile(r"\A---\n.*?\n---\n\s*(?:Claude Code stub|Stub): follow `[^`]+`[^\n]*\s*\Z", re.S)
 
 

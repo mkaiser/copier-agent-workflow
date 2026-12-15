@@ -63,6 +63,9 @@ Fails on:
     by `bash` and ships 100644) recorded in git without the executable bit (core.fileMode=false drops it on `git add`; git
     then skips the hook silently), or in svn without svn:executable (a file added on Windows):
     `bash .agents/tools/setup.sh` stages the bit / sets the property;
+  - (git) a file of the method an ignore rule matches (`ignored_method_files` in backlog_files.py:
+    tracked under its folders, or a new skill entry): `git add` skips the method's next file there;
+    narrow the rule (`.claude/*` with `!.claude/settings.json` and `!.claude/skills/`);
   - a `nested_copies` entry (config.yml) that holds no copy of the method; (worktree mode) a
     finding of a nested copy's own check.py.
 Runs in its own copy's root (backlog/tools/../..), from any directory; exits non-zero on any
@@ -446,6 +449,15 @@ def check_modes(errs):
                         f" skips a hook without it): bash .agents/tools/setup.sh stages the bit")
 
 
+def check_ignored(errs):
+    hits = bf.ignored_method_files()
+    if hits:
+        errs.append(f"{', '.join(hits[:5])}{' …' if len(hits) > 5 else ''}: matched by an ignore rule"
+                    " (`git check-ignore -v --no-index <path>` names it): `git add` skips the method's"
+                    " next file there; narrow the rule (e.g. `.claude/*`, `!.claude/settings.json`,"
+                    " `!.claude/skills/`)")
+
+
 def check_nested(staged, errs):
     for d in bf.nested_copies(bf.config(staged)):
         if not os.path.isfile(os.path.join(d, "backlog", "tools", "check.py")):
@@ -494,6 +506,7 @@ def main(argv):
     check_stubs(staged, errs)
     check_conflicts(staged, errs)
     check_modes(errs)
+    check_ignored(errs)
     check_nested(staged, errs)
     for e in errs:
         print(e, file=sys.stderr)

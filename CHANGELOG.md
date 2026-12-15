@@ -8,6 +8,18 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## Unreleased
+
+- `backlog/tools/check.py` (git): fails when an ignore rule matches the method's files: a tracked file
+  under its folders (`.agents/`, `.claude/`, `backlog/`, `.wiki/`, the agents' config folders, …;
+  `METHOD_PATHS` in backlog_files.py) or an untracked skill entry in `.agents/skills/` or
+  `.claude/skills/`. A project `.gitignore` with `.claude/` (Claude Code's local state lives there)
+  kept every later skill entry out of the commits, while the entries tracked before stayed, so
+  nothing showed it. New `vcs.ignored()`; svn: nothing to check (svn:ignore never hides a versioned
+  file).
+Manual: a project whose check now fails narrows the rule, e.g. `.claude/` becomes `.claude/*`,
+`!.claude/settings.json`, `!.claude/skills/`.
+
 ## v0.25.2
 
 - README, *SVN projects*: a large `svn commit` from a Linux container on a working copy on a Windows drive can end

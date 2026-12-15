@@ -186,6 +186,15 @@ python3 backlog/tools/stubs.py >/dev/null
 grep -q 'Claude Code stub: follow `.agents/skills/own-skill/SKILL.md`' .claude/skills/own-skill/SKILL.md
 git add -A && git commit -qm "own skill"
 python3 backlog/tools/stubs.py | (! has .)   # the template's own stubs are already current
+# A project .gitignore that hides the method's files (`.claude/`, Claude Code's local state lives
+# there too) fails: the next skill entry would never reach a commit. A narrowed rule passes.
+if [[ -f .gitignore ]]; then cp .gitignore "$DST/.gi"; else rm -f "$DST/.gi"; fi
+echo '.claude/' >> .gitignore
+{ python3 backlog/tools/check.py 2>&1 || true; } | has "matched by an ignore rule"
+sed -i '/^\.claude\/$/d' .gitignore
+printf '.claude/*\n!.claude/settings.json\n!.claude/skills/\n' >> .gitignore
+python3 backlog/tools/check.py
+if [[ -f "$DST/.gi" ]]; then mv "$DST/.gi" .gitignore; else rm .gitignore; fi
 # v0.10.0: a task reference in AGENTS.md or a skill needs its brief too.
 echo 'See T-001.' >> AGENTS.md
 { python3 backlog/tools/check.py 2>&1 || true; } | has "AGENTS.md:.*'T-001' needs the form"

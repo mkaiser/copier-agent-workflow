@@ -17,6 +17,9 @@ Paths in and out are relative to ROOT, '/'-separated.
   grep(regex, excludes, staged)  [(path, line number, line)] of the tracked text files matching an
                        extended regex, case-insensitive; excludes: folders ('d/') and patterns whose
                        * matches '/' too ('*.md': every markdown file)
+  ignored(paths, new)  git: of the files under paths, the tracked ones an ignore rule matches, and
+                       of those under new, the untracked ones it hides (`git add` skips both
+                       kinds of new file); svn: [] (svn:ignore never hides a versioned file)
   removed_ever()       every path the history deleted (renamed away counts)
   out_of_date()        svn: the paths with incoming changes (`svn status -u`, needs the server);
                        raises OSError when the server cannot be reached; git: []
@@ -146,6 +149,17 @@ def unexecutable(files):
     tree = _svn_xml("propget", "svn:executable", *sorted(versioned), check=False)   # exit 1: some lack it
     has = {_rel(t.get("path")) for t in tree.iter("target")} if tree is not None else set()
     return sorted(versioned - has)
+
+
+def ignored(paths, new=()):
+    if kind() != "git":
+        return []
+    paths = [p for p in paths if os.path.exists(os.path.join(ROOT, p))]
+    new = [p for p in new if os.path.exists(os.path.join(ROOT, p))]
+    out = _git_z("ls-files", "-c", "-i", "--exclude-standard", *paths) if paths else []
+    if new:
+        out += _git_z("ls-files", "-o", "-i", "--exclude-standard", *new)
+    return sorted(set(out))
 
 
 def grep(regex, excludes=(), staged=False):
