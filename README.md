@@ -195,6 +195,15 @@ from a clone of the template into the same places once (`template/backlog/tools/
 `.agents/tools/svn_update.py`), then `start <tag> --data vcs=svn`; the update removes the git-only
 files (`svn rm`).
 
+**A working copy on a Windows drive, used from a Linux container** (a bind mount, files owned by root): a
+large `svn commit` can end with `Commit succeeded, but other errors follow` and `Failed to run the WC DB
+work queue` (seen once, svn 1.14, 84 paths; a later commit of 2 paths was fine). The commit is on the
+server then: do not commit again. The working copy is locked and the file the message names is missing;
+its content is in a file `svn-XXXXXX` in the working copy's root. Run `svn cleanup`, copy that temporary
+file to the missing file's path, and repeat until `svn cleanup` succeeds and `svn status` is empty; never
+`svn cleanup --remove-unversioned` there. To avoid it, commit a large change (such as an update of the
+method) with the host's svn client once `precommit.sh` passed in the container.
+
 ## Devcontainer and toolchain
 
 `.agents/tools/setup.sh` installs and wires the agent toolchain:
