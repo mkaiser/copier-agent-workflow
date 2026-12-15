@@ -8,6 +8,38 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## v0.25.0
+
+- **Subversion projects**: a new answer `vcs` (`git`, the default, or `svn`). With `svn` the method works
+  in a Subversion working copy without git hooks and without an index (README, *SVN projects*):
+  - `backlog/tools/vcs.py` asks the working copy which version control holds it (the nearer of git's
+    toplevel and svn's working-copy root) and answers what the tools asked git: tracked files, local
+    changes, changes beyond line endings, the executable flag (`svn:executable`), a grep over tracked text
+    files, the paths the history removed. `check.py`, `summary.py`, `backlog_files.py` and
+    `.wiki/tools/check.py` go through it; `--staged` reads the working copy in svn.
+  - `.agents/tools/precommit.sh` is the step before `svn commit`: it refuses a working copy that is behind
+    the repository (`svn status -u`: `svn update` first), renders `backlog/SUMMARY.md`, runs the checks and
+    the wiki warnings. `--all` (the gate) only warns when behind or when the server is unreachable.
+  - AGENTS.workflow.md carries a section *Subversion* in place of *Git* (the file is rendered now; a git
+    project's copy is unchanged).
+  - Guard module `svn_safe.py`: blocks `svn commit` without paths, `svn revert -R` on the root,
+    `svn cleanup --remove-unversioned` / `--remove-ignored`, `svn switch`, `svn relocate`.
+  - `.agents/tools/svn_update.py start <tag>` / `finish <dir>` / `abort <dir>`: `copier update` (or
+    `--recopy`) in a temporary git repository seeded from the working copy, the result carried back with
+    `svn add` / `svn rm`.
+  - Not rendered: `.githooks/`, the `.gitattributes` files, `backlog/tools/.gitignore`, `prepush.sh`,
+    `stale_index.py`, `git_bypass.py`. `setup.sh` sets `svn:executable` where a file added on Windows
+    lacks it. VS Code: `johnstoncode.svn-scm` in place of Git Graph; the template's devcontainer installs
+    Subversion and keeps `~/.subversion` (config, saved login) in the host's `~/.subversion-devcontainer/`.
+- Guard modules: the shell splitting moved from `git_bypass.py` into `guard.py` (`call.segments()`: the
+  commands of a shell text as word lists, `call.name(word)`), so every module reads commands the same way.
+  Manual: a project's or a layer's own guard module that imported `_segments` from `git_bypass.py` calls
+  `call.segments()` instead.
+- Manual (a project in Subversion that used the method before): the first update needs `svn_update.py`
+  and `vcs.py` copied in once (README, *SVN projects*, Update), with `--data vcs=svn`; a
+  `_skip_if_exists` hook the project owns (`.githooks/pre-commit`, `pre-push`) is removed by the update:
+  move checks of its own into the project's gate first.
+
 ## v0.24.0
 
 - `backlog/tools/check.py`: a bare `T-####` or old-style `T####` is a task reference only when that

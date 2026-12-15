@@ -1,0 +1,106 @@
+"""Guard module: Subversion commands that take or destroy more than the session's own work
+(AGENTS.workflow.md, Subversion).
+
+Blocks, in a shell command:
+  svn commit / ci without a path or a --changelist (--targets counts as paths): it sends every
+      local change of the working copy, other sessions' too;
+  svn revert -R / --recursive / --depth infinity on the working copy's root (`.`, no path is an
+      error in svn already): it throws away every uncommitted change;
+  svn cleanup --remove-unversioned / --remove-ignored: they delete files svn does not know,
+      ignored folders (a vendored clone, tmp/) included;
+  svn switch, svn relocate: they move the whole working copy to another branch or server.
+A command is split where the shell splits it (`call.segments()`, guard.py): a commit message and
+quoted arguments are text, never checked.
+Upstream-owned (copier-agent-workflow); loaded by .agents/tools/guard.py.
+"""
+# options of svn that take the next word as their value (the commit message among them)
+VALUE_OPTS = {"-m", "--message", "-F", "--file", "--username", "--password", "--config-dir", "--config-option",
+              "--encoding", "--with-revprop", "--editor-cmd", "--depth", "--set-depth", "--targets", "--changelist",
+              "--cl", "-r", "--revision", "-c", "--change", "--accept", "--native-eol", "-x", "--extensions"}
+ROOTS = {".", "./", "$PWD", "${PWD}"}
+WHY = " (AGENTS.workflow.md, Subversion)"
+
+
+def _split(args):
+    """(options {name: value or True}, paths) of the words after the subcommand"""
+    opts, paths, i = {}, [], 0
+    while i < len(args):
+        t = args[i]
+        if t == "--":
+            paths += args[i + 1:]
+            break
+        if t.startswith("--") and "=" in t:
+            k, v = t.split("=", 1)
+            opts[k] = v
+        elif t in VALUE_OPTS:
+            opts[t] = args[i + 1] if i + 1 < len(args) else ""
+            i += 1
+        elif t.startswith("-") and len(t) > 1:
+            opts[t] = True
+        else:
+            paths.append(t)
+        i += 1
+    return opts, paths
+
+
+def _check_svn(tokens):
+    i = 0
+    while i < len(tokens) and tokens[i].startswith("-"):   # options before the subcommand
+        i += 2 if tokens[i] in VALUE_OPTS else 1
+    if i >= len(tokens):
+        return None
+    sub = tokens[i]
+    opts, paths = _split(tokens[i + 1:])
+    if sub in ("commit", "ci"):
+        if not paths and not any(k in opts for k in ("--targets", "--changelist", "--cl")):
+            return "svn commit without paths sends every local change, other sessions' too: name the item's paths"
+    elif sub == "revert":
+        recursive = "-R" in opts or "--recursive" in opts or opts.get("--depth") == "infinity"
+        if recursive and any(p in ROOTS for p in paths):
+            return "svn revert -R on the root throws away every uncommitted change: revert the paths you mean"
+    elif sub == "cleanup":
+        if "--remove-unversioned" in opts or "--remove-ignored" in opts:
+            return "svn cleanup --remove-unversioned / --remove-ignored deletes files and ignored folders svn does not know"
+    elif sub in ("switch", "sw", "relocate"):
+        return f"svn {sub} moves the whole working copy: the maintainer's step, not an agent's"
+    return None
+
+
+def check(call):
+    for tokens in call.segments():
+        for k, t in enumerate(tokens):
+            if call.name(t) in ("svn", "svn.exe"):
+                why = _check_svn(tokens[k + 1:])
+                if why:
+                    return why + WHY
+                break
+    return None
+
+
+CASES = [
+    ("Bash", {"command": "svn commit -m x"}, True),
+    ("Bash", {"command": "svn ci -F /tmp/msg"}, True),
+    ("Bash", {"command": "svn commit --username me -F /tmp/msg"}, True),
+    ("Bash", {"command": "cd sub && svn commit -m 'only this'"}, True),
+    ("Bash", {"command": "bash -c 'svn commit -m x'"}, True),
+    ("Bash", {"command": "svn commit backlog/tasks/t-1.md backlog/SUMMARY.md -F /tmp/msg"}, False),
+    ("Bash", {"command": "svn commit -F /tmp/msg -- doc/a.md"}, False),
+    ("Bash", {"command": "svn commit --changelist mine -F /tmp/msg"}, False),
+    ("Bash", {"command": "svn commit --targets /tmp/paths -F /tmp/msg"}, False),
+    ("Bash", {"command": "svn commit doc -m 'svn commit without paths is blocked'"}, False),
+    ("Bash", {"command": "echo svn commit -m x"}, False),
+    ("Bash", {"command": "svn revert -R ."}, True),
+    ("Bash", {"command": "svn revert --depth infinity ."}, True),
+    ("Bash", {"command": "svn revert --depth=infinity ./"}, True),
+    ("Bash", {"command": "svn revert -R doc/drafts"}, False),
+    ("Bash", {"command": "svn revert AGENTS.md"}, False),
+    ("Bash", {"command": "svn cleanup --remove-unversioned"}, True),
+    ("Bash", {"command": "svn cleanup . --remove-ignored"}, True),
+    ("Bash", {"command": "svn cleanup"}, False),
+    ("Bash", {"command": "svn switch ^/branches/x"}, True),
+    ("Bash", {"command": "svn relocate https://new.example.invalid/repo"}, True),
+    ("Bash", {"command": "svn status -u"}, False),
+    ("Bash", {"command": "svn update"}, False),
+    ("Bash", {"command": "svn log -l 1 -v"}, False),
+    ("Read", {"file_path": "doc/svn commit.md"}, False),
+]

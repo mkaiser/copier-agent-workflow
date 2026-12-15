@@ -1182,4 +1182,120 @@ test "$(grep -c $'\r$' "$D2")" = "$(wc -l < "$D2")" && grep -q $'^status: Depend
 python3 backlog/tools/derive.py | (! has .)
 rm "$D0" "$D1" "$D2"
 python3 backlog/tools/check.py; cd /; rm -rf "$NC"
+# Subversion (answer vcs=svn): no git files are rendered; the gate tools ask svn (backlog/tools/vcs.py);
+# precommit.sh is the step before `svn commit` and refuses a working copy that is behind; the guard blocks
+# the svn commands that take or destroy others' work; svn_update.py carries a copier update through a
+# temporary git repository.
+command -v svn >/dev/null && command -v svnadmin >/dev/null || { echo "the svn tests need svn and svnadmin on PATH" >&2; exit 1; }
+SV=$(mktemp -d); svnadmin create "$SV/repo"; URL="file://$SV/repo"
+svn checkout -q "$URL/" "$SV/wc"; cd "$SV/wc"
+copier copy --trust --defaults --vcs-ref HEAD --data project_name=svndemo --data vcs=svn "$SRC" . >/dev/null
+for f in .githooks .gitattributes backlog/.gitattributes backlog/tools/.gitignore .agents/tools/prepush.sh \
+         .agents/tools/stale_index.py .agents/guards/git_bypass.py; do test ! -e "$f"; done
+test -f .agents/guards/svn_safe.py && test -f .agents/tools/svn_update.py && test -f backlog/tools/vcs.py
+grep -qx '## Subversion' AGENTS.workflow.md; if grep -qx '## Git' AGENTS.workflow.md; then exit 1; fi
+grep -q 'history → the svn log\.' AGENTS.workflow.md
+python3 -c 'import json, re, sys; r = json.loads(re.sub(r"(?m)^\s*//.*$", "", open(".vscode/extensions.json").read()))["recommendations"]
+sys.exit(r != ["anthropic.claude-code", "ysamlan.vscode-backlog-md", "johnstoncode.svn-scm", "bierner.markdown-mermaid"])'
+python3 .agents/tools/mcp.py >/dev/null && python3 .agents/tools/guard.py --write >/dev/null
+python3 backlog/tools/stubs.py && python3 backlog/tools/summary.py
+test "$(python3 backlog/tools/vcs.py kind)" = svn
+svn add -q --force .
+if svn status | has __pycache__; then exit 1; fi            # svn's default global-ignores cover it
+bash .agents/tools/precommit.sh --all                        # added, not yet committed: versioned already
+svn commit -q -m render . && svn update -q
+bash .agents/tools/precommit.sh --all && bash .agents/tools/precommit.sh
+python3 .agents/tools/guard.py --selftest >/dev/null && python3 .agents/tools/guard.py --check
+# --staged has no index to read: the tools take the working copy, summary.py writes the file
+python3 backlog/tools/check.py --staged && python3 backlog/tools/summary.py --staged && test -z "$(svn status -q)"
+# the guard: a commit without paths, a recursive revert of the root, a cleanup that deletes, a switch
+CMD=$(python3 -c "import json; print(json.load(open('.claude/settings.json'))['hooks']['PreToolUse'][0]['hooks'][0]['command'])")
+svnhook() { local rc=0; printf '{"tool_name":"Bash","tool_input":{"command":"%s"}}' "$1" | env -u CLAUDE_PROJECT_DIR bash -c "$CMD" 2>"$SV/hook.err" || rc=$?; echo "$rc"; }
+test "$(svnhook 'svn commit -m x')" = 2 && grep -q 'svn_safe.py' "$SV/hook.err" && grep -q 'name the item' "$SV/hook.err"
+test "$(svnhook 'svn revert -R .')" = 2 && test "$(svnhook 'svn cleanup --remove-ignored')" = 2 && test "$(svnhook 'svn switch ^/b')" = 2
+test "$(svnhook 'svn commit AGENTS.md -F /tmp/m')" = 0 && test "$(svnhook 'svn revert -R doc')" = 0 && test "$(svnhook 'svn update')" = 0
+# behind the repository: precommit.sh refuses until `svn update`; --all only warns
+svn checkout -q "$URL/" "$SV/wc2"
+(cd "$SV/wc2" && echo "# from another session" >> AGENTS.md && svn commit -q -m other AGENTS.md)
+rc=0; bash .agents/tools/precommit.sh 2>"$SV/err" || rc=$?; test "$rc" = 1 && grep -q 'behind the repository (1 path(s), e.g. AGENTS.md): run `svn update`' "$SV/err"
+bash .agents/tools/precommit.sh --all 2>"$SV/err" && grep -q 'behind the repository' "$SV/err"
+svn update -q && bash .agents/tools/precommit.sh 2>"$SV/err" && test ! -s "$SV/err"
+# the server unreachable: the commit check fails (a commit needs it anyway), the gate warns and runs
+mv "$SV/repo" "$SV/repo.off"
+rc=0; bash .agents/tools/precommit.sh 2>"$SV/err" || rc=$?; test "$rc" = 1 && grep -q 'cannot ask the svn server' "$SV/err"
+bash .agents/tools/precommit.sh --all 2>"$SV/err" && grep -q 'cannot ask the svn server' "$SV/err"
+mv "$SV/repo.off" "$SV/repo"
+# a REMOVE-WHEN marker counts in a versioned file only; markdown and binary files are left out
+mkdir src && echo '# REMOVE-WHEN(T-999)' > src/a.sh && printf 'REMOVE-WHEN(T-998)\0' > src/a.bin && echo 'REMOVE-WHEN(T-997)' > src/a.md
+python3 backlog/tools/check.py
+svn add -q src
+rc=0; python3 backlog/tools/check.py 2>"$SV/err" || rc=$?; test "$rc" = 1
+grep -q 'src/a.sh:1: REMOVE-WHEN(T-999): T-999 is not an open task' "$SV/err"; if grep -q 'T-998\|T-997' "$SV/err"; then exit 1; fi
+echo '# plain' > src/a.sh && python3 backlog/tools/check.py
+# an executable of the method without svn:executable (added on Windows): check.py names it, setup.sh sets it
+svn propdel -q svn:executable .agents/tools/mcp.py
+rc=0; python3 backlog/tools/check.py 2>"$SV/err" || rc=$?; test "$rc" = 1 && grep -q '.agents/tools/mcp.py: no svn:executable' "$SV/err"
+( source <(sed -n '/^ensure_exec_props()/,/^}/p; /^ensure_exec_bits()/,/^}/p' .agents/tools/setup.sh); ensure_exec_bits | has 'svn:executable set on .agents/tools/mcp.py' )
+python3 backlog/tools/check.py && test -z "$(svn status -q .agents)"
+# wiki warnings read `svn status`: a changed or removed file a page names, not a change of line endings alone
+mkdir -p .wiki/wiki/concepts && printf -- '---\ntitle: X\ntype: concept\n---\nSee `src/c.txt` and `src/d.txt`.\n' > .wiki/wiki/concepts/x.md
+printf 'one\ntwo\n' > src/c.txt && printf 'one\n' > src/d.txt && svn add -q src/c.txt src/d.txt .wiki/wiki
+svn commit -q -m "src and its page" src .wiki && svn update -q
+out=$(python3 .wiki/tools/check.py --staged 2>&1); test -z "$out"
+sed -i 's/$/\r/' src/c.txt
+out=$(python3 .wiki/tools/check.py --staged 2>&1); [[ $out != *'src/c.txt'* ]]
+printf 'one\r\nthree\r\n' > src/c.txt && svn rm -q src/d.txt
+out=$(bash .agents/tools/precommit.sh 2>&1); [[ $out == *'src/c.txt changed and no .wiki page is staged'* && $out == *'src/d.txt removed and no .wiki page is staged'* ]]
+echo "More." >> .wiki/wiki/concepts/x.md
+out=$(python3 .wiki/tools/check.py --staged 2>&1); [[ $out != *'no .wiki page'* ]]
+# the removed path comes from the server's log; unreachable, the report is skipped with a note
+svn commit -q -m "d.txt goes" src .wiki && svn update -q
+python3 .wiki/tools/check.py | has 'x.md: names removed paths: src/d.txt'
+mv "$SV/repo" "$SV/repo.off"; python3 .wiki/tools/check.py 2>&1 | has 'removed paths not checked'; mv "$SV/repo.off" "$SV/repo"
+cd /; rm -rf "$SV/wc" "$SV/wc2"
+# the template's devcontainer in svn: Subversion in the image, ~/.subversion kept on the host, the SVN extension
+SD=$(mktemp -d); (cd "$SD" && copier copy --trust --defaults --vcs-ref HEAD --data project_name=svndc --data vcs=svn \
+    --data devcontainer=true "$SRC" . >/dev/null
+  grep -q ' git subversion sudo ' .devcontainer/Dockerfile
+  grep -q 'source=${localEnv:HOME}${localEnv:USERPROFILE}/.subversion-devcontainer,target=/home/user/.subversion,type=bind' .devcontainer/devcontainer.json
+  grep -q '"johnstoncode.svn-scm"' .devcontainer/devcontainer.json; if grep -q 'git-graph' .devcontainer/devcontainer.json; then exit 1; fi
+  python3 .agents/tools/devcontainer.py --check)
+rm -rf "$SD"
+# svn_update.py: a project rendered before the svn mode (v0.24.0, git files in svn) moves to HEAD with vcs=svn.
+# The script and vcs.py are not in the old version: copied in from the template once (README, SVN projects).
+svnadmin create "$SV/repo2"; svn checkout -q "file://$SV/repo2/" "$SV/up"; cd "$SV/up"
+copier copy --trust --defaults --vcs-ref v0.24.0 --data project_name=svnold "$SRC" . >/dev/null
+echo "# Ours" >> AGENTS.md && sed -i 's/^- Gate (AGENTS.md) before committing.*/- Gate: ours./' AGENTS.workflow.md
+svn add -q --force . && svn commit -q -m "v0.24.0" . && svn update -q
+test -f .githooks/pre-commit && test ! -e backlog/tools/vcs.py
+cp "$SRC/template/backlog/tools/vcs.py" backlog/tools/vcs.py
+cp "$SRC/template/.agents/tools/{% if vcs == 'svn' %}svn_update.py{% endif %}" .agents/tools/svn_update.py
+python3 .agents/tools/svn_update.py start HEAD --data vcs=svn > "$SV/start.out" 2>/dev/null
+W=$(sed -n 's/^svn_update.py: temporary repository: //p' "$SV/start.out"); test -d "$W/.git"
+# nothing in the working copy changed yet; a conflict (our line in the section the update replaces) blocks finish
+test -z "$(svn status -q)"
+grep -qx 'conflict markers: AGENTS.workflow.md' "$SV/start.out"
+rc=0; python3 .agents/tools/svn_update.py finish "$W" 2>"$SV/err" || rc=$?; test "$rc" = 1 && grep -q 'unresolved: AGENTS.workflow.md' "$SV/err"
+python3 - "$W/AGENTS.workflow.md" <<'EOF'   # resolved in the temporary repository: the template's side
+import re, sys
+p = sys.argv[1]; s = open(p).read()
+s, n = re.subn(r"(?ms)^<{7} [^\n]*\n.*?^={7}\n(.*?)^>{7} [^\n]*\n", r"\1", s)
+assert n, "no conflict block"
+open(p, "w").write(s)
+EOF
+# the working copy moved on since start: finish writes nothing
+echo "# later" >> backlog/tools/check.py
+rc=0; python3 .agents/tools/svn_update.py finish "$W" 2>"$SV/err" || rc=$?; test "$rc" = 1 && grep -q 'changed since start: backlog/tools/check.py' "$SV/err"
+test -f .githooks/pre-commit && test -d "$W" && test "$(svn status -q)" = "M       backlog/tools/check.py"
+svn revert -q backlog/tools/check.py
+python3 .agents/tools/svn_update.py finish "$W" > "$SV/finish.out"
+test ! -e "$W" && grep -qx 'A  .agents/tools/svn_update.py' "$SV/finish.out" && grep -qx 'D  .githooks/pre-commit' "$SV/finish.out"
+test ! -e .githooks && test ! -e .agents/tools/stale_index.py && grep -q '^vcs: svn$' .copier-answers.yml
+svn status | has -x 'D       .githooks/pre-commit' && svn status | has -x 'A       backlog/tools/vcs.py'
+tail -1 AGENTS.md | has -x '# Ours' && grep -qx '## Subversion' AGENTS.workflow.md
+python3 .agents/tools/mcp.py >/dev/null && python3 .agents/tools/guard.py --write >/dev/null && python3 backlog/tools/stubs.py && python3 backlog/tools/summary.py
+svn add -q --force . && bash .agents/tools/precommit.sh
+svn commit -q -m "method v0.24.0 -> HEAD, vcs=svn" . && svn update -q && bash .agents/tools/precommit.sh
+rc=0; python3 .agents/tools/svn_update.py finish "$SV" 2>/dev/null || rc=$?; test "$rc" = 1   # not one of its folders
+cd /; rm -rf "$SV"
 echo "template test: OK"

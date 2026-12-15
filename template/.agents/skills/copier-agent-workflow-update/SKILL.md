@@ -18,7 +18,8 @@ project's own pins move by its install script or dependency bot.
 
 ## 2. Template (`copier update`)
 Shared worktrees are never clean and copier refuses a dirty tree, so this runs in a
-temporary worktree.
+temporary worktree. A project in Subversion (`vcs: svn`) has no worktrees: steps 1, 4 and 5 apply
+as written, steps 2, 3, 6 and 7 are replaced by *Subversion* below.
 
 1. Read CHANGELOG.md of the template from the recorded version to the target tag: what
    changed, what a project must do by hand (new answers, renamed files, migrations).
@@ -80,6 +81,28 @@ temporary worktree.
    file: wait for that session to commit.
 7. `wiki_lint` after the fast-forward: the llmwiki MCP server reads the shared tree's `.wiki/`,
    never the worktree's (in the worktree: `python3 .wiki/tools/check.py`).
+
+### Subversion
+`.agents/tools/svn_update.py` lends copier a temporary git repository seeded with the working
+copy's versioned files (those over 1 MiB left out).
+- `svn update` first: `start` refuses a working copy that is behind.
+- Instead of steps 2 and 3: `python3 .agents/tools/svn_update.py start <tag> [--data key=value …]`
+  (the answers of step 1). It runs `copier update --trust --defaults --vcs-ref <tag>` in the
+  temporary repository, prints its path and lists conflicts. Uncommitted changes of the working
+  copy travel with the seed and are named: they come back merged, so commit or name them.
+- Step 4 there: it is an ordinary git repository (`git diff HEAD`, `git grep -n '^<<<<<<<\|^>>>>>>>'`);
+  a nested copy's `copier update` runs in its folder there. Giving up: `svn_update.py abort <path>`.
+- `python3 .agents/tools/svn_update.py finish <path>`: writes the changed files into the working
+  copy, `svn add`s the new and `svn rm`s the removed ones. It refuses while a conflict is left, and
+  when a file it would write changed in the working copy since `start` (nothing is written:
+  abort, start again).
+- Step 5 in the working copy (`setup.sh`, `derive.py`, the manual steps; `svn diff
+  .agents/AGENTS.skeleton.md`), `svn add` what `setup.sh` wrote new (`svn status`), then
+  `bash .agents/tools/precommit.sh` and the gate.
+- Instead of step 6: `svn commit <the update's paths> -F "$MSG"` ("Method <old> -> <tag>: …"),
+  only when asked (AGENTS.workflow.md, Subversion). Step 7: `wiki_lint` after `finish`.
+- A project rendered before the svn mode has neither the script nor `backlog/tools/vcs.py`: the
+  template's README (*SVN projects*, Update) says how to copy both in once.
 
 ## 3. Tools
 1. `bash .agents/tools/setup.sh` in the shared tree (skip if part 2 just ran it there).

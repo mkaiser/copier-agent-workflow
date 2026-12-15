@@ -1,5 +1,5 @@
 # Devcontainer image of the copier-agent-workflow skeleton (written once; the project owns it).
-# Python {{ python_version }} (the official image) + Node {{ node_version }} (copied from the official image) + git;
+# Python {{ python_version }} (the official image) + Node {{ node_version }} (copied from the official image) + git{{ ' + Subversion' if vcs == 'svn' }};
 # a non-root sudo user "user". Tools from the internet are installed after the start by
 # .agents/tools/setup.sh. Another Python: change PYTHON_VERSION (an image tag of `python`).
 ARG PYTHON_VERSION={{ python_version }}
@@ -22,7 +22,7 @@ ARG USER_GID=1000
 
 # libatomic1: node links against it, and the python image lacks it.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates curl git sudo less procps jq locales libatomic1 \
+        ca-certificates curl git{{ ' subversion' if vcs == 'svn' }} sudo less procps jq locales libatomic1 \
     && rm -rf /var/lib/apt/lists/*
 
 # Chromium's system libraries for Playwright (skill copier-agent-workflow-playwright), from

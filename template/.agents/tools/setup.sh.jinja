@@ -189,6 +189,20 @@ ensure_agent_kilo() {   # the Kilo CLI; the VS Code extension (kilocode.kilo-cod
         && echo "[kilo] Installed $new" || failed kilo kilo "npm install failed"
 }
 
+# Subversion: a file added from Windows lacks svn:executable, and a Linux checkout then cannot run it
+# (setup.sh itself is started with `bash`). Sets the property on the versioned files that need it
+# (backlog_files.py EXECUTABLE); it travels with the next `svn commit` of those files.
+ensure_exec_props() {
+    command -v svn >/dev/null 2>&1 || { echo "[svn] WARNING: no svn client on PATH: install Subversion (the checks before a commit need it)" >&2; return 0; }
+    local f fixed=()
+    while IFS= read -r f; do
+        [[ -n $f ]] || continue
+        svn propset -q svn:executable '*' "$f" && fixed+=("$f")
+    done < <(python3 -c 'import sys; sys.path.insert(0, "backlog/tools"); import backlog_files as bf; print("\n".join(bf.unexecutable()))')
+    if (( ${#fixed[@]} )); then echo "[svn] svn:executable set on ${fixed[*]}: commit it"; fi
+    return 0
+}
+
 # core.fileMode=false (Windows checkouts) drops the executable bit on `git add`; git then skips
 # .githooks/pre-commit without an error. Sets the bit on disk and stages it in git: only the mode,
 # on the blob the index holds (`update-index --chmod` would also stage the file's unstaged edits,
@@ -196,6 +210,7 @@ ensure_agent_kilo() {   # the Kilo CLI; the VS Code extension (kilocode.kilo-cod
 # A file already executable is left alone: a clone written by Git for Windows into a bind mount holds
 # root-owned 777 files, where chmod fails ("Operation not permitted") although nothing needs fixing.
 ensure_exec_bits() {
+    if [[ $(python3 backlog/tools/vcs.py kind 2>/dev/null) == svn ]]; then ensure_exec_props; return 0; fi
     git rev-parse --git-dir >/dev/null 2>&1 || return 0
     local f mode sha path fixed=()
     for f in .githooks/pre-commit .githooks/pre-push .agents/tools/setup.sh .agents/tools/mcp.py .agents/tools/guard.py \

@@ -3,11 +3,15 @@
 
   check.py --staged   precommit: a staged doc whose source summary is not staged, and a
                       staged file a wiki page names when no .wiki page is staged at all; a
-                      removed or renamed file counts (under its old name)
+                      removed or renamed file counts (under its old name). Subversion has no
+                      index: "staged" is every local change of the working copy (`svn status`)
   check.py            report pages that name a repo path which no longer exists (for the
                       copier-agent-workflow-wiki-cleanup skill); a path git stopped tracking
-                      that is still on disk (made gitignored, a local settings file) exists
+                      that is still on disk (made gitignored, a local settings file) exists.
+                      In svn the removed paths come from the server's log: unreachable, the
+                      report is skipped with a note
 
+The version control is asked through backlog/tools/vcs.py (git or svn).
 A page "names" a path when it writes it in backticks and the path is (or was) tracked; a word
 without a slash only as a file in the root (`Makefile`; once removed, only with an extension and only while
 no subfolder tracks a file of that name). A named file covers itself; a named folder covers the files
@@ -25,6 +29,8 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "backlog", "tools"))
+import vcs  # noqa: E402
 WIKI = ".wiki/wiki"
 PAGE_DIRS = ("entities", "concepts", "sources", "queries")
 TICKED = re.compile(r"`([^`\s]+)`")  # any backticked word: main() keeps those git knows as paths
@@ -35,27 +41,10 @@ METHOD = ("backlog/", ".agents/", ".claude/", ".wiki/", ".githooks/", ".codex/",
 
 def nested_copies():
     try:
-        sys.path.insert(0, os.path.join(ROOT, "backlog", "tools"))
         import backlog_files as bf
         return bf.nested_copies()
     except (ImportError, OSError):
         return []
-
-
-def git(*args):
-    return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
-
-
-def content_changed():
-    """staged paths whose change is more than line endings: --numstat leaves out a file whose diff is empty under
-    --ignore-cr-at-eol (--name-only would list it); binary files show as '-' and stay"""
-    out = git("diff", "--cached", "--relative", "--no-renames", "--ignore-cr-at-eol", "--numstat", "-z")
-    paths = set()
-    for rec in out.split("\0"):
-        parts = rec.split("\t", 2)
-        if len(parts) == 3 and parts[:2] != ["0", "0"]:
-            paths.add(parts[2])
-    return paths
 
 
 def pages():
@@ -87,11 +76,6 @@ def parents(paths):
     return dirs
 
 
-def zlist(*args):
-    """git's path list, NUL-separated: a non-ASCII name comes as it is, not quoted"""
-    return [p for p in git(*args, "-z").split("\0") if p]
-
-
 def covers(named, rel):
     """a named path covers the file itself or a file directly in the named folder"""
     return rel == named or os.path.dirname(rel) == named
@@ -99,18 +83,17 @@ def covers(named, rel):
 
 def main(argv):
     os.chdir(ROOT)
-    tracked = set(zlist("ls-files"))
+    tracked = set(vcs.tracked())
     exists = tracked | parents(tracked)
     root_files = {p for p in tracked if "/" not in p}
     if "--staged" in argv:
         nested = tuple(d + "/" for d in nested_copies())
-        files = [f for f in zlist("diff", "--cached", "--relative", "--name-only", "--diff-filter=ACMR")
-                 if not (nested and f.startswith(nested))]
-        # removed, or renamed away (--no-renames: the old name as a deletion): a page naming it goes stale
-        gone = [f for f in zlist("diff", "--cached", "--relative", "--name-only", "--no-renames", "--diff-filter=D")
-                if not (nested and f.startswith(nested))]
+        files, gone = vcs.changed()
+        files = [f for f in files if not (nested and f.startswith(nested))]
+        # removed, or renamed away (the old name as a deletion): a page naming it goes stale
+        gone = [f for f in gone if not (nested and f.startswith(nested))]
         staged_wiki = any(f.startswith(".wiki/") for f in files + gone)
-        real = content_changed()
+        real = vcs.content_changed()
         files = [f for f in files if f in real]
         known = exists | set(gone) | parents(set(gone))
         root_files |= {f for f in gone if "/" not in f}
@@ -132,8 +115,13 @@ def main(argv):
                     print(f"wiki: warning: {rel} {what} and no .wiki page is staged; check "
                           f"{', '.join(sorted(hit)[:3])} (.wiki/AGENTS.md)", file=sys.stderr)
         return 0
-    # --no-renames: a renamed file is gone under its old name (git reports it as R, not D, otherwise)
-    ever = set(zlist("log", "--all", "--relative", "--no-renames", "--format=", "--name-only", "--diff-filter=D"))
+    try:
+        ever = vcs.removed_ever()   # a renamed file is gone under its old name
+    except (OSError, subprocess.CalledProcessError) as e:
+        why = getattr(e, "stderr", b"") or str(e)
+        why = why.decode("utf-8", "replace") if isinstance(why, bytes) else why
+        print(f"wiki: removed paths not checked, the history cannot be read: {why.strip()}", file=sys.stderr)
+        return 0
     # a removed root file counts by its extension (`CLAUDE.md`, `setup.py`): a bare word that once
     # was a root entry (a submodule `wiki`, a link `workflow`) is a word in every page that writes it
     root_files |= {p for p in ever if "/" not in p and "." in p.lstrip(".")}

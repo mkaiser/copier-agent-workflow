@@ -4,7 +4,9 @@
   summary.py            render from the worktree into backlog/SUMMARY.md (for reading)
   summary.py --staged   render from the git index and stage the result: the commit then
                         carries an index of exactly the tasks it commits, never another
-                        session's uncommitted ones (honours GIT_INDEX_FILE)
+                        session's uncommitted ones (honours GIT_INDEX_FILE); Subversion has
+                        no index: the same as without it, and backlog/SUMMARY.md goes into
+                        the `svn commit` with the task files
   summary.py --stdout [--staged]   print the render instead
 
 Runs in its own copy's root (backlog/tools/../..), from any directory.
@@ -169,7 +171,7 @@ def stage(text):
 
 def main(argv):
     bf.chdir_root()
-    staged = "--staged" in argv
+    staged = bf.staged_mode(argv)
     text = render(staged)
     if "--stdout" in argv:
         sys.stdout.write(text)

@@ -1,4 +1,6 @@
 """Read Backlog.md task, draft and milestone files from the worktree or the git index.
+Subversion has no index: there `--staged` reads the working copy (staged_mode), which is what
+`svn commit` sends.
 
 Stdlib only. The frontmatter subset Backlog.md writes: `key: value`, `key: []`,
 `key: [a, b]`, and block lists (`key:` followed by `  - item` lines); values plain,
@@ -11,6 +13,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import vcs  # noqa: E402
+
 BACKLOG = "backlog"
 # The repository (or nested copy) this backlog belongs to: backlog/tools/.. /.. . Every tool
 # chdirs there first, so it checks its own copy from any working directory, also a copy
@@ -20,6 +25,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 
 def chdir_root():
     os.chdir(ROOT)
+
+
+def staged_mode(argv):
+    """--staged asks for the git index; in an svn working copy the tools read the worktree"""
+    return "--staged" in argv and vcs.kind() == "git"
 
 
 def git_prefix():
@@ -189,20 +199,17 @@ def nested_copies(cfg=None):
 
 
 # Files the template ships executable. core.fileMode=false (Windows checkouts) drops the bit on
-# `git add`, and git then skips .githooks/pre-commit without an error.
+# `git add`, and git then skips .githooks/pre-commit without an error; a file added to svn on
+# Windows lacks svn:executable, and a Linux checkout then cannot run it.
 EXECUTABLE = (".githooks/pre-commit", ".githooks/pre-push", ".agents/tools/setup.sh", ".agents/tools/mcp.py",
               ".agents/tools/devcontainer.py", ".agents/tools/guard.py", ".agents/tools/prepush.sh",
               ".agents/tools/init-host.sh", ".clinerules/hooks/PreToolUse")
 
 
 def unexecutable():
-    """the EXECUTABLE files git records without the executable bit (mode 100644)"""
-    out = []
-    for line in _git("ls-files", "-s", "--", *EXECUTABLE).splitlines():
-        meta, path = line.split("\t", 1)
-        if meta.split()[0] == "100644":
-            out.append(path)
-    return out
+    """the EXECUTABLE files recorded without the executable flag (git mode 100644, svn without
+    svn:executable)"""
+    return vcs.unexecutable(EXECUTABLE)
 
 
 STUB_BODY = re.compile(r"\A---\n.*?\n---\n\s*(?:Claude Code stub|Stub): follow `[^`]+`[^\n]*\s*\Z", re.S)

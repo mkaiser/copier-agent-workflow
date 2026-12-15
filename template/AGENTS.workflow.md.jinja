@@ -25,6 +25,33 @@ carries it into the template, copier-agent-workflow-update brings it back. The p
   that no form names; a fix outside the repo: `REMOVE-WHEN(<what ends it>, <owner>/<repo>#<n>)`, watched
   by the file's owner); a comment or task is no removal mechanism.
 
+{% if vcs == 'svn' -%}
+## Subversion
+The project lives in Subversion: no index, no hooks, and a commit is on the server at once.
+- `svn update` when a session starts and before each commit: work on the newest revision.
+- No `Co-Authored-By:` lines. `svn commit` publishes: only when asked (AGENTS.md may allow more).
+- Commit each finished item with only its files; the message carries the why, in a file of its
+  own (`MSG=$(mktemp)`): `svn commit <paths> -F "$MSG"`, then `svn log -l 1 -v`. Never without
+  paths: that sends every local change, other sessions' too. A new file: `svn add` first; a move
+  or a removal: `svn mv`, `svn rm` (where a rule or a skill says `git mv`, `git rm`).
+- Before the commit: `bash .agents/tools/precommit.sh` and the gate (AGENTS.md); read the exit
+  codes. precommit.sh refuses a working copy that is behind the repository (`svn update`, then
+  again), renders `backlog/SUMMARY.md` (it goes into the commit with the task files), runs the
+  checks and prints the wiki warnings: what git's pre-commit hook does elsewhere.
+- Shared working copy: a file with another session's uncommitted edits cannot be committed in
+  part; wait for that session or agree who commits the file. Keep your paths apart in a
+  changelist (`svn changelist <name> <paths>`, `svn commit --changelist <name> -F "$MSG"`).
+- Never `svn revert -R` on the root, `svn cleanup --remove-unversioned` / `--remove-ignored`
+  (they delete others' work and ignored folders), `svn switch` or `svn relocate` unasked. The
+  agent guard (`.agents/tools/guard.py`, rules in `.agents/guards/`) blocks these commands.
+- A guard blocked a call: do what its reason says; never work around a guard.
+- Shared files: re-read right before editing, targeted edits only; others' changes stay out
+  of your commit and are named in the report.
+- A skill written for git: staging is nothing to do, the hook is precommit.sh, a push is
+  `svn commit`, a temporary worktree is a second checkout, history is `svn log`. Updating the
+  method: `.agents/tools/svn_update.py` (skill copier-agent-workflow-update).
+
+{% else -%}
 ## Git
 - No `Co-Authored-By:` lines (`attribution` in `.claude/settings.json`). Push only when asked.
 - Commit each finished item with only its files; the message carries the why.
@@ -53,11 +80,12 @@ carries it into the template, copier-agent-workflow-update brings it back. The p
   of your commit and are named in the report.
 - Gate (AGENTS.md) before committing; read its exit code.
 
+{% endif -%}
 ## Docs
 - Where knowledge goes: design, how-to, a code decision → the docs folder (`docs_dir`); what
   agents find out (traps, measured behaviour, cited external facts) → a `.wiki/` page; a rule →
   AGENTS.md; a procedure → a skill (`.agents/skills/<name>/SKILL.md`: read the matching one
-  before acting); history → git. AGENTS.md adds only the project's own kinds.
+  before acting); history → {{ 'the svn log' if vcs == 'svn' else 'git' }}. AGENTS.md adds only the project's own kinds.
 - Current state only: no history, dates or phase numbers (a credential's last-rotation date
   and a decision log AGENTS.md names excepted); no versions (name the pinning file) unless the version is the constraint.
 - Roles or labels, never replaceable hosts. Every doc has a reader.

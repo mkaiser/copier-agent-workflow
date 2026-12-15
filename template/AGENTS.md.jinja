@@ -7,10 +7,11 @@ copier-agent-workflow-port-method skill with the maintainer; keep it short and i
 
 ## Project
 - What it is, stack, where it runs. Overview: README.md.
-- Gate: `{{ gate_command }}` (runs `bash .agents/tools/precommit.sh --all`: the pre-commit
-  hook's checks on every file).
+- Gate: `{{ gate_command }}` (runs `bash .agents/tools/precommit.sh --all`: {% if vcs == 'svn' %}the checks
+  before a commit, without the up-to-date requirement{% else %}the pre-commit
+  hook's checks on every file{% endif %}).
 - Issues: <tracker>.
-- Git: <branching and push rules beyond AGENTS.workflow.md>.
+{% if vcs == 'svn' %}- Subversion: <the repository URL's role, who may commit, rules beyond AGENTS.workflow.md>.{% else %}- Git: <branching and push rules beyond AGENTS.workflow.md>.{% endif %}
 - Install script: <path>; it calls `.agents/tools/setup.sh`. MCP servers: `.agents/mcp.json`,
   rendered by `.agents/tools/mcp.py`.
 

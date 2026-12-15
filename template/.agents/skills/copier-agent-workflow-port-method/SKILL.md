@@ -59,7 +59,9 @@ step:
    the wiki check, `mcp.py --check`, then each nested copy's precommit). The hook runs only
    when git records it executable: with `core.fileMode=false` (Windows checkouts) `git add`
    drops the bit and git skips the hook silently; `setup.sh` sets it again and check.py fails
-   on it. A project with a hook of its own calls
+   on it. Subversion (`vcs: svn`) has no hook: `bash .agents/tools/precommit.sh` is the step
+   before every `svn commit` (AGENTS.workflow.md, Subversion), and it refuses a working copy
+   that is behind the repository. A project with a hook of its own calls
    `.agents/tools/precommit.sh` from it, never copies its lines. Exclude
    `backlog/tools/`, `.wiki/tools/`, `.agents/tools/` and `.agents/guards/git_bypass.py` from
    the project's linters and formatters: they are fixed upstream, and a local reformat

@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""`copier update` for a project in Subversion (skill copier-agent-workflow-update).
+
+copier updates only a clean git repository. This script lends it one: a temporary git repository
+seeded with the working copy's versioned files (those over 1 MiB left out: board files, PDFs; the
+template ships none that large, so copier never touches them), where `copier update` runs and conflicts are
+resolved; the result is then carried back and the adds and removals are scheduled in svn.
+
+  svn_update.py start <tag> [copier options]   seed the temporary repository (its path is printed),
+                                               run `copier update --trust --defaults --vcs-ref <tag>`
+                                               there plus the given options (`--data key=value`), and
+                                               list conflicts (inline markers, .rej files)
+  svn_update.py start --recopy <tag> [options] the same with `copier recopy --trust --force`: the
+                                               template rendered as on a first copy (skill
+                                               copier-agent-workflow-mainline)
+  svn_update.py finish <dir>                   carry the result back: changed and new files copied,
+                                               `svn add` for new ones, `svn rm` for removed ones; then
+                                               the temporary repository is deleted. Refuses while a
+                                               conflict marker or a .rej file is left, and when a file
+                                               it would write or remove changed in the working copy
+                                               since `start` (nothing is touched then: start again)
+  svn_update.py abort <dir>                    delete the temporary repository, change nothing
+
+Between `start` and `finish` the temporary repository is an ordinary git repository: resolve
+conflicts there, run a nested copy's `copier update` in its folder there, look at `git diff HEAD`.
+Nothing is committed to svn here: after `finish` run setup.sh, the gate and precommit.sh, then
+`svn commit` the paths (`svn status`). Runs in its own copy's root, from any directory. Stdlib only.
+"""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.dont_write_bytecode = True   # no __pycache__ beside the tools
+sys.path.insert(0, os.path.join(ROOT, "backlog", "tools"))
+import vcs  # noqa: E402
+
+BIG = 1 << 20                # larger versioned files are not seeded
+MARK = ".svn_update_seed"   # in the temporary repository's .git: the folder is one of ours
+GIT = ["git", "-c", "user.name=svn_update", "-c", "user.email=svn_update@localhost", "-c", "core.autocrlf=false",
+       "-c", "core.fileMode=true", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
+
+
+def git(w, *args, check=True, text=True):
+    return subprocess.run([*GIT, "-C", w, *args], check=check, capture_output=True, text=text)
+
+
+def zpaths(out):
+    return [p for p in out.split("\0") if p]
+
+
+def conflicts(w):
+    """files of the temporary repository with a conflict marker, and .rej files"""
+    r = git(w, "grep", "-l", "-I", "-z", "-E", r"^(<{7}|>{7}) ", check=False)
+    marked = zpaths(r.stdout)
+    rej = [p for p in zpaths(git(w, "ls-files", "-z", "--others", "--exclude-standard").stdout) if p.endswith(".rej")]
+    return marked, rej
+
+
+def ours(w):
+    if not os.path.isfile(os.path.join(w, ".git", MARK)):
+        raise SystemExit(f"svn_update.py: {w} is no temporary repository of `svn_update.py start`")
+
+
+def start(tag, options, recopy=False):
+    if vcs.kind() != "svn":
+        raise SystemExit("svn_update.py: this copy is not in an svn working copy (git: copier update in a worktree)")
+    try:
+        stale = vcs.out_of_date()
+    except OSError as e:
+        raise SystemExit(f"svn_update.py: cannot ask the svn server whether the working copy is current: {e}")
+    if stale:
+        raise SystemExit(f"svn_update.py: the working copy is behind the repository ({len(stale)} path(s)): svn update first")
+    w = tempfile.mkdtemp(prefix="svn_update.")
+    for p in vcs.tracked():
+        if os.path.getsize(os.path.join(ROOT, p)) > BIG:
+            continue
+        dst = os.path.join(w, p)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copy2(os.path.join(ROOT, p), dst, follow_symlinks=False)
+    git(w, "init", "-q", "-b", "seed")
+    git(w, "add", "-A", "-f")
+    git(w, "commit", "-q", "-m", "seed: the svn working copy's versioned files")
+    open(os.path.join(w, ".git", MARK), "w").close()
+    local, gone = vcs.changed()
+    if local or gone:
+        print(f"svn_update.py: note: {len(local) + len(gone)} uncommitted change(s) in the working copy travel with the "
+              f"seed (e.g. {', '.join((local + gone)[:3])})")
+    cmd = ["copier", *(["recopy", "--trust", "--force"] if recopy else ["update", "--trust", "--defaults"]),
+           "--vcs-ref", tag, *options]
+    print(f"svn_update.py: {' '.join(cmd)}  (in {w})", flush=True)
+    rc = subprocess.run(cmd, cwd=w).returncode
+    marked, rej = conflicts(w)
+    for p in marked:
+        print(f"conflict markers: {p}")
+    for p in rej:
+        print(f"rejected hunks: {p}")
+    print(f"svn_update.py: temporary repository: {w}")
+    if rc != 0:
+        print(f"svn_update.py: copier failed (exit {rc}): fix it there or `svn_update.py abort {w}`", file=sys.stderr)
+        return 1
+    print(f"next: {'resolve the conflicts there, then ' if marked or rej else ''}python3 .agents/tools/svn_update.py finish {w}")
+    return 0
+
+
+def finish(w):
+    ours(w)
+    marked, rej = conflicts(w)
+    if marked or rej:
+        for p in marked + rej:
+            print(f"unresolved: {p}", file=sys.stderr)
+        print("svn_update.py: resolve these in the temporary repository first (delete a .rej once applied)", file=sys.stderr)
+        return 1
+    git(w, "add", "-A", "-f")
+    out = git(w, "diff", "--cached", "--name-status", "--no-renames", "-z", "HEAD").stdout
+    recs = zpaths(out)
+    changes = list(zip(recs[0::2], recs[1::2]))   # (status, path)
+    seeded = set(zpaths(git(w, "ls-tree", "-r", "-z", "--name-only", "HEAD").stdout))
+    tracked = set(vcs.tracked())
+    moved = []
+    for status, p in changes:   # the working copy must still hold what the seed took
+        here = os.path.join(ROOT, p)
+        if p in seeded:
+            seed = git(w, "show", f"HEAD:{p}", text=False).stdout
+            now = open(here, "rb").read() if os.path.isfile(here) else None
+            if now != seed:
+                moved.append(p)
+        elif p in tracked:   # new from the template, and versioned here meanwhile (or over 1 MiB)
+            moved.append(p)
+    if moved:
+        for p in moved:
+            print(f"changed since start: {p}", file=sys.stderr)
+        print("svn_update.py: the working copy moved on; nothing was written. Abort and start again", file=sys.stderr)
+        return 1
+    added, removed, written = [], [], []
+    for status, p in changes:
+        here = os.path.join(ROOT, p)
+        if status == "D":
+            subprocess.run(["svn", "rm", "-q", "--force", "--", p], cwd=ROOT, check=True)
+            removed.append(p)
+            continue
+        os.makedirs(os.path.dirname(here) or ROOT, exist_ok=True)
+        shutil.copy2(os.path.join(w, p), here, follow_symlinks=False)
+        written.append(p)
+        if p not in tracked:
+            added.append(p)
+    if added:
+        subprocess.run(["svn", "add", "-q", "--parents", "--force", "--", *added], cwd=ROOT, check=True)
+    shutil.rmtree(w, ignore_errors=True)
+    print(f"svn_update.py: {len(written)} file(s) written ({len(added)} added to svn), {len(removed)} removed")
+    for p in added:
+        print(f"A  {p}")
+    for p in removed:
+        print(f"D  {p}")
+    print("next: bash .agents/tools/setup.sh, the gate, bash .agents/tools/precommit.sh, then svn commit <paths> "
+          "(svn status lists them)")
+    return 0
+
+
+def main(argv):
+    w = os.path.abspath(argv[1]) if len(argv) == 2 else None   # before the chdir: a relative path is the caller's
+    os.chdir(ROOT)
+    if len(argv) >= 3 and argv[:2] == ["start", "--recopy"]:
+        return start(argv[2], argv[3:], recopy=True)
+    if len(argv) >= 2 and argv[0] == "start" and not argv[1].startswith("-"):
+        return start(argv[1], argv[2:])
+    if len(argv) == 2 and argv[0] == "finish":
+        return finish(w)
+    if len(argv) == 2 and argv[0] == "abort":
+        ours(w)
+        shutil.rmtree(w)
+        return 0
+    print("usage: svn_update.py start [--recopy] <tag> [copier options] | finish <dir> | abort <dir>", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -13,7 +13,8 @@ a file name already seen wins (this copy's first). A module defines `check(call)
 (blocks) or None, and may define `CASES = [(tool, arguments, blocked), ...]` for --selftest.
 `call` carries: agent (claude | cline | cursor | opencode | kilo), tool (the agent's tool name), args
 (its arguments), shell (a tool that runs commands: a known shell, any tool with a command argument, an MCP
-tool with a script / code argument), mcp (an MCP call), commands() (the shell text), paths() (path arguments
+tool with a script / code argument), mcp (an MCP call), commands() (the shell text), segments() (its commands,
+each a list of words, quotes resolved; name(word): a command word without its folder), paths() (path arguments
 and patch headers; every string of an MCP call), strings() (every string). A module that raises blocks the call.
 
 Payloads (the agent is told by the payload's shape):
@@ -138,6 +139,87 @@ def _commands(v):
     return []
 
 
+# --- shell text as commands (for guard modules: call.segments()) ---
+# a heredoc's body goes, the rest of its opening line stays (`cat <<EOF > f; git commit -n`)
+HEREDOC = re.compile(r"(?ms)<<-?[ \t]*(['\"]?)(\w+)\1([^\n]*)\n.*?^[ \t]*\2[ \t]*$")
+# commands whose arguments are text: `echo git commit-tree is blocked`, `grep -v git commit -n`
+TEXT_COMMANDS = {"echo", "printf", "grep", "egrep", "fgrep", "rg"}
+SEPARATORS = set(";|&\n()`")
+
+
+def _segments(cmd):
+    """the commands of a shell text, each a list of words with the quotes removed: split at an
+    unquoted ; | & newline ( ) or backtick; a backslash-newline joins lines; # starts a comment"""
+    segments, words, cur, quote, word = [], [], [], None, False
+    i, n = 0, len(cmd)
+
+    def end_word():
+        nonlocal cur, word
+        if word:
+            words.append("".join(cur))
+        cur, word = [], False
+
+    while i < n:
+        c = cmd[i]
+        if quote == "'":
+            if c == "'":
+                quote = None
+            else:
+                cur.append(c)
+        elif quote == '"':
+            if c == '"':
+                quote = None
+            elif c == "\\" and cmd[i + 1:i + 2] in ('"', "\\", "$", "`", "\n"):
+                i += 1
+                if cmd[i] != "\n":
+                    cur.append(cmd[i])
+            else:
+                cur.append(c)
+        elif c in "'\"":
+            quote, word = c, True
+        elif c == "\\" and i + 1 < n:
+            i += 1
+            if cmd[i] != "\n":
+                cur.append(cmd[i])
+                word = True
+        elif c in " \t\r":
+            end_word()
+        elif c == "#" and not word:
+            while i + 1 < n and cmd[i + 1] != "\n":
+                i += 1
+        elif c in SEPARATORS:
+            end_word()
+            segments.append(words)
+            words = []
+        else:
+            cur.append(c)
+            word = True
+        i += 1
+    end_word()
+    segments.append(words)
+    return [s for s in segments if s]
+
+
+def _name(token):
+    return re.split(r"[/\\]", token)[-1].lower()
+
+
+def shell_segments(cmd):
+    """the commands inside a shell text, each a list of words: split where the shell splits it, quotes
+    respected (a quoted argument, a commit message and a heredoc's body are text; a subshell, a command
+    substitution outside double quotes and a continued line are commands). A text command (echo, grep)
+    is left out; a command handed to another shell (`bash -c "..."`, `eval "..."`) is opened too."""
+    for tokens in _segments(HEREDOC.sub(r"\3", cmd)):
+        if _name(tokens[0]) in TEXT_COMMANDS:
+            continue
+        yield tokens
+        for k, t in enumerate(tokens[:-1]):
+            name = _name(t)
+            if (name in ("bash", "sh", "zsh", "dash") and re.fullmatch(r"-\w*c\w*", tokens[k + 1]) and k + 2 < len(tokens)) \
+                    or name == "eval":
+                yield from shell_segments(tokens[k + 2] if name != "eval" else " ".join(tokens[k + 1:]))
+
+
 class Call:
     """one tool call, whatever agent made it"""
 
@@ -151,6 +233,16 @@ class Call:
     def commands(self):
         """the shell text of a shell tool (command / commands / cmd / script, + args); [] otherwise"""
         return _commands(self.args) if self.shell else []
+
+    def segments(self):
+        """every command of the shell text, as a list of words (shell_segments)"""
+        for cmd in self.commands():
+            yield from shell_segments(cmd)
+
+    @staticmethod
+    def name(token):
+        """a command word without its folder, lower case (`/usr/bin/Git` -> git)"""
+        return _name(token)
 
     def paths(self):
         """path arguments (any depth) and the file names in patch headers (apply_patch); of an MCP call every

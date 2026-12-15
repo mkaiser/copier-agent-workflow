@@ -3,7 +3,8 @@
 where the Backlog.md CLI is not installed, as in CI, or does not run on the host).
 
   check.py            check the worktree
-  check.py --staged   check what the commit carries (the git index; honours GIT_INDEX_FILE)
+  check.py --staged   check what the commit carries (the git index; honours GIT_INDEX_FILE);
+                      Subversion has no index: the same as without it
 
 Fails on:
   - a task file that does not parse, or whose id does not match its filename; an id two open
@@ -44,7 +45,7 @@ Fails on:
     the repo (`REMOVE-WHEN(<what ends it>, <owner>/<repo>#<n>)`: watched by the file's owner),
     nor one of the project's own (`remove_when_forms` in config.yml: prefixes of the marker's
     content, such as `k3s>`, that a project check enforces); a folder with a backlog of its own
-    (a nested copy, a vendored layer such as a subtree: `*/backlog/config.yml` in git) is left
+    (a nested copy, a vendored layer such as a subtree: `*/backlog/config.yml` tracked) is left
     out: its markers name its own tasks and forms, checked by its own check.py;
   - backlog/SUMMARY.md that differs from its render;
   - a skill entry missing or out of sync: every skill in .agents/skills/<name> needs a Claude
@@ -60,7 +61,8 @@ Fails on:
   - a file the template ships executable (`EXECUTABLE` in backlog_files.py: the git hooks, setup.sh,
     prepush.sh, init-host.sh, mcp.py, devcontainer.py, guard.py, Cline's hook; precommit.sh is run
     by `bash` and ships 100644) recorded in git without the executable bit (core.fileMode=false drops it on `git add`; git
-    then skips the hook silently): `bash .agents/tools/setup.sh` stages the bit;
+    then skips the hook silently), or in svn without svn:executable (a file added on Windows):
+    `bash .agents/tools/setup.sh` stages the bit / sets the property;
   - a `nested_copies` entry (config.yml) that holds no copy of the method; (worktree mode) a
     finding of a nested copy's own check.py.
 Runs in its own copy's root (backlog/tools/../..), from any directory; exits non-zero on any
@@ -76,6 +78,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import backlog_files as bf  # noqa: E402
 import summary  # noqa: E402
+import vcs  # noqa: E402
 
 
 # A reference: T-### followed by " (" is fine; a bare T-### or an old T### is not, when that id
@@ -308,12 +311,10 @@ UPSTREAM_TRIGGER = re.compile(r"(?:[^()\n]|\([^()\n]*\))+, [\w.-]+/[\w.-]+#\d+")
 
 
 def own_backlogs():
-    """Folders below this copy's root with a backlog of their own (`*/backlog/config.yml` in git):
-    nested copies and vendored layers. Read from git, not from `nested_copies`: a vendored layer
-    is listed nowhere else."""
-    r = subprocess.run(["git", "ls-files", "-z", "--", "*/backlog/config.yml"],
-                       capture_output=True, text=True)
-    return sorted({p[:-len("/backlog/config.yml")] for p in r.stdout.split("\0") if p})
+    """Folders below this copy's root with a backlog of their own (a tracked `*/backlog/config.yml`):
+    nested copies and vendored layers. Read from the version control, not from `nested_copies`: a
+    vendored layer is listed nowhere else."""
+    return sorted({p[:-len("/backlog/config.yml")] for p in vcs.tracked() if p.endswith("/backlog/config.yml")})
 
 
 def check_remove_when(staged, errs):
@@ -323,19 +324,13 @@ def check_remove_when(staged, errs):
     # Markdown is prose about the forms, check.py (any copy) spells them out; a folder with a
     # backlog of its own names its own tasks and forms. A submodule is a repo with its own checks:
     # never searched, also under submodule.recurse=true (ls-files above lists it only as a gitlink).
-    skip = [":!*.md", ":(exclude,glob)**/backlog/tools/check.py",
-            *(f":(exclude){d}/" for d in own_backlogs())]
-    r = subprocess.run(["git", "-c", "submodule.recurse=false", "grep", "-z", "-n", "-I", "-i", "-E", *(["--cached"] if staged else []),
-                        "remove-when ?\\(", "--", ".", *skip], capture_output=True)
-    if r.returncode > 1:
-        errs.append(f"REMOVE-WHEN check: git grep failed: {r.stderr.decode('utf-8', 'replace').strip()}")
+    skip = ["*.md", "*backlog/tools/check.py", *(f"{d}/" for d in own_backlogs())]
+    try:
+        hits = vcs.grep("remove-when ?\\(", skip, staged)
+    except OSError as e:
+        errs.append(f"REMOVE-WHEN check: {e}")
         return
-    # bytes, split at \n only: a cp1252 file decodes with replacements, and a form feed or
-    # U+2028 inside a line (str.splitlines breaks there) ends no record
-    for rec in r.stdout.decode("utf-8", "replace").split("\n"):
-        if rec.count("\0") < 2:
-            continue
-        path, n, line = rec.split("\0", 2)
+    for path, n, line in hits:
         for hit in ANY_MARKER.finditer(line):
             pos = hit.start()
             if hit.group(0) != MARKER:
@@ -444,8 +439,11 @@ def check_conflicts(staged, errs):
 
 def check_modes(errs):
     for p in bf.unexecutable():
-        errs.append(f"{p}: not executable in git (core.fileMode=false drops the bit on git add; git"
-                    f" skips a hook without it): bash .agents/tools/setup.sh stages the bit")
+        if vcs.kind() == "svn":
+            errs.append(f"{p}: no svn:executable (added on Windows?): bash .agents/tools/setup.sh sets it")
+        else:
+            errs.append(f"{p}: not executable in git (core.fileMode=false drops the bit on git add; git"
+                        f" skips a hook without it): bash .agents/tools/setup.sh stages the bit")
 
 
 def check_nested(staged, errs):
@@ -461,7 +459,7 @@ def check_nested(staged, errs):
 
 def main(argv):
     bf.chdir_root()
-    staged = "--staged" in argv
+    staged = bf.staged_mode(argv)
     errs = []
     runs = None if staged or shutil.which("backlog") is None else \
         subprocess.run(["backlog", "--version"], capture_output=True, text=True)

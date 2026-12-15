@@ -9,7 +9,7 @@ A working method for coding agents (Claude Code, Codex, Cursor, Cline, OpenCode,
   llmwiki, then wires each agent's skills and MCP servers. A vendored layer and the project add
   their parts as layers, merged into devcontainer.json. Without a container, the same
   script sets up the machine. Details: [Devcontainer and toolchain](#devcontainer-and-toolchain).
-- **AGENTS.workflow.md**: portable rules (style, git in a shared worktree, docs, verifying),
+- **AGENTS.workflow.md**: portable rules (style, git in a shared worktree or Subversion, docs, verifying),
   never edited in a project: a change goes upstream.
 - **backlog/**: a [Backlog.md](https://github.com/MrLesk/Backlog.md) backlog with its own
   rules, a generated index (`SUMMARY.md`), a validator, Kanban columns that say what a waiting
@@ -33,7 +33,8 @@ A working method for coding agents (Claude Code, Codex, Cursor, Cline, OpenCode,
   PowerShell, a new CLI tool), and every string argument of an MCP call counts as a path.
   Rules are guard modules in `.agents/guards/` (and `<layer>/.agents/guards/` of a vendored layer);
   the method ships `git_bypass.py`: no commit around the hooks. `.githooks/pre-push` checks each
-  pushed tip in a temporary worktree.
+  pushed tip in a temporary worktree. A project in Subversion gets `svn_safe.py` instead
+  ([SVN projects](#svn-projects)).
 - **Context cost**: `.agents/tools/sessionCost.py` shows what a fresh Claude Code session sends
   before any work (per session, and per part of one session's first request), and checks that
   each `skillOverrides` key still names a skill; the update skill proposes what to hide.
@@ -56,7 +57,8 @@ A working method for coding agents (Claude Code, Codex, Cursor, Cline, OpenCode,
   Opt out with `CLAUDE_KEEPALIVE=0` at start (`CLAUDE_KEEPALIVE=ping`: pings, never saves), or
   tell a session it may go idle.
 
-Per project you answer (copier.yml): `project_name` (required), topic, actor and
+Per project you answer (copier.yml): `project_name` (required), the version control (`vcs`: git or
+svn, [SVN projects](#svn-projects)), topic, actor and
 cross-cutting labels, the docs folder, the gate command, the agents in use, the template's
 devcontainer (with its Python and Node versions) or a devcontainer of the project's own, the form
 of the Claude Code skill entries, and the skill folders of a
@@ -89,7 +91,7 @@ copier copy --trust --vcs-ref <tag> --defaults --overwrite gh:mkaiser/copier-age
     --data 'agents=[claude-code, codex]'            # lists in YAML; the questions: copier.yml
 ```
 
-In a git repository with a clean tree: `--trust` lets the template's task run (it renders devcontainer.json; copier refuses the copy without it), `--defaults` answers what `--data` leaves open,
+In a git repository with a clean tree (a Subversion working copy: [SVN projects](#svn-projects)): `--trust` lets the template's task run (it renders devcontainer.json; copier refuses the copy without it), `--defaults` answers what `--data` leaves open,
 `--overwrite` replaces a file the project already has (each shows in `git diff`, and
 copier-agent-workflow-port-method merges its project specifics back), except `AGENTS.md`,
 `backlog/config.yml`, the milestones, `.agents/mcp.json`, `.githooks/pre-commit` and `pre-push`, the
@@ -113,8 +115,85 @@ template hold (labels incl. `recurring`, `topic_labels`, `actor_labels`, `docs_d
 `stubs.py`, and `.agents/tools/precommit.sh` called from a pre-commit hook.
 
 Update later with the skill **copier-agent-workflow-update** (`copier update` in a
-temporary worktree, because copier refuses a dirty tree, then `setup.sh`). CHANGELOG.md lists
+temporary worktree, because copier refuses a dirty tree, then `setup.sh`; in Subversion:
+`svn_update.py`, [SVN projects](#svn-projects)). CHANGELOG.md lists
 what each version needs by hand.
+
+## SVN projects
+
+A project that lives in Subversion answers `vcs: svn` (`--data vcs=svn`). The method then works
+without git hooks and without an index; git is still needed as a program (copier fetches the
+template with it, `setup.sh` installs llmwiki with it), not as the project's repository. Needs
+the `svn` command-line client 1.8 or newer on PATH (tested with 1.14).
+
+What differs from a git project:
+
+| | git | svn |
+|---|---|---|
+| Checks on commit | `.githooks/pre-commit` runs `.agents/tools/precommit.sh` | no hook: run `bash .agents/tools/precommit.sh` before `svn commit` |
+| Newest revision | `git log @{u}..HEAD` before a push | `precommit.sh` refuses a working copy that is behind (`svn status -u`): `svn update`, then again; the gate (`--all`) only warns, so it also runs offline |
+| What a check reads | the index (`--staged`) | the working copy (`--staged` means the same) |
+| `backlog/SUMMARY.md` | rendered into the commit by the hook | rendered by `precommit.sh`; commit it with the task files |
+| Rules for agents | `## Git` in AGENTS.workflow.md | `## Subversion` there |
+| Guard module | `git_bypass.py` | `svn_safe.py`: no `svn commit` without paths, no `svn revert -R .`, no `svn cleanup --remove-unversioned` / `--remove-ignored`, no `svn switch` / `relocate` |
+| Not rendered | | `.githooks/`, `.gitattributes`, `prepush.sh`, `stale_index.py` |
+| Update | `copier update` in a temporary worktree | `.agents/tools/svn_update.py` (below) |
+| VS Code | Git Graph | [SVN](https://marketplace.visualstudio.com/items?itemName=johnstoncode.svn-scm) (`johnstoncode.svn-scm`): changes, diffs and the log in the Source Control view |
+
+The tools ask the working copy which version control holds it (`backlog/tools/vcs.py`), never the
+answer: a git clone inside an svn working copy (a vendored layer, `svn:ignore`d) is checked as
+git, the project around it as svn.
+
+**Set up** (in the working copy's root, after `svn update`):
+
+```bash
+copier copy --trust --vcs-ref <tag> --defaults gh:mkaiser/copier-agent-workflow . \
+    --data project_name=<name> --data vcs=svn
+bash .agents/tools/setup.sh      # toolchain, skill entries, MCP files, the guard; svn:executable where missing
+svn status                       # the new files: `svn add` those of the method, then commit them
+```
+
+`__pycache__` folders need no `svn:ignore` (svn's default `global-ignores` covers them). The
+template's scripts are stored with LF line endings: give them no `svn:eol-style native`, or a
+Windows checkout breaks the shell scripts.
+
+**Every day**: `svn update`, work, then `bash .agents/tools/precommit.sh` and the project's gate,
+then `svn commit <paths> -F <message file>`. A commit is on the server at once, so agents commit
+only when asked. TortoiseSVN's commit dialog and the VS Code extension's commit button run none
+of the checks: run `precommit.sh` first.
+
+**Login**: svn logs in as the local account by default (in a devcontainer: `user`). Name yours
+once (`svn update --username <name>`), or for good in `~/.subversion/servers`:
+
+```ini
+[groups]
+myserver = svn.example.org
+
+[myserver]
+username = <name>
+```
+
+The template's devcontainer (`devcontainer=true`) installs Subversion and mounts the host's
+`~/.subversion-devcontainer/` as the container's `~/.subversion`, so this file and a saved login
+survive a rebuild (the container's own, not the host's: Windows keeps its logins encrypted elsewhere).
+
+**Update** to a newer version of the method (skill copier-agent-workflow-update): copier updates
+only a clean git repository, so `svn_update.py` lends it a temporary one.
+
+```bash
+python3 .agents/tools/svn_update.py start <tag> [--data key=value ...]   # copier update there; prints its path and the conflicts
+                                 # (start --recopy <tag> ...: copier recopy, skill copier-agent-workflow-mainline)
+# resolve conflicts in that folder (an ordinary git repository)
+python3 .agents/tools/svn_update.py finish <path>    # copy back, svn add / svn rm; refuses when the working copy changed meanwhile
+bash .agents/tools/setup.sh && bash .agents/tools/precommit.sh     # then svn commit <paths>
+```
+
+Versioned files over 1 MiB (board files, PDFs) are not copied into the temporary repository. A
+project rendered before the svn mode has neither the script nor `backlog/tools/vcs.py`: copy both
+from a clone of the template into the same places once (`template/backlog/tools/vcs.py`,
+`template/.agents/tools/{% if vcs == 'svn' %}svn_update.py{% endif %}` as
+`.agents/tools/svn_update.py`), then `start <tag> --data vcs=svn`; the update removes the git-only
+files (`svn rm`).
 
 ## Devcontainer and toolchain
 
@@ -325,7 +404,7 @@ Update this repository's working method to the latest copier-agent-workflow rele
 
 ## Requirements
 
-For the copy: git, Python 3, copier ≥ 9.8. For `setup.sh` (it installs the rest): Linux or
+For the copy: git, Python 3, copier ≥ 9.8; a project in Subversion also the `svn` client (1.8+). For `setup.sh` (it installs the rest): Linux or
 WSL (or the devcontainer), bash, curl, Node.js 22+.
 
 ## Licence

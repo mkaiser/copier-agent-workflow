@@ -21,7 +21,9 @@ that skill's parts 3–5 (tools, session cost, finish) still apply on their sche
    turns off and computed ones (`when: false`). Answers kept in `backlog/config.yml` (labels,
    docs_dir, skill_dirs, claude_skill_links) are asked the same way and change there; a renamed
    label moves with `python3 .agents/tools/rename_label.py <old> <new>` (config.yml and every task).
-3. Temporary worktree as in copier-agent-workflow-update, part 2, step 2
+3. (Subversion: `python3 .agents/tools/svn_update.py start --recopy <tag> --data key=value …`
+   runs the recopy in a temporary git repository; review there, then `finish <path>`, as in
+   copier-agent-workflow-update, *Subversion*.) Temporary worktree as in copier-agent-workflow-update, part 2, step 2
    (`S=$PWD && W=$(mktemp -d) && git worktree add --detach "$W" HEAD && cd "$W"`); then
    `copier recopy --trust --force --vcs-ref <tag> --data key=value …` with every answer of
    step 2 (`--force`: overwrite without asking, which copier needs without a terminal; it keeps

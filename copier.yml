@@ -37,6 +37,12 @@ project_name:
   validator: >-
     {% if not project_name | trim or '\n' in project_name %}project_name: one line, not empty{% endif %}
 
+vcs:
+  type: str
+  help: "The version control the project lives in. git: hooks in .githooks/ run the checks on commit and push. svn (Subversion): no hooks; the checks run as a step before `svn commit`, which first requires an up-to-date working copy (README, SVN projects)"
+  choices: [git, svn]
+  default: git
+
 topic_labels:
   type: yaml
   help: Topic labels, the subjects tasks fall into; exactly one per task (YAML list)
@@ -103,13 +109,13 @@ own_devcontainer:
 vscode_extensions:
   type: yaml
   when: false
-  help: "Computed: the agents' VS Code extensions, the Backlog.md board, Git Graph, the Mermaid preview (devcontainer.json, or .vscode/extensions.json without any devcontainer)"
+  help: "Computed: the agents' VS Code extensions, the Backlog.md board, Git Graph (vcs svn: the SVN extension), the Mermaid preview (devcontainer.json, or .vscode/extensions.json without any devcontainer)"
   default: >-
     {{ (["anthropic.claude-code"] if "claude-code" in agents else [])
        + (["openai.chatgpt"] if "codex" in agents else [])
        + (["saoudrizwan.claude-dev"] if "cline" in agents else [])
        + (["kilocode.kilo-code"] if "kilo" in agents else [])
-       + ["ysamlan.vscode-backlog-md", "mhutchie.git-graph", "bierner.markdown-mermaid"] }}
+       + ["ysamlan.vscode-backlog-md", ("johnstoncode.svn-scm" if vcs == "svn" else "mhutchie.git-graph"), "bierner.markdown-mermaid"] }}
 
 claude_skill_links:
   type: str
