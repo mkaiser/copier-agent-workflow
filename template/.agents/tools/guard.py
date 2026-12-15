@@ -472,7 +472,8 @@ def register(check):
             os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
             with open(path, "w", encoding="utf-8", newline="\n") as f:
                 f.write(text)
-        if path in EXECUTABLE:
+        if path in EXECUTABLE and not os.access(path, os.X_OK):
+            # only when needed: on a Windows bind mount the file is root's and 777, and chmod is refused
             os.chmod(path, 0o755)
         print(f"guard.py: wrote {path}")
     if stale:

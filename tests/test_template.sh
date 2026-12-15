@@ -1288,7 +1288,9 @@ echo "# later" >> backlog/tools/check.py
 rc=0; python3 .agents/tools/svn_update.py finish "$W" 2>"$SV/err" || rc=$?; test "$rc" = 1 && grep -q 'changed since start: backlog/tools/check.py' "$SV/err"
 test -f .githooks/pre-commit && test -d "$W" && test "$(svn status -q)" = "M       backlog/tools/check.py"
 svn revert -q backlog/tools/check.py
+mkdir -p "$W/backlog/tools/__pycache__" && touch "$W/backlog/tools/__pycache__/x.pyc"   # a migration's bytecode stays out
 python3 .agents/tools/svn_update.py finish "$W" > "$SV/finish.out"
+if svn status | has __pycache__; then exit 1; fi
 test ! -e "$W" && grep -qx 'A  .agents/tools/svn_update.py' "$SV/finish.out" && grep -qx 'D  .githooks/pre-commit' "$SV/finish.out"
 test ! -e .githooks && test ! -e .agents/tools/stale_index.py && grep -q '^vcs: svn$' .copier-answers.yml
 svn status | has -x 'D       .githooks/pre-commit' && svn status | has -x 'A       backlog/tools/vcs.py'

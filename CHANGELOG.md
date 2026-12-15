@@ -8,6 +8,16 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## v0.25.1
+
+Found on the first real Subversion project (a working copy on a Windows bind mount, its files owned by root):
+- `svn_update.py finish` stopped at the first file (`shutil.copy2` sets times, which such a mount refuses): it
+  copies content and executable bits only; a second `finish` after an interrupted one accepts what the first
+  wrote. A `__pycache__` folder a migration left in the temporary repository was added to svn: left out.
+- `guard.py --write` ran `chmod` on a hook file that was executable already (`.clinerules/hooks/PreToolUse`),
+  refused there, and `setup.sh` failed: `chmod` only when the bit is missing.
+Manual: none.
+
 ## v0.25.0
 
 - **Subversion projects**: a new answer `vcs` (`git`, the default, or `svn`). With `svn` the method works

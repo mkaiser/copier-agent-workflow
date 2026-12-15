@@ -59,6 +59,17 @@ def conflicts(w):
     return marked, rej
 
 
+def put(src, dst):
+    """the file's content and its executable bits; no times, no owner: on a Windows bind mount the working
+    copy's files belong to root, and copystat (shutil.copy2) is refused there"""
+    os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)
+    shutil.copyfile(src, dst, follow_symlinks=False)
+    try:
+        os.chmod(dst, os.stat(src).st_mode & 0o777)
+    except OSError:
+        pass   # such a mount shows every file as 777 anyway
+
+
 def ours(w):
     if not os.path.isfile(os.path.join(w, ".git", MARK)):
         raise SystemExit(f"svn_update.py: {w} is no temporary repository of `svn_update.py start`")
@@ -77,9 +88,7 @@ def start(tag, options, recopy=False):
     for p in vcs.tracked():
         if os.path.getsize(os.path.join(ROOT, p)) > BIG:
             continue
-        dst = os.path.join(w, p)
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        shutil.copy2(os.path.join(ROOT, p), dst, follow_symlinks=False)
+        put(os.path.join(ROOT, p), os.path.join(w, p))
     git(w, "init", "-q", "-b", "seed")
     git(w, "add", "-A", "-f")
     git(w, "commit", "-q", "-m", "seed: the svn working copy's versioned files")
@@ -113,6 +122,10 @@ def finish(w):
             print(f"unresolved: {p}", file=sys.stderr)
         print("svn_update.py: resolve these in the temporary repository first (delete a .rej once applied)", file=sys.stderr)
         return 1
+    for d, dirs, _ in os.walk(w):   # bytecode a task or a migration of the template left behind
+        if "__pycache__" in dirs:
+            shutil.rmtree(os.path.join(d, "__pycache__"))
+            dirs.remove("__pycache__")
     git(w, "add", "-A", "-f")
     out = git(w, "diff", "--cached", "--name-status", "--no-renames", "-z", "HEAD").stdout
     recs = zpaths(out)
@@ -125,7 +138,8 @@ def finish(w):
         if p in seeded:
             seed = git(w, "show", f"HEAD:{p}", text=False).stdout
             now = open(here, "rb").read() if os.path.isfile(here) else None
-            if now != seed:
+            new = open(os.path.join(w, p), "rb").read() if status != "D" else None
+            if now != seed and now != new:   # now == new: an interrupted finish wrote (or removed) it already
                 moved.append(p)
         elif p in tracked:   # new from the template, and versioned here meanwhile (or over 1 MiB)
             moved.append(p)
@@ -138,11 +152,11 @@ def finish(w):
     for status, p in changes:
         here = os.path.join(ROOT, p)
         if status == "D":
-            subprocess.run(["svn", "rm", "-q", "--force", "--", p], cwd=ROOT, check=True)
+            if p in tracked:
+                subprocess.run(["svn", "rm", "-q", "--force", "--", p], cwd=ROOT, check=True)
             removed.append(p)
             continue
-        os.makedirs(os.path.dirname(here) or ROOT, exist_ok=True)
-        shutil.copy2(os.path.join(w, p), here, follow_symlinks=False)
+        put(os.path.join(w, p), here)
         written.append(p)
         if p not in tracked:
             added.append(p)
