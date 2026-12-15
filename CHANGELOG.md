@@ -8,6 +8,13 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## v0.25.2
+
+- README, *SVN projects*: a large `svn commit` from a Linux container on a working copy on a Windows drive can end
+  with `Commit succeeded, but other errors follow` (the commit is on the server, the working copy locked, files
+  missing): what it means, the recovery, and how to avoid it. No template file changed.
+Manual: none.
+
 ## v0.25.1
 
 Found on the first real Subversion project (a working copy on a Windows bind mount, its files owned by root):
