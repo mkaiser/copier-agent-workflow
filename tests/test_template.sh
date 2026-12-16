@@ -962,6 +962,9 @@ test -z "$(echo '{}' | CLAUDE_KEEPALIVE=0 python3 .agents/tools/keepAlive.py)"
 echo '{}' | python3 .agents/tools/keepAlive.py | python3 -c 'import json, sys; c = json.load(sys.stdin)["hookSpecificOutput"]["additionalContext"]; assert "follow the skill copier-agent-workflow-save-session, quiet, then answer exactly \"<its output>: ah ah ah ah, stayin’ alive; saved <the tasks noted, as T-### (brief)>; wiki: <the pages written>\"" in c and "\"<its output>: ah ah ah ah, stayin’ alive; nothing to save\"" in c, c'
 grep -q '^name: copier-agent-workflow-save-session$' .agents/skills/copier-agent-workflow-save-session/SKILL.md
 test -e .claude/skills/copier-agent-workflow-save-session/SKILL.md
+# the keep-alive switched from the chat: both skills exist with their Claude entries; the hook names the off skill
+for x in on off; do grep -q "^name: copier-agent-workflow-keep-alive-$x\$" .agents/skills/copier-agent-workflow-keep-alive-$x/SKILL.md; test -e .claude/skills/copier-agent-workflow-keep-alive-$x/SKILL.md; done
+echo '{}' | python3 .agents/tools/keepAlive.py | has 'skill copier-agent-workflow-keep-alive-off'
 echo '{}' | CLAUDE_KEEPALIVE=ping python3 .agents/tools/keepAlive.py | has 'CronCreate with cron'
 if echo '{}' | CLAUDE_KEEPALIVE=ping python3 .agents/tools/keepAlive.py | has 'save-session'; then exit 1; fi
 python3 -c "import sys; sys.path.insert(0, '.agents/tools'); import keepAlive as k; assert k.SKILL in k.RULE and k.SAVED in k.RULE and k.NOTHING in k.RULE and k.job_prompt(False).endswith(k.PING + chr(34) + '; no other tools, nothing else')"

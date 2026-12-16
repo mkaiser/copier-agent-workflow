@@ -54,8 +54,9 @@ A working method for coding agents (Claude Code, Codex, Cursor, Cline, OpenCode,
   ah ah, stayin’ alive; saved T-012 (Guard quoting); wiki: guard-quoting"; with nothing new
   since the last save: "…; nothing to save", at the plain ping's cost. In a permission
   mode that asks, a save waits on its first prompt and the pings stop until it is answered.
-  Opt out with `CLAUDE_KEEPALIVE=0` at start (`CLAUDE_KEEPALIVE=ping`: pings, never saves), or
-  tell a session it may go idle.
+  Opt out with `CLAUDE_KEEPALIVE=0` at start (`CLAUDE_KEEPALIVE=ping`: pings, never saves); in
+  a session, skill copier-agent-workflow-keep-alive-off (or tell it it may go idle) and
+  copier-agent-workflow-keep-alive-on (the job again, ping-only on request).
 
 Per project you answer (copier.yml): `project_name` (required), the version control (`vcs`: git or
 svn, [SVN projects](#svn-projects)), topic, actor and

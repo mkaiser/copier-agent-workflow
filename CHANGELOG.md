@@ -10,6 +10,10 @@ moves every project that crosses the release; "Manual:" is only for what needs j
 
 ## Unreleased
 
+- Skills copier-agent-workflow-keep-alive-on and copier-agent-workflow-keep-alive-off: the
+  prompt-cache keep-alive switched from the chat. `-on` creates the job from `keepAlive.py`'s own
+  hook output (no second copy of the cron or prompt; ping-only on request) and replaces a job of
+  the other mode; `-off` deletes it. The hook's context names the off skill.
 - `backlog/tools/check.py` (git): fails when an ignore rule matches the method's files: a tracked file
   under its folders (`.agents/`, `.claude/`, `backlog/`, `.wiki/`, the agents' config folders, …;
   `METHOD_PATHS` in backlog_files.py) or an untracked skill entry in `.agents/skills/` or

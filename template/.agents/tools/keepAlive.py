@@ -23,8 +23,9 @@ reads `autoMode` only from user, flag or managed settings, never from a project'
 merges the rule into ~/.claude/settings.json ($CLAUDE_CONFIG_DIR), after the built-in rules
 ("$defaults"). Without the rule (a new machine or container before setup.sh) the hook says so,
 and the agent tells the person when the CronCreate is denied. Opt out at session start:
-CLAUDE_KEEPALIVE=0 (no job), CLAUDE_KEEPALIVE=ping (pings, never saves); in a session, ask it
-to go idle.
+CLAUDE_KEEPALIVE=0 (no job), CLAUDE_KEEPALIVE=ping (pings, never saves); in a session, the
+skills copier-agent-workflow-keep-alive-off (or ask it to go idle) and
+copier-agent-workflow-keep-alive-on (the job again, from this hook's output; ping-only on request).
 Upstream-owned (copier-agent-workflow).
 """
 import json
@@ -88,7 +89,8 @@ def hook():
         "(select:CronCreate,CronList,CronDelete). Unless CronList shows a job whose prompt starts "
         f"with 'keep-alive', call CronCreate with cron \"{minute},{minute + 30} * * * *\", "
         f"recurring true, prompt '{job_prompt(mode != 'ping')}'. "
-        "When the person says the session may go idle, delete that job with CronDelete. "
+        "When the person says the session may go idle, delete that job with CronDelete "
+        "(skill copier-agent-workflow-keep-alive-off). "
         + missing + "If CronCreate is denied, tell the person in one line: the session has no "
         "keep-alive; `bash .agents/tools/setup.sh` adds the rule for the next sessions, "
         f"`/loop 30m run date, reply only \"{PING.replace('<its output>', '<date and time>')}\"` "
