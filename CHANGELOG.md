@@ -8,7 +8,7 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
-## Unreleased
+## v0.26.0
 
 - Skills copier-agent-workflow-keep-alive-on and copier-agent-workflow-keep-alive-off: the
   prompt-cache keep-alive switched from the chat. `-on` creates the job from `keepAlive.py`'s own
