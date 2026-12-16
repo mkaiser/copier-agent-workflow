@@ -8,6 +8,16 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## Unreleased
+
+- `setup.sh` installs PDF tools for the agents reading datasheets and manuals in every project:
+  poppler-utils (`pdftotext`, `pdfinfo`, `pdftoppm`) through `sudo -n apt-get`, only when
+  `pdftotext` is missing, and PyMuPDF (`import pymupdf`) through `pip install --user --upgrade`.
+  Without apt-get or passwordless sudo, or when pip fails (offline, an externally managed system
+  Python): a warning, and exit code 1 only when the tool is not installed at all.
+Manual: a project that installed poppler-utils or PyMuPDF in its own Dockerfile or setup script
+can drop that. PyMuPDF is AGPL-3.0: a project importing it in its own code takes on that licence.
+
 ## v0.26.0
 
 - Skills copier-agent-workflow-keep-alive-on and copier-agent-workflow-keep-alive-off: the

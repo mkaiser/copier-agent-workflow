@@ -211,6 +211,9 @@ method) with the host's svn client once `precommit.sh` passed in the container.
 - uv, gh, copier, Backlog.md, llmwiki (`llmwiki-mcp`) and the CLIs of the agents in `agents`,
   each at its newest release, looked up on every run (offline: the installed one stays); a
   warning when `~/.local/bin` is not on the caller's PATH or another copy shadows a tool;
+- PDF tools for the agents: poppler-utils (`pdftotext`, `pdfinfo`, `pdftoppm`; apt through
+  passwordless sudo, only when missing) and PyMuPDF (`import pymupdf`; pip into the user site,
+  newest release). PyMuPDF is AGPL-3.0: a project importing it in its own code takes on that licence;
 - `core.hooksPath .githooks` (not in a copy vendored into another repo), the skill entries
   (`backlog/tools/stubs.py`), every agent's MCP file (`.agents/tools/mcp.py`), every agent's
   pre-tool hook (`.agents/tools/guard.py --write`).

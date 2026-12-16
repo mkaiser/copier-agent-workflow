@@ -8,6 +8,7 @@
 # devcontainer (postCreate and postStart); a second run only checks and rewrites. Linux/WSL.
 # A failed update only warns (the installed copy stays); a tool still not installed at the end, or
 # a failing stubs.py or mcp.py, makes the exit code 1, so the caller sees a missing toolchain.
+# poppler-utils (apt, sudo) and PyMuPDF (pip --user) for reading PDFs.
 # uv, gh, copier, llmwiki-mcp, claude, opencode go to ~/.local/bin (put it first on PATH: the run
 # warns when the caller's PATH misses it or another copy shadows a tool); npm globals (Backlog.md,
 # codex, kilo) to npm's prefix.
@@ -189,6 +190,32 @@ ensure_agent_kilo() {   # the Kilo CLI; the VS Code extension (kilocode.kilo-cod
         && echo "[kilo] Installed $new" || failed kilo kilo "npm install failed"
 }
 
+# PDF tools, for agents reading datasheets and manuals: poppler-utils (pdftotext, pdfinfo,
+# pdftoppm) from the distribution through apt, only when pdftotext is missing (no apt-get on every
+# start); PyMuPDF (`import pymupdf`) with pip into the user site, moved to its newest release on
+# every run. PyMuPDF is AGPL-3.0: fine as an agent's tool, a project importing it in its own code
+# takes on the licence. pip refusing (an externally managed system Python, PEP 668) or offline:
+# an installed copy stays, only a missing one counts as MISSING.
+ensure_pdf_tools() {
+    if command -v pdftotext >/dev/null 2>&1; then echo "[poppler] installed"
+    elif ! command -v apt-get >/dev/null 2>&1; then failed poppler pdftotext "no apt-get: install poppler-utils yourself"
+    elif ! sudo -n true 2>/dev/null; then failed poppler pdftotext "no passwordless sudo: install poppler-utils yourself"
+    else
+        # sudo -n: where sudo wants a password, fail with the reason instead of waiting on a prompt no one sees
+        sudo -n apt-get update -qq && sudo -n env DEBIAN_FRONTEND=noninteractive \
+            apt-get install -y -qq --no-install-recommends poppler-utils >/dev/null \
+            && echo "[poppler] Installed" || failed poppler pdftotext "apt-get install failed (network?)"
+    fi
+    local have
+    if python3 -m pip install --user --upgrade --no-cache-dir -q --disable-pip-version-check pymupdf; then
+        echo "[pymupdf] $(python3 -c 'import pymupdf; print(pymupdf.VersionBind)')"
+    elif have=$(python3 -c 'import pymupdf; print(pymupdf.VersionBind)' 2>/dev/null); then
+        echo "[pymupdf] WARNING: update failed (network? externally managed Python?), $have stays - $RERUN" >&2
+    else
+        echo "[pymupdf] WARNING: pip install failed (network? externally managed Python?) - $RERUN" >&2; MISSING+=(pymupdf)
+    fi
+}
+
 # Subversion: a file added from Windows lacks svn:executable, and a Linux checkout then cannot run it
 # (setup.sh itself is started with `bash`). Sets the property on the versioned files that need it
 # (backlog_files.py EXECUTABLE); it travels with the next `svn commit` of those files.
@@ -243,6 +270,7 @@ ensure_gh
 ensure_copier
 ensure_backlog_md
 ensure_llmwiki
+ensure_pdf_tools
 for a in $AGENTS; do
     if declare -F "ensure_agent_${a//-/_}" >/dev/null; then "ensure_agent_${a//-/_}"
     else echo "[agents] WARNING: unknown agent '$a' in the copier answers (agents: claude-code, codex, cursor, cline, opencode, kilo)" >&2; fi

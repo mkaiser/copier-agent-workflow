@@ -481,6 +481,16 @@ sed -i '$d' .githooks/pre-commit
   current othertool "" "" 2>/dev/null
   current git 2.0 "" >/dev/null
   test "${MISSING[*]}" = "nosuchtool othertool" )
+# PDF tools: no apt-get and no pip makes poppler and pymupdf MISSING; pdftotext on PATH is left alone
+( source <(sed -n '/^RERUN=/,/^}/p; /^ensure_pdf_tools()/,/^}/p' .agents/tools/setup.sh)
+  B=$(mktemp -d)
+  printf '#!/bin/sh\nexit 1\n' > "$B/python3"; chmod +x "$B/python3"
+  PATH="$B" ensure_pdf_tools 2>/dev/null
+  test "${MISSING[*]}" = "poppler pymupdf"
+  MISSING=(); printf '#!/bin/sh\n' > "$B/pdftotext"; chmod +x "$B/pdftotext"
+  printf '#!/bin/sh\n[ "$2" = pip ] && exit 1; echo 1.0\n' > "$B/python3"
+  out=$(PATH="$B" ensure_pdf_tools 2>&1)
+  test "${#MISSING[@]}" = 0 && has '1.0 stays' <<<"$out" && has '\[poppler\] installed' <<<"$out" )
 # Wiki check: a named folder covers its direct files only; the method's own files never warn.
 mkdir -p .wiki/wiki/concepts src/deep
 printf -- '---\ntitle: X\ntype: concept\n---\nSee `src/` and `backlog/`.\n' > .wiki/wiki/concepts/x.md
@@ -552,6 +562,7 @@ bash -n .agents/tools/setup.sh && bash -n .githooks/pre-commit && bash -n .agent
 bash -n .githooks/pre-push && bash -n .agents/tools/prepush.sh && grep -qx 'bash .agents/tools/prepush.sh "$@"' .githooks/pre-push
 grep -qx 'bash .agents/tools/precommit.sh' .githooks/pre-commit
 grep -q '^check_path$' .agents/tools/setup.sh
+grep -q '^ensure_pdf_tools$' .agents/tools/setup.sh
 if grep -nE '_VERSION=|two weeks' .agents/tools/setup.sh; then exit 1; fi
 grep -q '^AGENTS="claude-code codex cursor"' .agents/tools/setup.sh
 backlog task create "Weekly review" -m Recurring -l infra,agent --due-date 2030-01-01 -d "Run it." --plain >/dev/null
