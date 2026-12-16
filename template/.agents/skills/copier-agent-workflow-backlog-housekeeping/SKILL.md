@@ -22,7 +22,9 @@ the root AGENTS.md. This adds only the order.
 3. **Forward looking**: a description's first line is one sentence; detail goes into the
    body. Drop narrative and what the code already does.
 4. **Order**: Next by priority (`--ordinal`); elsewhere: release needs, startable now,
-   then the rest, whose status says what it waits on. Check each waiting status against its
+   then the rest, whose status says what it waits on. Rate each task whose stakes changed
+   (`--priority high|medium|low`: a security hole, data at risk, or many tasks unblocked rate
+   high); SUMMARY.md's *Start now* follows it. Check each waiting status against its
    reasons (`next.py --waiting <status>`): a `go:` given, an `upstream-release:` out, an
    `event:` happened, `hands:` available, an `on-demand:` need come: drop the entry,
    derive.py.
@@ -32,8 +34,8 @@ the root AGENTS.md. This adds only the order.
    triggers (`requires:` `event:`) that happened since the last revision; run them or say why not.
 7. **Audit** (the recurring backlog audit, or when asked): every task not updated since the
    last audit gets a row: keep / rewrite / merge / close, with evidence (git, code, docs,
-   live system) in the audit task's notes; the maintainer settles them; then move the audit
-   task's `due_date` on.
+   live system) and its priority (kept or changed) in the audit task's notes; the maintainer
+   settles them; then move the audit task's `due_date` on.
 8. **Never**: secrets, private contact data, history in descriptions.
 
 Done means: `python3 backlog/tools/check.py` and the gate green; one commit (backlog plus

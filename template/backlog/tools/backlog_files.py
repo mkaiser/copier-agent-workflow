@@ -308,6 +308,24 @@ DEPENDENCY = "Dependency"          # an open task in `dependencies`
 WAITING = ("Decision", "On-demand", "Go", "Dependency", "Upstream-release", "Event", "Hands")
 DERIVED = WAITING + ("Ready",)     # the statuses derive.py sets from the task's state
 NEED = re.compile(r"^([a-z-]+):\s*(\S.*)$", re.S)
+# The maintainer's queue: what waits on their answer, OK, time slot or hands (a waiting
+# status), and the open tasks whose `requires:` still names one (a WIP or Verify task).
+MAINTAINER_WAITING = ("Decision", "Go", "Hands")
+MAINTAINER_KINDS = ("go", "hands")
+# Backlog.md's `priority` field, highest first: the rating every open task outside milestone
+# Recurring carries (check.py); it orders SUMMARY.md's *Start now*.
+PRIORITIES = ("high", "medium", "low")
+
+
+def priority(fm):
+    """The task's priority, lower-cased; "" when unset."""
+    return str(fm.get("priority", "") or "").strip().lower()
+
+
+def priority_rank(fm):
+    """Sort key: high 0, medium 1, low 2, unset or unknown last."""
+    p = priority(fm)
+    return PRIORITIES.index(p) if p in PRIORITIES else len(PRIORITIES)
 
 
 def need_kind(entry):

@@ -29,6 +29,8 @@ Fails on:
   - the label `recurring` or the status Recurring not on exactly the tasks of milestone
     Recurring (derive.py), or missing from config.yml `labels` / `statuses`;
   - a `due_date` that is no ISO date (YYYY-MM-DD);
+  - an open task outside milestone Recurring without a `priority` of high, medium or low (the
+    rating that orders SUMMARY.md's *Start now*);
   - a task in milestone Recurring with neither a `due_date` (time-based) nor a `requires:`
     trigger (event-based);
   - a Verify task that names no run to prove it: no `event:` or `hands:` entry in
@@ -241,6 +243,9 @@ def check_tasks(staged, errs):
         if bf.due(fm) is None:
             errs.append(f"{path}: due_date {fm.get('due_date')!r} is no date: write YYYY-MM-DD"
                         " (next.py compares it with today)")
+        if not recurring and bf.priority(fm) not in bf.PRIORITIES:
+            errs.append(f"{path}: priority {fm.get('priority')!r}: set one of {', '.join(bf.PRIORITIES)}"
+                        f" (`backlog task edit {fm.get('id')} --priority <p>`; it orders SUMMARY.md's Start now)")
         if recurring and not (fm.get("due_date") or fm.get("requires")):
             errs.append(f"{path}: a Recurring task needs a due_date or a requires: trigger")
         for r in bf.as_list(fm.get("requires")) if recurring else ():

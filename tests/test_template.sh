@@ -80,16 +80,22 @@ sys.exit(r != ["anthropic.claude-code", "ysamlan.vscode-backlog-md", "mhutchie.g
 O=$(mktemp -d); (cd "$O" && git init -q -b main && copier copy --trust --defaults --vcs-ref HEAD \
     --data project_name=demo --data own_devcontainer=true "$SRC" . >/dev/null && test ! -e .vscode/extensions.json)
 rm -rf "$O"
-backlog task create "First task" -m Next -l infra,agent -d "Do the first thing." --plain >/dev/null
-backlog task create "Second task" -m Next -l repo,person --dep T-001 -d "Then the second." --plain >/dev/null
+backlog task create "First task" -m Next -l infra,agent -d "Do the first thing." --priority medium --plain >/dev/null
+backlog task create "Second task" -m Next -l repo,person --dep T-001 -d "Then the second." --priority medium --plain >/dev/null
 backlog task create "Weekly review" -m Recurring -l repo,agent --due-date 2000-01-03 -d "Review weekly." --plain >/dev/null
 python3 backlog/tools/derive.py
 python3 backlog/tools/summary.py
 git add -A && git commit -qm init
 python3 backlog/tools/check.py
 python3 backlog/tools/check.py --staged
+# Start now: the Ready agent tasks by priority; an open task outside Recurring needs a priority.
+grep -q '^### Agent (1)$' backlog/SUMMARY.md
+grep -q '^| \[T-001 (First task)\].*| medium | agent | Next | 1 | Do the first thing. |$' backlog/SUMMARY.md
+f=$(ls backlog/tasks/t-001*.md); sed -i '/^priority:/d' "$f"
+{ python3 backlog/tools/check.py 2>&1 || true; } | has "priority None: set one of high, medium, low"
+git checkout -q -- "$f"
 # v0.16.2: `create -p` mints a sub-id; check.py names the fix (a part keeps an id of its own).
-backlog task create "Sub part" -p T-001 -m Next -l repo,agent -d "A part." --plain >/dev/null
+backlog task create "Sub part" -p T-001 -m Next -l repo,agent -d "A part." --priority medium --plain >/dev/null
 { python3 backlog/tools/check.py 2>&1 || true; } | has "is a sub-id (\`backlog task create -p\`)"
 git checkout -q -- backlog && git clean -qfd backlog
 python3 backlog/tools/check.py
@@ -151,13 +157,15 @@ python3 backlog/tools/summary.py && python3 backlog/tools/check.py
 cp "$DST/.t1" "$f"; python3 backlog/tools/summary.py
 # v0.15.0: a waiting task's status names what unblocks it: the kind of each `requires:` entry,
 # a dependency, milestone Decision; the first of WAITING wins. An entry without a kind fails.
-backlog task create "Needs hands" -m Future -l repo,person -d "Needs a person." --plain >/dev/null
+backlog task create "Needs hands" -m Future -l repo,person -d "Needs a person." --priority medium --plain >/dev/null
 f=$(ls backlog/tasks/t-004*.md)
 sed -i 's/^\(milestone: .*\)$/\1\nrequires:\n  - "two free SATA ports"/' "$f"
 if python3 backlog/tools/derive.py >/dev/null 2>&1; then exit 1; fi   # set -e ignores a `!` command
 { python3 backlog/tools/check.py 2>&1 || true; } | has "requires: 'two free SATA ports' needs a kind"
 sed -i 's/^  - "two free SATA ports"$/  - "hands: two free SATA ports"/' "$f"
 python3 backlog/tools/derive.py | has 'T-004: Ready -> Hands'
+python3 backlog/tools/summary.py   # the maintainer's queue: a Hands task with its need
+grep -q '^| \[T-004 (Needs hands)\].*| medium | Hands | Future |  | hands: two free SATA ports |$' backlog/SUMMARY.md
 python3 backlog/tools/summary.py && python3 backlog/tools/check.py
 sed -i 's/^  - "hands: two free SATA ports"$/  - "hands: two free SATA ports"\n  - "upstream-release: tool >= 2.0"/' "$f"
 python3 backlog/tools/derive.py | has 'T-004: Hands -> Upstream-release'
@@ -343,7 +351,7 @@ python3 .agents/tools/mcp.py >/dev/null && python3 .agents/tools/guard.py --writ
 test -x .githooks/pre-commit
 grep -q '^skill_dirs: \["shared/.agents/skills"\]' backlog/config.yml
 git config core.hooksPath .githooks
-backlog task create "Hooked task" -m Next -l infra,agent -d "Commit it." --plain >/dev/null
+backlog task create "Hooked task" -m Next -l infra,agent -d "Commit it." --priority medium --plain >/dev/null
 python3 backlog/tools/derive.py >/dev/null
 # skill_dirs: a vendored layer's skill gets stubs in both places; check.py accepts them.
 mkdir -p shared/.agents/skills/shared-skill
@@ -421,7 +429,7 @@ unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0; rm -rf "$L" "$M" "$R
 mkdir -p "$N/shared" && cd "$N/shared"
 copier copy --trust --defaults --vcs-ref HEAD --data project_name=shared "$SRC" . >/dev/null
 python3 .agents/tools/mcp.py >/dev/null
-backlog task create "Shared task" -m Next -l infra,agent -d "In the nested copy." --plain >/dev/null
+backlog task create "Shared task" -m Next -l infra,agent -d "In the nested copy." --priority medium --plain >/dev/null
 cd "$N"
 python3 shared/backlog/tools/stubs.py >/dev/null
 python3 shared/backlog/tools/derive.py >/dev/null
@@ -844,7 +852,7 @@ git add -A && python3 backlog/tools/check.py --staged
 git reset -q
 # v0.5.1 regressions (review 2026-12-01)
 # a non-ASCII task survives the staged render; a gitlink and a stray file do not break --staged
-backlog task create "Über Größe" -m Next -l infra,agent -d "Umlaut title." --plain >/dev/null
+backlog task create "Über Größe" -m Next -l infra,agent -d "Umlaut title." --priority medium --plain >/dev/null
 python3 backlog/tools/derive.py >/dev/null
 mkdir -p .claude/skills && echo "notes" > .claude/skills/README.md
 git add -A && git update-index --add --cacheinfo "160000,$(git rev-parse HEAD),doc/vendored"

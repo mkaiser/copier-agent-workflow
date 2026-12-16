@@ -12,7 +12,9 @@ Part of copier-agent-workflow (using backlog/ without it: its README). Tool: [Ba
 - `docs/`: reusable prompts and multi-file plans (id frontmatter, `doc-###`).
 - `recurring/`: the project data of the recurring skills, under the names the skills use
   (`review-code.md`, `review-docs.md`: units, checklist, *Last executed*).
-- `SUMMARY.md`: GENERATED index (`tools/summary.py`); never edit it.
+- `SUMMARY.md`: GENERATED index (`tools/summary.py`); never edit it. It opens with *Start
+  now*: the Ready agent tasks and the maintainer's queue (Decision, Go, Hands, a person's
+  tasks), by priority.
 - `tools/`: the validator and helpers (*Skills and tools*).
 
 ## Tasks
@@ -46,6 +48,10 @@ Part of copier-agent-workflow (using backlog/ without it: its README). Tool: [Ba
     come first; hands last). Recurring (derived too): the tasks of milestone Recurring, in a
     column of their own.
   - `milestone`: the section, on every task (check.py); Next is in priority order (`ordinal`).
+  - `priority`: high | medium | low, on every open task outside Recurring (check.py): value
+    and urgency together (a security hole, a task that unblocks others: high). It orders
+    SUMMARY.md's *Start now* (what an agent can start, what waits on the maintainer), so set
+    it on creation (`--priority`) and change it when the stakes change.
   - `labels`: exactly one topic label (`topic_labels` in `config.yml`) first, then exactly
     one actor label (`actor_labels`), then any cross-cutting label (the rest of `labels`).
   - Actor = who can do the work once unblocked, in `actor_labels` order: an agent alone

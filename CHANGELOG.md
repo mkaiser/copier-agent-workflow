@@ -8,6 +8,20 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## Unreleased
+
+- `backlog/SUMMARY.md` opens with *Start now*: the Ready tasks an agent can do (actor label not
+  the last of `actor_labels`) and the maintainer's queue (Decision, Go, Hands, a person's Ready
+  tasks, a WIP or Verify task whose `requires:` names a `go:` or `hands:` need, with that need),
+  each ordered by `priority`, then how many tasks it unblocks, then Next first. The pre-commit
+  render keeps it current; next.py stays the live view.
+- `priority` (high, medium, low; Backlog.md's field) is required on every open task outside
+  milestone Recurring (`check.py`): it is the rating Start now sorts by. backlog/AGENTS.md
+  names the field; copier-agent-workflow-backlog-housekeeping rates tasks whose stakes changed
+  and records each audited task's priority.
+Manual: rate every open task outside Recurring (`backlog task edit <id> --priority
+high|medium|low`) before the next commit: check.py names each one without a priority.
+
 ## v0.27.0
 
 - `setup.sh` installs PDF tools for the agents reading datasheets and manuals in every project:
