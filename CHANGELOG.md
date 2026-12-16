@@ -8,7 +8,7 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
-## Unreleased
+## v0.27.0
 
 - `setup.sh` installs PDF tools for the agents reading datasheets and manuals in every project:
   poppler-utils (`pdftotext`, `pdfinfo`, `pdftoppm`) through `sudo -n apt-get`, only when
