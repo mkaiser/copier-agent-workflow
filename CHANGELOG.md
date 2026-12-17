@@ -10,6 +10,8 @@ moves every project that crosses the release; "Manual:" is only for what needs j
 
 ## Unreleased
 
+## v0.29.4
+
 - The OpenCode and Kilo guard plugins see MCP tool calls as MCP calls, with their arguments
   (`call.mcp`, `call.paths()`: every string). OpenCode 2 runs MCP tools only inside its Code
   Mode `execute` tool; each nested call passes the permission `evaluate` hook named
