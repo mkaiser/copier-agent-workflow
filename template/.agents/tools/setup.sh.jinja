@@ -265,6 +265,16 @@ ensure_githooks() {   # .githooks/pre-commit and pre-push; a core.hooksPath of t
     fi
 }
 
+ensure_git_gc() {   # objects packed early: a loose one is a file read each time (stale_index.py, check.py)
+    git rev-parse --git-dir >/dev/null 2>&1 || return 0
+    [[ -z "$(git rev-parse --show-prefix)" ]] || return 0   # a nested copy: the outer repo's call
+    # git's default (6700 loose objects before an automatic gc) left thousands of commits, trees
+    # and task blobs loose; on a slow file system (a Windows drive over 9p, a network share) each
+    # read opens a file: the pre-commit checks took 15 s instead of 1.5 s. A project's own value
+    # stays.
+    if [[ -z "$(git config --get gc.auto || true)" ]]; then git config gc.auto 500 && echo "[git] gc.auto = 500"; fi
+}
+
 ensure_uv
 ensure_gh
 ensure_copier
@@ -308,6 +318,7 @@ check_mount_parents() {
 
 ensure_exec_bits
 ensure_githooks
+ensure_git_gc
 check_path
 check_mount_parents
 rc=0

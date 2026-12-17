@@ -199,6 +199,10 @@ python3 backlog/tools/stubs.py | (! has .)   # the template's own stubs are alre
 if [[ -f .gitignore ]]; then cp .gitignore "$DST/.gi"; else rm -f "$DST/.gi"; fi
 echo '.claude/' >> .gitignore
 { python3 backlog/tools/check.py 2>&1 || true; } | has "matched by an ignore rule"
+# v0.29.2: a commit runs the full ignore check only when it stages an ignore rule
+python3 backlog/tools/check.py --staged
+git add .gitignore; { python3 backlog/tools/check.py --staged 2>&1 || true; } | has "matched by an ignore rule"
+git reset -q -- .gitignore
 sed -i '/^\.claude\/$/d' .gitignore
 printf '.claude/*\n!.claude/settings.json\n!.claude/skills/\n' >> .gitignore
 python3 backlog/tools/check.py
@@ -493,6 +497,10 @@ python3 backlog/tools/check.py
 git update-index --chmod=-x .githooks/pre-commit; blob=$(git rev-parse :.githooks/pre-commit)
 echo '# unstaged edit' >> .githooks/pre-commit
 ( source <(sed -n '/^ensure_exec_bits()/,/^}/p' .agents/tools/setup.sh); ensure_exec_bits >/dev/null )
+# v0.29.2: setup.sh sets gc.auto low (loose objects are slow to read on a 9p mount); a project's own value stays
+( source <(sed -n '/^ensure_git_gc()/,/^}/p' .agents/tools/setup.sh); ensure_git_gc >/dev/null ) && test "$(git config gc.auto)" = 500
+git config gc.auto 42; ( source <(sed -n '/^ensure_git_gc()/,/^}/p' .agents/tools/setup.sh); ensure_git_gc >/dev/null ) && test "$(git config gc.auto)" = 42
+git config --unset gc.auto
 test "$(git ls-files -s .githooks/pre-commit | cut -c1-6)" = 100755 && test "$(git rev-parse :.githooks/pre-commit)" = "$blob"
 sed -i '$d' .githooks/pre-commit
 # v0.16.5: no chmod on a file already executable (root-owned 777 files of a Windows clone); a chmod that

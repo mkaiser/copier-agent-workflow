@@ -8,6 +8,20 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## v0.29.2
+
+- `check.py --staged` runs the full ignore-rule check (every tracked method file against every
+  `.gitignore`) only when the commit stages a `.gitignore`; the gate (`check.py`) always does.
+  On a slow file system (a Windows drive over 9p) it took 4-13 s of every commit. The new skill
+  entries are still checked on each commit.
+- `backlog_files.staged_entries` reads each set of staged files once per process: check.py asked
+  for the task files up to six times.
+- `setup.sh` sets `gc.auto 500` (git's default 6700) unless the project set its own: thousands of
+  loose objects made every read of a recent commit, tree or task file a file open; measured on a
+  9p mount, `stale_index.py` took 15.5 s with 5,465 loose objects and 1.5 s once packed.
+Manual: in an existing clone with many loose objects (`git count-objects -v`), pack them once:
+`git maintenance run --task=loose-objects`, twice (the second run deletes what the first packed).
+
 ## v0.29.1
 
 - `commit.py` builds its temp index from a copy of the shared index reset to HEAD instead of

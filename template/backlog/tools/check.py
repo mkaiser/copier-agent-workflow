@@ -454,8 +454,12 @@ def check_modes(errs):
                         f" skips a hook without it): bash .agents/tools/setup.sh stages the bit")
 
 
-def check_ignored(errs):
-    hits = bf.ignored_method_files()
+def check_ignored(staged, errs):
+    # A commit can make a tracked method file ignored only by staging an ignore rule; the full
+    # check (every tracked method file against every .gitignore: seconds on a slow file system,
+    # a 9p or network mount) runs then and under the gate. The new skill entries always.
+    full = not staged or any(p == ".gitignore" or p.endswith("/.gitignore") for p in bf.staged_paths())
+    hits = bf.ignored_method_files() if full else bf.ignored_new_method_files()
     if hits:
         errs.append(f"{', '.join(hits[:5])}{' …' if len(hits) > 5 else ''}: matched by an ignore rule"
                     " (`git check-ignore -v --no-index <path>` names it): `git add` skips the method's"
@@ -511,7 +515,7 @@ def main(argv):
     check_stubs(staged, errs)
     check_conflicts(staged, errs)
     check_modes(errs)
-    check_ignored(errs)
+    check_ignored(staged, errs)
     check_nested(staged, errs)
     for e in errs:
         print(e, file=sys.stderr)

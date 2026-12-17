@@ -93,11 +93,22 @@ def _git(*args):
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
 
 
+_STAGED = {}
+
+
 def staged_entries(*pathspecs):
     """{path: (mode, text)} of every staged file under the pathspecs, in two git calls (one
     per file is far too slow on WSL). NUL-separated, so non-ASCII paths come through unquoted;
     gitlinks (submodules, mode 160000) have no blob and are skipped; a symlink's (120000) text
-    is its target."""
+    is its target. Read once per process and pathspecs: the index does not change during a
+    check, and check.py asks for the task files several times."""
+    key = (os.environ.get("GIT_INDEX_FILE"), pathspecs)
+    if key not in _STAGED:
+        _STAGED[key] = _staged_entries(pathspecs)
+    return dict(_STAGED[key])
+
+
+def _staged_entries(pathspecs):
     entries = []
     for rec in _git("ls-files", "-s", "-z", "--", *pathspecs).split("\0"):
         if not rec:
@@ -226,6 +237,18 @@ def ignored_method_files():
     """the method's files an ignore rule matches: tracked ones under METHOD_PATHS, untracked
     skill entries under METHOD_NEW"""
     return vcs.ignored(METHOD_PATHS, METHOD_NEW)
+
+
+def ignored_new_method_files():
+    """the untracked skill entries under METHOD_NEW an ignore rule matches"""
+    return vcs.ignored((), METHOD_NEW)
+
+
+def staged_paths():
+    """the paths the commit changes (added, modified, deleted); git only, [] elsewhere"""
+    if vcs.kind() != "git":
+        return []
+    return [p for p in _git("-c", "core.quotePath=false", "diff", "--cached", "--name-only", "-z").split("\0") if p]
 
 
 STUB_BODY = re.compile(r"\A---\n.*?\n---\n\s*(?:Claude Code stub|Stub): follow `[^`]+`[^\n]*\s*\Z", re.S)
