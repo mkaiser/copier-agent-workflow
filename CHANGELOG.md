@@ -8,6 +8,13 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## v0.29.1
+
+- `commit.py` builds its temp index from a copy of the shared index reset to HEAD instead of
+  `git read-tree HEAD`: read-tree leaves no stat data, so `git commit` re-hashed every tracked
+  file (measured ~23 s in a 37 MB tree, before the hook even started); the copy keeps it
+  (3.7 s). A hand-built temp index pays the same cost.
+
 ## v0.29.0
 
 - `.agents/tools/commit.py` (git): the one way an agent commits from a shared worktree. It

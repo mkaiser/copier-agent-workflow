@@ -17,8 +17,9 @@ from a temp index built from HEAD, holding only its paths. Two such commits race
 runs for a minute, a commit landing meanwhile makes the other fail (`cannot lock ref 'HEAD'`), or
 an index read before it undoes that commit (stale_index.py refuses it). This script takes the
 repository's commit lock first (an flock on <git common dir>/agent-commit.lock; the system
-drops it when the holder dies, so it never goes stale), and only then reads HEAD, stages and
-commits through the hooks. Parallel sessions wait in turn instead of retrying.
+drops it when the holder dies, so it never goes stale), and only then reads HEAD (into a copy
+of the shared index reset to HEAD, which keeps git's stat data), stages and commits through
+the hooks. Parallel sessions wait in turn instead of retrying.
 A commit made without the lock (a person, an old recipe) can still move HEAD while the hook
 runs: `cannot lock ref` is retried from a fresh temp index, up to 5 times. Any other failure
 (a check of the hook) exits 1 with git's output; nothing is committed, the shared index is
@@ -100,9 +101,18 @@ def take_lock(lock, wait):
         print(f"commit.py: lock taken after {time.monotonic() - start:.0f} s", file=sys.stderr, flush=True)
 
 
-def stage(env, args):
-    """a temp index from HEAD with the named paths, the appended lines and the blobs"""
-    git("read-tree", "HEAD", env=env)
+def stage(env, args, shared_index):
+    """a temp index from HEAD with the named paths, the appended lines and the blobs
+
+    Built from a copy of the shared index reset to HEAD, not `git read-tree HEAD`: read-tree
+    leaves no stat data, so git commit re-hashes every tracked file (~20 s in a large tree);
+    the copy keeps it for each file HEAD has unchanged. Others' staged changes go with the reset.
+    """
+    if os.path.exists(shared_index):
+        shutil.copyfile(shared_index, env["GIT_INDEX_FILE"])
+        git("reset", "-q", env=env)
+    else:
+        git("read-tree", "HEAD", env=env)
     if args.paths:
         git("add", "-A", "--", *args.paths, env=env)
     for path, src in args.blob:
@@ -162,6 +172,7 @@ def main():
     if not message.strip():
         p.error("empty commit message")
     common = os.path.abspath(git("rev-parse", "--git-common-dir").stdout.strip())
+    shared_index = os.path.abspath(git("rev-parse", "--git-path", "index").stdout.strip())
 
     tmp = tempfile.mkdtemp(prefix="commit-py.")
     try:
@@ -174,7 +185,9 @@ def main():
         lock.note(f"pid {os.getpid()} since {time.strftime('%H:%M:%S')}: {subject}")
         env = dict(os.environ, GIT_INDEX_FILE=os.path.join(tmp, "index"))
         for attempt in range(1, RETRIES + 1):
-            appends = stage(env, args)
+            if os.path.exists(env["GIT_INDEX_FILE"]):
+                os.remove(env["GIT_INDEX_FILE"])
+            appends = stage(env, args, shared_index)
             r = subprocess.run(["git", "commit", "-q", "-F", msg], env=env, capture_output=True, text=True)
             if r.returncode == 0:
                 sys.stderr.write(r.stderr)
