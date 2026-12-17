@@ -11,6 +11,11 @@
                            uncommitted edits: HEAD's copy plus yours, AGENTS.workflow.md, Git);
                            the mode stays HEAD's
   --wait <seconds>         how long to wait for the lock (default 1800)
+  --verbose                the hook's whole output also when it passed
+
+Output: a passed hook prints only its lines that warn (they name what is owed, e.g. a wiki page),
+then `git show --stat HEAD`; a failed one prints everything. An agent reads each line it gets,
+so a commit costs about a hundred tokens instead of the hook's full log.
 
 Several sessions share one worktree and one index (AGENTS.workflow.md, Git). Each commit is made
 from a temp index built from HEAD, holding only its paths. Two such commits race: the hook
@@ -33,6 +38,7 @@ Exit 0 committed, 1 failed (nothing committed), 2 wrong arguments. Stdlib only.
 """
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -40,6 +46,8 @@ import tempfile
 import time
 
 RETRIES = 5
+# a line of a passed hook's output that is still printed: everything else is the checks' chatter
+WARNING = re.compile(r"warn", re.I)
 
 
 def git(*args, env=None, check=True, stdin=None):
@@ -157,6 +165,7 @@ def main():
     p.add_argument("--append", nargs=2, action="append", default=[], metavar=("PATH", "LINE"))
     p.add_argument("--blob", nargs=2, action="append", default=[], metavar=("PATH", "FILE"))
     p.add_argument("--wait", type=int, default=1800)
+    p.add_argument("--verbose", action="store_true")
     p.add_argument("paths", nargs="*")
     args = p.parse_args()
     if not (args.paths or args.append or args.blob):
@@ -190,7 +199,10 @@ def main():
             appends = stage(env, args, shared_index)
             r = subprocess.run(["git", "commit", "-q", "-F", msg], env=env, capture_output=True, text=True)
             if r.returncode == 0:
-                sys.stderr.write(r.stderr)
+                out = r.stdout + r.stderr
+                if not args.verbose:   # a passed hook: only its warnings
+                    out = "".join(l for l in out.splitlines(True) if WARNING.search(l))
+                sys.stderr.write(out)
                 break
             if "cannot lock ref" in r.stderr and attempt < RETRIES:
                 print(f"commit.py: HEAD moved during the hook (a commit outside the lock), retry {attempt}",

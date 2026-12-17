@@ -8,6 +8,12 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## v0.29.3
+
+- `commit.py` prints a passed hook's output only where a line warns (`warn`, any case), then the
+  commit's stat; a failed hook prints everything, `--verbose` always. An agent reads every line
+  a command returns: a commit cost ~1-3k tokens of check chatter, now ~100.
+
 ## v0.29.2
 
 - `check.py --staged` runs the full ignore-rule check (every tracked method file against every

@@ -401,7 +401,8 @@ rm -f "$N/.stale-index" "$N/.stale.err"
 # v0.29.0: commit.py commits only its paths under the commit lock, waits while another holds it,
 # appends a log line once, commits a blob as a path, and commits nothing when the hook fails.
 printf 'a\n' > c1.txt; printf 'other\n' > c2.txt; printf 'log\n' > log.md; git add log.md && git commit -qm "log"
-python3 .agents/tools/commit.py -m "c1 only" -- c1.txt | has 'c1 only'
+python3 .agents/tools/commit.py -m "c1 only" -- c1.txt >"$N/.commit.out" 2>&1
+grep -q 'c1 only' "$N/.commit.out" && test "$(wc -l < "$N/.commit.out")" -le 4   # v0.29.3: a passed hook is quiet
 test "$(git show --name-only --format= HEAD | grep -v SUMMARY)" = c1.txt && test -z "$(git diff --cached --name-only)"
 python3 -c 'import fcntl,sys,time; f=open(sys.argv[1],"a+"); fcntl.flock(f,fcntl.LOCK_EX); f.truncate(0); f.write("pid test: holder\n"); f.flush(); time.sleep(3)' \
     "$(git rev-parse --git-common-dir)/agent-commit.lock" &
