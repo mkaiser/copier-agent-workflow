@@ -15,10 +15,11 @@ one. A deliberate undo edits the worktree too (`git rm`, an edit back, `git chec
 and passes. Generated backlog/SUMMARY.md files are left out (the hook renders them from the
 staged tasks).
 
-  python3 .agents/tools/stale_index.py      from precommit.sh, before anything is staged by it
+  python3 .agents/tools/stale_index.py      from precommit.sh
 
-Fix: rebuild the temp index from HEAD (`git read-tree HEAD`), `git add` your paths again,
-commit. An undo staged on purpose without the worktree following names the commits it undoes:
+Fix: commit with .agents/tools/commit.py, which reads HEAD only under the commit lock (by hand:
+rebuild the temp index from HEAD, `git read-tree HEAD`, `git add` your paths again, commit).
+An undo staged on purpose without the worktree following names the commits it undoes:
 STALE_INDEX_OK=<sha>[,<sha>...] in the environment of `git commit` (7 or more characters).
 
 Runs only in the repository's top copy: a nested copy (backlog/config.yml nested_copies) sees
@@ -104,7 +105,8 @@ def main():
     for p, sha, subject in findings:
         print(f"  {p}: back to its copy before {sha[:9]} ({subject})", file=sys.stderr)
     print("  A temp index read before those commits landed (git read-tree HEAD, then a wait).\n"
-          "  Rebuild it from HEAD (git read-tree HEAD), git add your paths again, commit.\n"
+          "  Commit with python3 .agents/tools/commit.py -m <message> -- <paths> (it reads HEAD under\n"
+          "  the commit lock); by hand: git read-tree HEAD, git add your paths again, commit.\n"
           "  A deliberate undo: STALE_INDEX_OK=<sha>[,<sha>...] git commit ...", file=sys.stderr)
     return 1
 

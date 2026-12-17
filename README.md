@@ -36,6 +36,12 @@ A working method for coding agents (Claude Code, Codex, Cursor, Cline, OpenCode,
   the method ships `git_bypass.py`: no commit around the hooks. `.githooks/pre-push` checks each
   pushed tip in a temporary worktree. A project in Subversion gets `svn_safe.py` instead
   ([SVN projects](#svn-projects)).
+- **Parallel sessions in one worktree** (git): `.agents/tools/commit.py` commits only the named
+  paths, from a temp index built under the repository's commit lock, so sessions commit in turn
+  instead of racing (a lost `HEAD` lock, a stale index undoing another commit); `--append` adds
+  a log line once, `--blob` commits a file holding another session's edits as HEAD's copy plus
+  yours. The pre-commit hook runs its read-only checks side by side, so it costs the slowest
+  check, not the sum.
 - **Context cost**: `.agents/tools/sessionCost.py` shows what a fresh Claude Code session sends
   before any work (per session, and per part of one session's first request), and checks that
   each `skillOverrides` key still names a skill; the update skill proposes what to hide.
@@ -138,7 +144,7 @@ What differs from a git project:
 | `backlog/SUMMARY.md` | rendered into the commit by the hook | rendered by `precommit.sh`; commit it with the task files |
 | Rules for agents | `## Git` in AGENTS.workflow.md | `## Subversion` there |
 | Guard module | `git_bypass.py` | `svn_safe.py`: no `svn commit` without paths, no `svn revert -R .`, no `svn cleanup --remove-unversioned` / `--remove-ignored`, no `svn switch` / `relocate` |
-| Not rendered | | `.githooks/`, `.gitattributes`, `prepush.sh`, `stale_index.py` |
+| Not rendered | | `.githooks/`, `.gitattributes`, `prepush.sh`, `stale_index.py`, `commit.py` |
 | Update | `copier update` in a temporary worktree | `.agents/tools/svn_update.py` (below) |
 | VS Code | Git Graph | [SVN](https://marketplace.visualstudio.com/items?itemName=johnstoncode.svn-scm) (`johnstoncode.svn-scm`): changes, diffs and the log in the Source Control view |
 

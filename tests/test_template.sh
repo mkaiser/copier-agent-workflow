@@ -394,6 +394,28 @@ rc=0; GIT_INDEX_FILE="$N/.stale-index" git commit -qm "stale pointer" 2>"$N/.sta
 test "$rc" != 0 && grep -q 'sublayer: back to its copy before' "$N/.stale.err"
 git rm -q -f sublayer && rm -f mine2.txt && git commit -qm "sublayer gone"; rm -rf "$SM" .git/modules/sublayer
 rm -f "$N/.stale-index" "$N/.stale.err"
+# v0.29.0: commit.py commits only its paths under the commit lock, waits while another holds it,
+# appends a log line once, commits a blob as a path, and commits nothing when the hook fails.
+printf 'a\n' > c1.txt; printf 'other\n' > c2.txt; printf 'log\n' > log.md; git add log.md && git commit -qm "log"
+python3 .agents/tools/commit.py -m "c1 only" -- c1.txt | has 'c1 only'
+test "$(git show --name-only --format= HEAD | grep -v SUMMARY)" = c1.txt && test -z "$(git diff --cached --name-only)"
+python3 -c 'import fcntl,sys,time; f=open(sys.argv[1],"a+"); fcntl.flock(f,fcntl.LOCK_EX); f.truncate(0); f.write("pid test: holder\n"); f.flush(); time.sleep(3)' \
+    "$(git rev-parse --git-common-dir)/agent-commit.lock" &
+sleep 1
+python3 .agents/tools/commit.py -m "after the lock" --append log.md "line one" -- c2.txt 2>"$N/.commit.err" >/dev/null
+wait
+grep -q 'waiting for the commit lock, held by: pid test: holder' "$N/.commit.err"
+test "$(git log -1 --format=%s)" = "after the lock" && git show HEAD:log.md | has -x 'line one'
+test "$(grep -c 'line one' log.md)" = 1 && test "$(git show HEAD:log.md | wc -l)" = 2
+printf 'mine\n' > blob.txt; git show HEAD:c1.txt > "$N/.c1"; printf 'mine too\n' >> "$N/.c1"; printf 'theirs\n' >> c1.txt
+python3 .agents/tools/commit.py -m "blob" --blob c1.txt "$N/.c1" -- blob.txt >/dev/null
+git show HEAD:c1.txt | has -x 'mine too' && ! git show HEAD:c1.txt | grep -q theirs && grep -q theirs c1.txt
+git checkout -q -- c1.txt
+backlog task create "Bad ref" -m Next -l infra,agent -d "See T-001 here." --priority medium --plain >/dev/null
+python3 backlog/tools/derive.py >/dev/null
+H=$(git rev-parse HEAD); rc=0; python3 .agents/tools/commit.py -m "bad" -- backlog >/dev/null 2>"$N/.commit.err" || rc=$?
+test "$rc" = 1 && test "$(git rev-parse HEAD)" = "$H" && grep -q 'nothing committed' "$N/.commit.err"
+rm -f "$N/.commit.err" "$N/.c1" backlog/tasks/t-002*; git rm -q -f c1.txt c2.txt blob.txt log.md && git commit -qm "commit.py test files gone"
 # v0.16.0: the pre-push hook checks the pushed tip in a temporary worktree: a commit made around
 # the pre-commit hook that breaks a check is refused, a checked one goes out.
 R=$(mktemp -d); git init -q --bare "$R"; git remote add origin "$R"

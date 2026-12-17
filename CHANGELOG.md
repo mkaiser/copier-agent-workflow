@@ -8,6 +8,28 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## v0.29.0
+
+- `.agents/tools/commit.py` (git): the one way an agent commits from a shared worktree. It
+  takes the repository's commit lock (an flock on `<git common dir>/agent-commit.lock`, dropped
+  by the system when its holder dies), then builds a temp index from HEAD with only the named
+  paths, commits through the hooks, resets every path the commit changed in the shared index and
+  shows the commit. Parallel sessions wait in turn (the holder is printed) instead of losing
+  `cannot lock ref 'HEAD'` or committing a stale index; a commit made outside the lock is
+  retried. `--append <path> <line>` adds a line to an append-only file (a log) on HEAD's copy,
+  and to the worktree only once the commit landed, so a retry never doubles it; `--blob <path>
+  <file>` replaces the hand-built `update-index --cacheinfo` for a file with another session's
+  uncommitted edits. The message is read at the start, so a shared message file is safe.
+  AGENTS.workflow.md (Git) names it in place of the hand recipe; stale_index.py's fix points to it.
+- `precommit.sh` (git commit): the read-only checks (stale_index.py, check.py --staged, the wiki
+  check, mcp.py, devcontainer.py, guard.py --check and --selftest) run side by side after the
+  SUMMARY.md render; each output is printed in order, to stderr, every failure named. The hook
+  now costs its slowest check instead of the sum.
+Manual: commit with `python3 .agents/tools/commit.py -m "<message>" -- <paths>`; a project's own
+commit helper or the hand recipe in its docs or skills goes. A project's own pre-commit checks
+can run beside the method's (`bash .agents/tools/precommit.sh &` and `wait`), and side by side
+among themselves where they only read.
+
 ## v0.28.0
 
 - `backlog/SUMMARY.md` opens with *Start now*: the Ready tasks an agent can do (actor label not

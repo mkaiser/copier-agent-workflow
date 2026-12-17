@@ -55,15 +55,35 @@ if $all || [[ $vcs == svn ]]; then
     fi
     exit
 fi
-# First: a commit from a stale temp index undoes others' commits (stale_index.py header).
-python3 .agents/tools/stale_index.py
+# SUMMARY.md first: it writes the staged render into the index, which check.py then reads.
 python3 backlog/tools/summary.py --staged
-python3 backlog/tools/check.py --staged
-python3 .wiki/tools/check.py --staged
-python3 .agents/tools/mcp.py --check
-python3 .agents/tools/devcontainer.py --check
-python3 .agents/tools/guard.py --check
-python3 .agents/tools/guard.py --selftest >/dev/null || { python3 .agents/tools/guard.py --selftest; exit 1; }
+# The rest read only, so they run side by side: a hook's time is the slowest check, not the sum
+# (each second of it is a window for another session's commit, commit.py header). Each output
+# is held and printed in this order; every check runs even after one fails.
+jobdir=$(mktemp -d "${TMPDIR:-/tmp}/precommit-method.XXXXXX")
+trap 'rm -rf "$jobdir"' EXIT
+checks=(
+    # a commit from a stale temp index undoes others' commits (stale_index.py header)
+    "python3 .agents/tools/stale_index.py"
+    "python3 backlog/tools/check.py --staged"
+    "python3 .wiki/tools/check.py --staged"
+    "python3 .agents/tools/mcp.py --check"
+    "python3 .agents/tools/devcontainer.py --check"
+    "python3 .agents/tools/guard.py --check"
+    "python3 .agents/tools/guard.py --selftest"
+)
+for i in "${!checks[@]}"; do
+    { ${checks[$i]} >"$jobdir/$i.out" 2>&1 && echo 0 || echo 1; } >"$jobdir/$i.rc" &
+done
+wait
+failed=0
+for i in "${!checks[@]}"; do
+    rc=$(cat "$jobdir/$i.rc")
+    # the selftest's report only when it failed
+    [[ ${checks[$i]} == *--selftest && $rc == 0 ]] || cat "$jobdir/$i.out" >&2
+    if [[ $rc != 0 ]]; then echo "precommit: ${checks[$i]} FAILED" >&2; failed=1; fi
+done
+[[ $failed == 0 ]] || exit 1
 # nested copies of the method (backlog/config.yml nested_copies): their own checks
 python3 backlog/tools/backlog_files.py nested | while IFS= read -r d; do
     [[ -n $d ]] || continue
