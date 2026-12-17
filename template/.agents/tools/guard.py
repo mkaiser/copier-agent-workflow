@@ -26,9 +26,11 @@ Payloads (the agent is told by the payload's shape):
   Cursor: hook_event_name beforeShellExecution (command), beforeReadFile (file_path),
   beforeMCPExecution / preToolUse (tool_name, tool_input). Answer: {"permission": "allow"|"deny"};
   a deny also exits 2.
-  OpenCode (its plugin): {"opencode": {"action", "resources"}}, a permission check (shell: the
-  command; read, edit, glob, grep, list, external_directory: paths). Kilo (its plugin): {"kilo":
-  {"tool", "args"}}. Block: exit 2, the reason on stderr (the plugin denies with it).
+  OpenCode (its plugin): {"opencode": {"action", "resources", "metadata"}}, a permission check (shell:
+  the command; read, edit, glob, grep, list, external_directory: paths; an MCP tool: action
+  <server>_<tool>, its arguments in metadata.input). Kilo (its plugin): {"kilo": {"tool", "args",
+  "mcp"}} (mcp: the tool is one of a running MCP server's, <server>_<tool>). Block: exit 2, the
+  reason on stderr (the plugin denies with it).
 Registrations (--write; only the guard's own entry changes, the rest of each file stays):
   claude-code  .claude/settings.json hooks.PreToolUse, matcher "*" (Copilot and VS Code's
                Claude harness read this file too)
@@ -278,6 +280,9 @@ def parse(data):
         c = data["opencode"]
         res = [r for r in c.get("resources") or [] if isinstance(r, str)]
         action = c.get("action") or ""
+        mcp_input = (c.get("metadata") or {}).get("input") if isinstance(c.get("metadata"), dict) else None
+        if isinstance(mcp_input, dict):  # an MCP tool's check: action <server>_<tool>, its arguments
+            return Call("opencode", action, mcp_input, mcp=True)
         if action == "shell":
             args = {"commands": res}
         elif action in OPENCODE_PATH_ACTIONS:
@@ -287,7 +292,7 @@ def parse(data):
         return Call("opencode", action, args)
     if isinstance(data.get("kilo"), dict):  # Kilo plugin: tool.execute.before
         c = data["kilo"]
-        return Call("kilo", c.get("tool"), c.get("args"))
+        return Call("kilo", c.get("tool"), c.get("args"), mcp=c.get("mcp") is True)
     if "toolName" in data:  # Copilot, camelCase preToolUse
         return Call("claude", data.get("toolName"), data.get("toolArgs"))
     return Call("claude", data.get("tool_name"), data.get("tool_input"))
@@ -501,9 +506,14 @@ PAYLOADS = [  # (payload, agent, tool, a shell call, paths)
     ({"opencode": {"action": "shell", "resources": ["git status"]}}, "opencode", "shell", True, []),
     ({"opencode": {"action": "read", "resources": ["d/x.md"]}}, "opencode", "read", False, ["d/x.md"]),
     ({"opencode": {"action": "subagent", "resources": ["general"]}}, "opencode", "subagent", False, []),
+    ({"opencode": {"action": "srv_open", "resources": ["*"], "metadata": {"input": {"name": "d/x"}}}}, "opencode",
+     "srv_open", False, ["d/x"]),
+    ({"opencode": {"action": "srv_run", "resources": ["*"], "metadata": {"input": {"script": "x"}}}}, "opencode",
+     "srv_run", True, ["x"]),
     ({"kilo": {"tool": "bash", "args": {"command": "make", "description": "build"}}}, "kilo", "bash", True, []),
     ({"kilo": {"tool": "edit", "args": {"filePath": "/w/a.md", "oldString": "x", "newString": "y"}}}, "kilo", "edit",
      False, ["/w/a.md"]),
+    ({"kilo": {"tool": "srv_open", "args": {"name": "d/x"}, "mcp": True}}, "kilo", "srv_open", False, ["d/x"]),
     ({"tool_name": "Monitor", "tool_input": {"command": "tail -f x.log", "description": "x"}}, "claude", "Monitor",
      True, []),
     ({"tool_name": "PowerShell", "tool_input": {"command": "Get-ChildItem"}}, "claude", "PowerShell", True, []),

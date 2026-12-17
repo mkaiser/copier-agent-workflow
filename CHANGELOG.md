@@ -8,6 +8,19 @@ A rename of something projects own (a status, a label, a file name) ships a migr
 (`_migrations` in copier.yml, a script under `.agents/tools/`, idempotent), so `copier update`
 moves every project that crosses the release; "Manual:" is only for what needs judgment.
 
+## Unreleased
+
+- The OpenCode and Kilo guard plugins see MCP tool calls as MCP calls, with their arguments
+  (`call.mcp`, `call.paths()`: every string). OpenCode 2 runs MCP tools only inside its Code
+  Mode `execute` tool; each nested call passes the permission `evaluate` hook named
+  `<server>_<tool>` with resources `["*"]`, so the guard saw the name but no argument: the plugin
+  now forwards the check's `metadata`, whose `input` holds the MCP tool's arguments. Kilo's
+  `tool.execute.before` carried the arguments but nothing marked an MCP tool: the plugin now asks
+  Kilo's running MCP server list (`client.mcp.status()`) and sends `mcp: true` for a
+  `<server>_<tool>` name (a failing list refuses the call). Verified with a guard module blocking
+  one MCP tool and one argument, on OpenCode 2.5.1 (through `execute`) and Kilo 7.9.0 (direct
+  and through its experimental Code Mode), and a shell command blocked inside a subagent of each.
+
 ## v0.29.3
 
 - `commit.py` prints a passed hook's output only where a line warns (`warn`, any case), then the

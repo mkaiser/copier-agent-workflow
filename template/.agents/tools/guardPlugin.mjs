@@ -26,13 +26,14 @@ function guard(payload) {
 }
 
 /** OpenCode 2 (its default export, the shape of Plugin.define): every permission check, of any
- * agent and of subagents, passes the `evaluate` hook */
+ * agent, of subagents and of the tools a Code Mode program (`execute`) calls, passes the `evaluate`
+ * hook; an MCP tool's check names the tool and carries its arguments as `metadata.input` */
 export const opencodeGuard = {
     id: "copier-agent-workflow-guard",
     setup: async (ctx) => {
         await ctx.permission.hook("evaluate", (ev) => {
             if (ev.effect === "deny") return;
-            const why = guard({ opencode: { action: ev.action, resources: ev.resources } });
+            const why = guard({ opencode: { action: ev.action, resources: ev.resources, metadata: ev.metadata } });
             if (why === undefined) return;
             ev.effect = "deny";
             ev.message = why;
@@ -40,10 +41,25 @@ export const opencodeGuard = {
     },
 };
 
-/** Kilo (OpenCode 1 plugin API): a throw in tool.execute.before refuses the call */
-export const AgentGuard = async () => ({
+/** the MCP server whose tool `tool` is, as Kilo names its tools (`<server>_<tool>`, each part with
+ * `[^a-zA-Z0-9_-]` as `_`), asked from Kilo's running server list; undefined for any other tool */
+async function kiloMcpServer(client, tool) {
+    const res = await client.mcp.status();
+    const names = Object.keys(res?.data ?? {}).map((n) => n.replace(/[^a-zA-Z0-9_-]/gu, "_"));
+    return names.sort((a, b) => b.length - a.length).find((n) => tool.startsWith(n + "_"));
+}
+
+/** Kilo (OpenCode 1 plugin API): a throw in tool.execute.before refuses the call; every tool call
+ * passes it, a subagent's and an MCP tool's (direct or from a Code Mode program) too */
+export const AgentGuard = async ({ client }) => ({
     "tool.execute.before": async (input, output) => {
-        const why = guard({ kilo: { tool: input.tool, args: output.args } });
+        let server;
+        try {
+            server = await kiloMcpServer(client, input.tool);
+        } catch (e) {
+            throw new Error(`agent guard: Kilo's MCP server list failed: ${e?.message ?? e}`);
+        }
+        const why = guard({ kilo: { tool: input.tool, args: output.args, mcp: server !== undefined } });
         if (why !== undefined) throw new Error(why);
     },
 });

@@ -855,13 +855,16 @@ cat > "$KH/h.mjs" <<'JS'
 const m = await import(process.argv[2])
 let evaluate
 await m.opencodeGuard.setup({ permission: { hook: async (name, fn) => { evaluate = fn } } })
-const oc = (action, resources) => { const ev = { action, resources, effect: "allow" }; evaluate(ev); return ev.effect === "deny" ? "denied: " + ev.message : ev.effect }
-const hooks = await m.AgentGuard({})
+const oc = (action, resources, metadata) => { const ev = { action, resources, metadata, effect: "allow" }; evaluate(ev); return ev.effect === "deny" ? "denied: " + ev.message : ev.effect }
+// Kilo's running MCP servers: "my.srv" (its tools: my_srv_<tool>)
+const hooks = await m.AgentGuard({ client: { mcp: { status: async () => ({ data: { "my.srv": { status: "connected" } } }) } } })
 const kilo = (tool, args) => hooks["tool.execute.before"]({ tool, sessionID: "s", callID: "c" }, { args }).then(() => "allowed", (e) => "blocked: " + e.message)
-console.log([oc("shell", ["forbidden"]), oc("read", ["open"]), await kilo("read", { filePath: "secret" }), await kilo("bash", { command: "ls" })].join(" | "))
+console.log([oc("shell", ["forbidden"]), oc("read", ["open"]), await kilo("read", { filePath: "secret" }), await kilo("bash", { command: "ls" }),
+  // an MCP call's every string is a path (call.paths()): OpenCode's arguments in metadata.input, Kilo's by server name
+  oc("my_srv_open", ["*"], { input: { name: "secret" } }), await kilo("my_srv_open", { name: "secret" }), await kilo("other_open", { name: "secret" })].join(" | "))
 JS
 out=$(node "$KH/h.mjs" "$C/.agents/tools/guardPlugin.mjs")
-[[ $out == "denied: blocked by t.py: no | allow | blocked: blocked by t.py: no | allowed" ]] || { echo "guardPlugin.mjs: $out"; exit 1; }
+[[ $out == "denied: blocked by t.py: no | allow | blocked: blocked by t.py: no | allowed | denied: blocked by t.py: no | blocked: blocked by t.py: no | allowed" ]] || { echo "guardPlugin.mjs: $out"; exit 1; }
 if node -e 'process.exit(+process.versions.node.split(".")[0] < 23)' 2>/dev/null; then
     cat > "$KH/p.mjs" <<'JS'
 const oc = (await import(process.argv[2])).default, kilo = (await import(process.argv[3])).AgentGuard
