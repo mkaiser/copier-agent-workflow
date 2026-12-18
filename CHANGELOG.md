@@ -10,6 +10,11 @@ moves every project that crosses the release; "Manual:" is only for what needs j
 
 ## Unreleased
 
+- Skill copier-agent-workflow-backlog-housekeeping, audit mode: it searches the dependencies over
+  all open tasks (missing and outdated links, cycles, duplicates, needs that several tasks share
+  or an open task delivers), and takes every open task when a full audit is asked for. Before, it
+  only removed archived tasks from `dependencies` and always skipped recently updated ones.
+
 ## v0.29.6
 
 - setup.sh, in a container, trusts a clone that a bind mount shows as another user's (a Windows

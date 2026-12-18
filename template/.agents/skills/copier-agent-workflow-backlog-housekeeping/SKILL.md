@@ -32,10 +32,17 @@ the root AGENTS.md. This adds only the order.
    project becomes a task carrying the issue `#number`. Check status logs for finished work.
 6. **Recurring**: report every Recurring task whose `due_date` has passed, and the event
    triggers (`requires:` `event:`) that happened since the last revision; run them or say why not.
-7. **Audit** (the recurring backlog audit, or when asked): every task not updated since the
-   last audit gets a row: keep / rewrite / merge / close, with evidence (git, code, docs,
-   live system) and its priority (kept or changed) in the audit task's notes; the maintainer
-   settles them; then move the audit task's `due_date` on.
+7. **Audit** (the recurring backlog audit, or when asked):
+   - Scope: every task not updated since the last audit; every open task when the maintainer
+     asks for a full one. A Recurring task: only its trigger, `due_date` and skill name.
+   - Each task gets a row: keep / rewrite / merge / close, with evidence (git, code, docs, live
+     system), its priority (kept or changed) and its dependency changes, in the audit task's notes.
+   - Dependencies, over all open tasks whatever the scope: a body that says it waits on, follows
+     or is blocked by another task without the link; a link whose reason is gone; a cycle; two
+     tasks about one subject (merge, or say why not); a `requires:` need several tasks share (an
+     event task, backlog/AGENTS.md *Super tasks*) or that an open task delivers (a dependency).
+   - The maintainer settles the rows; then apply them, run `derive.py` and move the audit
+     task's `due_date` on.
 8. **Never**: secrets, private contact data, history in descriptions.
 
 Done means: `python3 backlog/tools/check.py` and the gate green; one commit (backlog plus
