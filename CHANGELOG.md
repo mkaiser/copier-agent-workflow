@@ -10,6 +10,8 @@ moves every project that crosses the release; "Manual:" is only for what needs j
 
 ## Unreleased
 
+## v0.29.5
+
 - setup.sh repairs, before any install, the parents Docker created root-owned for a bind mount
   under `$HOME` (`sudo -n chown`, that directory alone, never a mount or its content), and warns
   only where sudo cannot. Before, it only warned, after every install into `~/.local` had failed:
