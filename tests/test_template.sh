@@ -502,6 +502,21 @@ echo '# unstaged edit' >> .githooks/pre-commit
 ( source <(sed -n '/^ensure_git_gc()/,/^}/p' .agents/tools/setup.sh); ensure_git_gc >/dev/null ) && test "$(git config gc.auto)" = 500
 git config gc.auto 42; ( source <(sed -n '/^ensure_git_gc()/,/^}/p' .agents/tools/setup.sh); ensure_git_gc >/dev/null ) && test "$(git config gc.auto)" = 42
 git config --unset gc.auto
+# setup.sh trusts a clone another user owns before its git steps: in a container through sudo, else a warning;
+# a trusted one is left alone (GIT_TEST_ASSUME_DIFFERENT_OWNER: git's own switch for this case)
+test "$(grep -n -m1 -x 'ensure_git_trust' .agents/tools/setup.sh | cut -d: -f1)" -lt "$(grep -n -m1 -x 'ensure_githooks' .agents/tools/setup.sh | cut -d: -f1)"
+( source <(sed -n '/^RERUN=/p; /^ensure_git_trust()/,/^}/p' .agents/tools/setup.sh)
+  export HOME=$(mktemp -d) GIT_CONFIG_SYSTEM=$(mktemp); top=$(git rev-parse --show-toplevel)
+  sudo() { test "$1" = -n && shift && "$@"; }
+  in_container() { true; }
+  test -z "$(ensure_git_trust 2>&1)"
+  export GIT_TEST_ASSUME_DIFFERENT_OWNER=1
+  in_container() { false; }
+  ensure_git_trust 2>&1 | has 'WARNING: git refuses'; test ! -s "$GIT_CONFIG_SYSTEM"
+  in_container() { true; }
+  ensure_git_trust | has 'trusted in git'
+  test "$(git config --system --get-all safe.directory)" = "$top"
+  git rev-parse --git-dir >/dev/null; test -z "$(ensure_git_trust 2>&1)" )
 # v0.29.5: setup.sh hands Docker's root-owned mount parents back before any install writes below them
 test "$(grep -n -m1 -x 'fix_mount_parents' .agents/tools/setup.sh | cut -d: -f1)" -lt "$(grep -n -m1 -x 'ensure_uv' .agents/tools/setup.sh | cut -d: -f1)"
 ( source <(sed -n '/^fix_mount_parents()/,/^}/p' .agents/tools/setup.sh); HOME=$(mktemp -d); fix_mount_parents ) | { ! grep -q WARNING; }

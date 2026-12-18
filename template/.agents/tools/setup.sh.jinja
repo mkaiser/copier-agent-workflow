@@ -298,7 +298,25 @@ fix_mount_parents() {
     done < <(awk -v h="$HOME/" 'index($5, h) == 1 {print $5}' /proc/self/mountinfo | sort -u)
 }
 
+# A bind mount from a Windows folder shows the clone as root's, and git refuses a repository another
+# user owns: the steps below would skip the git hooks without a word, as postAttachCommand trusts
+# the folder only later. Containers only; the system config, not ~/.gitconfig: VS Code copies the
+# host's in on attach only where none exists.
+in_container() { [[ -e /.dockerenv || -e /run/.containerenv || -n "${REMOTE_CONTAINERS:-}" ]]; }
+ensure_git_trust() {
+    local err repo
+    err=$(LC_ALL=C git rev-parse --git-dir 2>&1 >/dev/null) && return 0
+    repo=$(sed -n "s/.*dubious ownership in repository at '\(.*\)'.*/\1/p" <<<"$err" | head -n 1)
+    [[ -n "$repo" ]] || return 0
+    if in_container && sudo -n git config --system --add safe.directory "$repo" 2>/dev/null; then
+        echo "[git] $repo belongs to another user (a bind mount): trusted in git's system config"
+    else
+        echo "[git] WARNING: git refuses $repo (another user's), so the git hooks are not active: git config --global --add safe.directory '$repo' if you trust it - $RERUN" >&2
+    fi
+}
+
 fix_mount_parents
+ensure_git_trust
 ensure_uv
 ensure_gh
 ensure_copier

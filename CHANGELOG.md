@@ -10,6 +10,12 @@ moves every project that crosses the release; "Manual:" is only for what needs j
 
 ## Unreleased
 
+- setup.sh, in a container, trusts a clone that a bind mount shows as another user's (a Windows
+  folder's, as root's) in git's system config, before the steps that use git. Before, only
+  `postAttachCommand` did, after `postCreateCommand`: on the first start setup.sh skipped the git
+  hooks, the executable bits and `gc.auto` without a word. Outside a container, or where sudo
+  cannot, it warns and changes nothing.
+
 ## v0.29.5
 
 - setup.sh repairs, before any install, the parents Docker created root-owned for a bind mount
