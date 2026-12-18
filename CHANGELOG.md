@@ -10,6 +10,8 @@ moves every project that crosses the release; "Manual:" is only for what needs j
 
 ## Unreleased
 
+## v0.29.7
+
 - Skill copier-agent-workflow-backlog-housekeeping, audit mode: it searches the dependencies over
   all open tasks (missing and outdated links, cycles, duplicates, needs that several tasks share
   or an open task delivers), and takes every open task when a full audit is asked for. Before, it
