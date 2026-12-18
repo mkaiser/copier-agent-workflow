@@ -10,6 +10,8 @@ moves every project that crosses the release; "Manual:" is only for what needs j
 
 ## Unreleased
 
+## v0.29.6
+
 - setup.sh, in a container, trusts a clone that a bind mount shows as another user's (a Windows
   folder's, as root's) in git's system config, before the steps that use git. Before, only
   `postAttachCommand` did, after `postCreateCommand`: on the first start setup.sh skipped the git
