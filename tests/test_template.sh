@@ -502,6 +502,9 @@ echo '# unstaged edit' >> .githooks/pre-commit
 ( source <(sed -n '/^ensure_git_gc()/,/^}/p' .agents/tools/setup.sh); ensure_git_gc >/dev/null ) && test "$(git config gc.auto)" = 500
 git config gc.auto 42; ( source <(sed -n '/^ensure_git_gc()/,/^}/p' .agents/tools/setup.sh); ensure_git_gc >/dev/null ) && test "$(git config gc.auto)" = 42
 git config --unset gc.auto
+# v0.29.5: setup.sh hands Docker's root-owned mount parents back before any install writes below them
+test "$(grep -n -m1 -x 'fix_mount_parents' .agents/tools/setup.sh | cut -d: -f1)" -lt "$(grep -n -m1 -x 'ensure_uv' .agents/tools/setup.sh | cut -d: -f1)"
+( source <(sed -n '/^fix_mount_parents()/,/^}/p' .agents/tools/setup.sh); HOME=$(mktemp -d); fix_mount_parents ) | { ! grep -q WARNING; }
 test "$(git ls-files -s .githooks/pre-commit | cut -c1-6)" = 100755 && test "$(git rev-parse :.githooks/pre-commit)" = "$blob"
 sed -i '$d' .githooks/pre-commit
 # v0.16.5: no chmod on a file already executable (root-owned 777 files of a Windows clone); a chmod that
