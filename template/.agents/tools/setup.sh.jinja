@@ -194,8 +194,10 @@ ensure_agent_kilo() {   # the Kilo CLI; the VS Code extension (kilocode.kilo-cod
 # pdftoppm) from the distribution through apt, only when pdftotext is missing (no apt-get on every
 # start); PyMuPDF (`import pymupdf`) with pip into the user site, moved to its newest release on
 # every run. PyMuPDF is AGPL-3.0: fine as an agent's tool, a project importing it in its own code
-# takes on the licence. pip refusing (an externally managed system Python, PEP 668) or offline:
-# an installed copy stays, only a missing one counts as MISSING.
+# takes on the licence. An externally managed system Python (PEP 668: Debian, Ubuntu) refuses even
+# `pip install --user`; there pip gets --break-system-packages, which only lets it write the user
+# site: PyMuPDF's wheel has no dependencies, so it shadows no distribution package. pip failing
+# anyway (offline): an installed copy stays, only a missing one counts as MISSING.
 ensure_pdf_tools() {
     if command -v pdftotext >/dev/null 2>&1; then echo "[poppler] installed"
     elif ! command -v apt-get >/dev/null 2>&1; then failed poppler pdftotext "no apt-get: install poppler-utils yourself"
@@ -206,13 +208,16 @@ ensure_pdf_tools() {
             apt-get install -y -qq --no-install-recommends poppler-utils >/dev/null \
             && echo "[poppler] Installed" || failed poppler pdftotext "apt-get install failed (network?)"
     fi
-    local have
-    if python3 -m pip install --user --upgrade --no-cache-dir -q --disable-pip-version-check pymupdf; then
+    local have pep668=()
+    if python3 -c 'import os, sys, sysconfig; sys.exit(not os.path.isfile(os.path.join(sysconfig.get_path("stdlib"), "EXTERNALLY-MANAGED")))' 2>/dev/null; then
+        pep668=(--break-system-packages)
+    fi
+    if python3 -m pip install --user "${pep668[@]}" --upgrade --no-cache-dir -q --disable-pip-version-check pymupdf; then
         echo "[pymupdf] $(python3 -c 'import pymupdf; print(pymupdf.VersionBind)')"
     elif have=$(python3 -c 'import pymupdf; print(pymupdf.VersionBind)' 2>/dev/null); then
-        echo "[pymupdf] WARNING: update failed (network? externally managed Python?), $have stays - $RERUN" >&2
+        echo "[pymupdf] WARNING: update failed (network?), $have stays - $RERUN" >&2
     else
-        echo "[pymupdf] WARNING: pip install failed (network? externally managed Python?) - $RERUN" >&2; MISSING+=(pymupdf)
+        echo "[pymupdf] WARNING: pip install failed (network? no pip?) - $RERUN" >&2; MISSING+=(pymupdf)
     fi
 }
 

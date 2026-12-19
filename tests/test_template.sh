@@ -569,7 +569,14 @@ sed -i '$d' .githooks/pre-commit
   MISSING=(); printf '#!/bin/sh\n' > "$B/pdftotext"; chmod +x "$B/pdftotext"
   printf '#!/bin/sh\n[ "$2" = pip ] && exit 1; echo 1.0\n' > "$B/python3"
   out=$(PATH="$B" ensure_pdf_tools 2>&1)
-  test "${#MISSING[@]}" = 0 && has '1.0 stays' <<<"$out" && has '\[poppler\] installed' <<<"$out" )
+  test "${#MISSING[@]}" = 0 && has '1.0 stays' <<<"$out" && has '\[poppler\] installed' <<<"$out"
+  # an externally managed Python (PEP 668): pip gets --break-system-packages; elsewhere it does not
+  printf '#!/bin/sh\ncase "$*" in *EXTERNALLY-MANAGED*) exit 0;; "-m pip"*) echo "$*" > "%s/pip.args";; *) echo 2.3;; esac\n' "$B" > "$B/python3"
+  out=$(PATH="$B" ensure_pdf_tools 2>&1)
+  test "${#MISSING[@]}" = 0 && has '\[pymupdf\] 2.3' <<<"$out" && has -- '--user --break-system-packages' < "$B/pip.args"
+  printf '#!/bin/sh\ncase "$*" in *EXTERNALLY-MANAGED*) exit 1;; "-m pip"*) echo "$*" > "%s/pip.args";; *) echo 2.3;; esac\n' "$B" > "$B/python3"
+  PATH="$B" ensure_pdf_tools >/dev/null 2>&1
+  ! grep -q -- --break-system-packages "$B/pip.args" )
 # Wiki check: a named folder covers its direct files only; the method's own files never warn.
 mkdir -p .wiki/wiki/concepts src/deep
 printf -- '---\ntitle: X\ntype: concept\n---\nSee `src/` and `backlog/`.\n' > .wiki/wiki/concepts/x.md

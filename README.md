@@ -221,7 +221,7 @@ method) with the host's svn client once `precommit.sh` passed in the container.
   warning when `~/.local/bin` is not on the caller's PATH or another copy shadows a tool;
 - PDF tools for the agents: poppler-utils (`pdftotext`, `pdfinfo`, `pdftoppm`; apt through
   passwordless sudo, only when missing) and PyMuPDF (`import pymupdf`; pip into the user site,
-  newest release). PyMuPDF is AGPL-3.0: a project importing it in its own code takes on that licence;
+  newest release; on an externally managed Python, PEP 668, with `--break-system-packages`). PyMuPDF is AGPL-3.0: a project importing it in its own code takes on that licence;
 - `core.hooksPath .githooks` (not in a copy vendored into another repo), the skill entries
   (`backlog/tools/stubs.py`), every agent's MCP file (`.agents/tools/mcp.py`), every agent's
   pre-tool hook (`.agents/tools/guard.py --write`).

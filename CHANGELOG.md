@@ -10,6 +10,12 @@ moves every project that crosses the release; "Manual:" is only for what needs j
 
 ## Unreleased
 
+- setup.sh: PyMuPDF installs where the system Python is externally managed (PEP 668: Debian,
+  Ubuntu), with `--break-system-packages` on the `--user` install. Before, pip refused it there,
+  and setup.sh exited 1 on every run, a fresh devcontainer's postCreate included. The flag only
+  lets pip write the user site; PyMuPDF has no dependencies, so it shadows no distribution package.
+  Manual: drop a project's own workaround (e.g. `PIP_BREAK_SYSTEM_PACKAGES` in the devcontainer).
+
 ## v0.29.10
 
 - backlog/AGENTS.md: Backlog.md 2.0's lists and searches stop after 50 entries; `--max-count 500`
