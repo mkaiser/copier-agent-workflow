@@ -10,6 +10,17 @@ moves every project that crosses the release; "Manual:" is only for what needs j
 
 ## Unreleased
 
+## v0.29.10
+
+- backlog/AGENTS.md: Backlog.md 2.0's lists and searches stop after 50 entries; `--max-count 500`
+  shows all. Before, an agent listing a longer backlog missed the rest. The upload skill's list
+  asks for all.
+- backlog/AGENTS.md: the section the 2.0 CLI writes into AGENTS.md is shortened to one line
+  instead of committed as it is: the guide it points to contradicts this file. The CLI leaves the
+  short text while the markers and the version line stay.
+  Manual: in AGENTS.md, replace the text between the `BACKLOG.MD GUIDELINES` markers, below the
+  version line, with "The rules are `backlog/AGENTS.md`; this section is kept for the Backlog.md CLI."
+
 ## v0.29.9
 
 - Backlog.md 2.0: the tools in backlog/tools/ read the task files it writes (the nested

@@ -66,7 +66,8 @@ Part of copier-agent-workflow (using backlog/ without it: its README). Tool: [Ba
 - Status log in Implementation Notes (`--append-notes`), newest last, after every subtask:
   done, running (command + log path), next step, resume command, uncommitted files.
 - Lookups: `backlog task list --plain [-m <milestone>] [-l <label>]`,
-  `backlog task <id> --plain`, `backlog search <text> --plain`. Never load SUMMARY.md to find
+  `backlog task <id> --plain`, `backlog search <text> --plain`. Lists and searches stop after 50
+  entries (last line: `Showing 1-50 of N`): `--max-count 500` for all. Never load SUMMARY.md to find
   one task.
 - Before a new task or plan: search for its area; fold related tasks in or say why not.
 - Done: what survives goes where it is read (how it works → docs; a runnable check →
@@ -112,9 +113,10 @@ Tools (`backlog/tools/`; each runs in its own copy's root, from any directory):
 - `check.py [--staged]`: the validator (gate and precommit).
 - `stubs.py`: the Claude Code entries in `.claude/skills/` and the stubs of `skill_dirs`.
 - CLI and board: `backlog task …`, `backlog browser`, `backlog board`, the VS Code extension.
-  The CLI keeps a marked section (`BACKLOG.MD GUIDELINES`) in the root AGENTS.md and writes it
-  again when removed: commit it as it is. Where it and this file differ, this file holds. An
-  empty value clears nothing: `--clear-assignees`, not `-a ""`.
+  The CLI writes a marked section (`BACKLOG.MD GUIDELINES`) into the root AGENTS.md, again when
+  it is removed; its guide contradicts this file (task bodies, docs, decisions). Between the
+  markers, below the version line, keep one line that points here: the CLI leaves it until a
+  version of its own rewrites it. Shorten it again then; this file holds. An empty value clears nothing: `--clear-assignees`, not `-a ""`.
 
 ## Drafts (incoming)
 - Only the maintainer creates drafts. An agent's note to a later session is a task or a

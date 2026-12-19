@@ -11,7 +11,7 @@ comes back by an update. The project's AGENTS.md decides who may push to the tem
 whether issues or pull requests are used; without a say there, never open either.
 
 ## 1. Collect
-- Open tasks of the template: `backlog task list --plain -l upstream`, those naming
+- Open tasks of the template: `backlog task list --plain --max-count 500 -l upstream`, those naming
   copier-agent-workflow (their prepared fix in the body).
 - Divergences: a method file that differs from the template at the recorded `_commit`
   (render it: `T=$(mktemp -d) && copier copy --trust --defaults --vcs-ref <_commit> --data-file <answers> <_src_path> "$T"`,
