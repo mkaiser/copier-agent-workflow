@@ -10,6 +10,8 @@ moves every project that crosses the release; "Manual:" is only for what needs j
 
 ## Unreleased
 
+## v0.29.9
+
 - Backlog.md 2.0: the tools in backlog/tools/ read the task files it writes (the nested
   `workflow_history` and `field_updated_at`). Before, every task the 2.0 CLI had created or edited
   failed check.py with "unparsed frontmatter line", and with it the commit. setup.sh installs the
