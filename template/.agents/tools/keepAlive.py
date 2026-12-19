@@ -24,7 +24,7 @@ merges the rule into ~/.claude/settings.json ($CLAUDE_CONFIG_DIR), after the bui
 ("$defaults"). Without the rule (a new machine or container before setup.sh) the hook says so,
 and the agent tells the person when the CronCreate is denied. Opt out at session start:
 CLAUDE_KEEPALIVE=0 (no job), CLAUDE_KEEPALIVE=ping (pings, never saves); in a session, the
-skills copier-agent-workflow-keep-alive-off (or ask it to go idle) and
+skills copier-agent-workflow-keep-alive-off (or ask it to go idle; closing a session runs it) and
 copier-agent-workflow-keep-alive-on (the job again, from this hook's output; ping-only on request).
 Upstream-owned (copier-agent-workflow).
 """

@@ -1036,6 +1036,11 @@ test -e .claude/skills/copier-agent-workflow-save-session/SKILL.md
 # the keep-alive switched from the chat: both skills exist with their Claude entries; the hook names the off skill
 for x in on off; do grep -q "^name: copier-agent-workflow-keep-alive-$x\$" .agents/skills/copier-agent-workflow-keep-alive-$x/SKILL.md; test -e .claude/skills/copier-agent-workflow-keep-alive-$x/SKILL.md; done
 echo '{}' | python3 .agents/tools/keepAlive.py | has 'skill copier-agent-workflow-keep-alive-off'
+# closing a session turns it off, after the commit and before the report
+python3 - <<'PY'
+t = open('.agents/skills/copier-agent-workflow-close-session/SKILL.md', encoding='utf-8').read()
+assert t.index('**Commit**') < t.index('skill copier-agent-workflow-keep-alive-off') < t.index('**Report**')
+PY
 echo '{}' | CLAUDE_KEEPALIVE=ping python3 .agents/tools/keepAlive.py | has 'CronCreate with cron'
 if echo '{}' | CLAUDE_KEEPALIVE=ping python3 .agents/tools/keepAlive.py | has 'save-session'; then exit 1; fi
 python3 -c "import sys; sys.path.insert(0, '.agents/tools'); import keepAlive as k; assert k.SKILL in k.RULE and k.SAVED in k.RULE and k.NOTHING in k.RULE and k.job_prompt(False).endswith(k.PING + chr(34) + '; no other tools, nothing else')"

@@ -10,6 +10,11 @@ moves every project that crosses the release; "Manual:" is only for what needs j
 
 ## Unreleased
 
+- Skill copier-agent-workflow-close-session turns the keep-alive off (skill
+  copier-agent-workflow-keep-alive-off) after the commit, before the report. Before, a closed
+  session went on pinging every 30 minutes until somebody stopped it. A close that stops earlier
+  (a red gate, an open question) keeps its job.
+
 ## v0.29.7
 
 - Skill copier-agent-workflow-backlog-housekeeping, audit mode: it searches the dependencies over
