@@ -10,6 +10,16 @@ moves every project that crosses the release; "Manual:" is only for what needs j
 
 ## Unreleased
 
+- Backlog.md 2.0: the tools in backlog/tools/ read the task files it writes (the nested
+  `workflow_history` and `field_updated_at`). Before, every task the 2.0 CLI had created or edited
+  failed check.py with "unparsed frontmatter line", and with it the commit. setup.sh installs the
+  newest Backlog.md, so a project has 2.0 from its next container start on.
+- check.py fails a `statuses` list that ends in Done, and a task file in `backlog/completed/`:
+  Backlog.md 2.0 takes the last status for the finished one and, on its first run, moves such
+  tasks from `archive/tasks/` there, where their ids are no longer reserved.
+  Manual: update to this version before Backlog.md 2.0 runs in the project; the first 2.0 command
+  adds a Backlog.md section to AGENTS.md: commit it.
+
 ## v0.29.8
 
 - Skill copier-agent-workflow-close-session turns the keep-alive off (skill

@@ -19,7 +19,9 @@ Fails on:
   - a derived status (Ready or what the task waits on: Decision, On-demand, Go, Dependency,
     Upstream-release, Event, Hands) that disagrees with the task's state (milestone Decision,
     an open task dependency, the kinds of its `requires:` needs): run backlog/tools/derive.py;
-  - config.yml `statuses` lacking one of them;
+  - config.yml `statuses` lacking one of them, or ending in Done: Backlog.md 2.0 takes the last
+    status for the finished one and moves such tasks from archive/tasks/ to completed/ on its
+    first run; a task file in backlog/completed/, which no tool here reads;
   - a dependency on an archived task (remove it) or on an unknown id;
   - `requires:` that is not a list of strings, or an entry that does not start with its kind
     (`go:`, `upstream-release:`, `event:`, `hands:`, `on-demand:`);
@@ -167,6 +169,11 @@ def check_tasks(staged, errs):
     for s in bf.DERIVED:
         if s not in statuses:
             errs.append(f"backlog/config.yml: `statuses` lacks {s!r} (set by derive.py)")
+    if cfg.get("statuses", [])[-1:] == ["Done"]:
+        errs.append("backlog/config.yml: `statuses` ends in 'Done': put 'Recurring' last, or Backlog.md moves"
+                    " the archived tasks to backlog/completed/")
+    for path in bf.read_files("completed", staged):
+        errs.append(f"{path}: finished tasks belong in backlog/archive/tasks/ (their ids stay reserved there): move it")
     tasks = {}
     for path, text in bf.read_files("tasks", staged).items():
         try:

@@ -132,6 +132,28 @@ python3 backlog/tools/check.py > "$DST/.arch" 2>&1 || true
 grep -q "id 'T-900' is also backlog/archive/tasks/t-900 - Old-one.md" "$DST/.arch"
 grep -q "t-901 - Broken.md: no frontmatter (an archived task" "$DST/.arch"
 rm "$DST/.arch" backlog/archive/tasks/t-90[01]*.md
+# Backlog.md 2.0: its nested maps parse whatever CLI runs here, and the key after one is still read;
+# an unknown nested key still fails; `statuses` ending in Done and a file in completed/ are findings.
+python3 - <<'EOF2'
+import sys
+sys.path.insert(0, "backlog/tools")
+import backlog_files as bf
+fm, _ = bf.parse("---\nid: T-1\nfield_updated_at:\n  status: 'x'\nlabels:\n  - repo\nworkflow_history:\n"
+                 "  - at: 'x'\n    from: Ready\n    status: WIP\npriority: high\n---\nbody")
+assert fm["labels"] == ["repo"] and fm["priority"] == "high" and "status" not in fm, fm
+try:
+    bf.parse("---\nid: T-1\nother:\n  a: b\n---\n")
+except ValueError:
+    pass
+else:
+    raise SystemExit("an unknown nested key parsed")
+EOF2
+cp backlog/config.yml "$DST/.cfg"; sed -i '/^statuses:/s/, "Recurring"\]/]/; /^statuses:/s/\["Decision"/["Recurring", "Decision"/' backlog/config.yml
+mkdir -p backlog/completed && printf -- '---\nid: T-902\ntitle: Moved\n---\n' > "backlog/completed/t-902 - Moved.md"
+python3 backlog/tools/check.py > "$DST/.done" 2>&1 || true
+grep -q "\`statuses\` ends in 'Done'" "$DST/.done"
+grep -q "t-902 - Moved.md: finished tasks belong in backlog/archive/tasks/" "$DST/.done"
+mv "$DST/.cfg" backlog/config.yml; rm -r "$DST/.done" backlog/completed
 # A due_date that is no ISO date: check.py fails it, next.py names it instead of mis-sorting it.
 cp "$DST/.t003" "$F"; sed -i "s/^due_date:.*/due_date: '14.12.2099'/" "$F"
 { python3 backlog/tools/check.py 2>&1 || true; } | has "due_date '14.12.2099' is no date"

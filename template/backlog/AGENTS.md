@@ -112,6 +112,9 @@ Tools (`backlog/tools/`; each runs in its own copy's root, from any directory):
 - `check.py [--staged]`: the validator (gate and precommit).
 - `stubs.py`: the Claude Code entries in `.claude/skills/` and the stubs of `skill_dirs`.
 - CLI and board: `backlog task …`, `backlog browser`, `backlog board`, the VS Code extension.
+  The CLI keeps a marked section (`BACKLOG.MD GUIDELINES`) in the root AGENTS.md and writes it
+  again when removed: commit it as it is. Where it and this file differ, this file holds. An
+  empty value clears nothing: `--clear-assignees`, not `-a ""`.
 
 ## Drafts (incoming)
 - Only the maintainer creates drafts. An agent's note to a later session is a task or a

@@ -55,6 +55,10 @@ def _flow_list(v):
     return [_scalar(x) for x in re.findall(r'"(?:[^"\\]|\\.)*"|\'(?:[^\']|\'\')*\'|[^,]+', inner)]
 
 
+# maps Backlog.md (2.0 on) keeps for itself, the only nested values it writes: no tool here reads them
+CLI_MAPS = ("workflow_history", "field_updated_at")
+
+
 def parse(text):
     """-> (frontmatter dict, body str). Raises ValueError on a missing frontmatter."""
     m = re.match(r"\ufeff?---\n(.*?)\n---\n?(.*)", text.replace("\r\n", "\n"), re.S)
@@ -62,7 +66,7 @@ def parse(text):
         raise ValueError("no frontmatter")
     fm, key = {}, None
     for line in m.group(1).split("\n"):
-        if not line.strip():
+        if not line.strip() or (key in CLI_MAPS and line[0] in " -"):
             continue
         item = re.match(r"^\s*-\s*(.*)$", line)
         if item and key is not None:
