@@ -10,6 +10,8 @@ moves every project that crosses the release; "Manual:" is only for what needs j
 
 ## Unreleased
 
+## v0.29.11
+
 - setup.sh: PyMuPDF installs where the system Python is externally managed (PEP 668: Debian,
   Ubuntu), with `--break-system-packages` on the `--user` install. Before, pip refused it there,
   and setup.sh exited 1 on every run, a fresh devcontainer's postCreate included. The flag only
